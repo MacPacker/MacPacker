@@ -127,6 +127,11 @@ public class ArchiveState: ObservableObject {
     // Items currently selected by the user in the tree / table
     @Published public var selectedItems: [ArchiveItem] = []
 
+    /// Folders and archives inside to show open in the tree, outer ones
+    /// first: a launch asked for them (`-ExpandItem`, a path in
+    /// `-SelectItem`). The list opens them at its next reload, once.
+    public var itemsToShowOpen: [ArchiveItem] = []
+
     // Live filter over the whole archive. While non-empty, the table shows
     // every entry whose name matches instead of the current folder.
     @Published private(set) public var searchText: String = ""
@@ -2646,6 +2651,24 @@ extension ArchiveState {
     public func pathUp(from item: ArchiveItem) -> [ArchiveItem] {
         sequence(first: item) { [entries] in $0.parent.flatMap { entries[$0] } }
             .prefix { $0.type != .root }
+    }
+
+    /// The entries a path names from the rows the list shows, one per name:
+    /// `"Raw Files.zip/DSC_0143.dng"` is the archive inside, then the file in
+    /// it. An archive inside on the way opens in place. Nil if a name isn't
+    /// there.
+    public func entries(along path: String) async throws -> [ArchiveItem]? {
+        var found: [ArchiveItem] = []
+        for name in path.split(separator: "/").map(String.init) {
+            var rows = childItems ?? []
+            if let last = found.last {
+                if last.type == .file, last.children == nil { try await openInPlace(item: last) }
+                rows = listedChildren(of: last)
+            }
+            guard let item = rows.first(where: { $0.name == name }) else { return nil }
+            found.append(item)
+        }
+        return found
     }
 
     /// The entry those names lead to from the top level, if it is there.

@@ -277,6 +277,11 @@ public final class ArchiveOutlineController: NSViewController {
                 outlineView.expandItem(item)
             }
         }
+        // what a launch asked to show open, outer ones first; once
+        if let state, !state.itemsToShowOpen.isEmpty {
+            state.itemsToShowOpen.forEach { outlineView.expandItem($0) }
+            state.itemsToShowOpen = []
+        }
         // An archive holding a single folder at its top opens it in the tree,
         // one click less to what it holds (#251 A1). Once per archive opened:
         // not on a save's rereading, which keeps what was left open or shut.

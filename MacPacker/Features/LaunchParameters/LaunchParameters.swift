@@ -21,7 +21,9 @@ import SandboxPilotKit
 ///   -ArchivePath  <path>    open this archive in a window
 ///   -NavigatePath a/b/c     navigate into these folder / nested-archive segments, in order
 ///   -SearchQuery  <text>    filter the listing by this text
-///   -SelectItem   a,b,c     select these items in the final folder (comma-separated)
+///   -ExpandItem   a,b/c     open these folders and archives inside in the tree
+///   -SelectItem   a,b/c     select these items (comma-separated); a path
+///                           (b/c) opens the folders on its way
 ///   -NewArchive   1         open a window with a fresh, empty archive instead
 ///   -DropWindow   1         open only the floating Compress (drop) window;
 ///                           with -AddFiles it also compresses those files
@@ -59,6 +61,7 @@ enum LaunchParameters {
     static let navigatePathKey = "NavigatePath"
     static let searchQueryKey = "SearchQuery"
     static let selectItemKey = "SelectItem"
+    static let expandItemKey = "ExpandItem"
     static let newArchiveKey = "NewArchive"
     static let dropWindowKey = "DropWindow"
     static let addFilesKey = "AddFiles"
@@ -162,8 +165,8 @@ enum LaunchParameters {
             // do for an opened archive rather than being silently dropped.
             let state = windowManager.openCreateArchiveWindow(with: filesToAdd)
             Task {
-                await drive(state, navigate: nil, add: [],
-                            search: value(searchQueryKey), select: value(selectItemKey))
+                await drive(state, navigate: nil, add: [], search: value(searchQueryKey),
+                            expand: value(expandItemKey), select: value(selectItemKey))
             }
             return
         }
@@ -171,17 +174,18 @@ enum LaunchParameters {
         let url = resolveInputFile(archivePath)
         let navigate = value(navigatePathKey)
         let search = value(searchQueryKey)
+        let expand = value(expandItemKey)
         let select = value(selectItemKey)
         let add = filesToAdd
 
         // A plain -ArchivePath just opens the archive; only bind the state and
         // drive it when something was actually requested on top.
-        guard navigate != nil || search != nil || select != nil || !add.isEmpty else {
+        guard navigate != nil || search != nil || expand != nil || select != nil || !add.isEmpty else {
             windowManager.openArchiveWindow(for: url)
             return
         }
         let state = windowManager.openArchiveWindow(for: url)
-        Task { await drive(state, navigate: navigate, add: add, search: search, select: select) }
+        Task { await drive(state, navigate: navigate, add: add, search: search, expand: expand, select: select) }
     }
 
     /// The `-AddFiles` list, resolved to readable urls.
@@ -258,11 +262,12 @@ enum LaunchParameters {
 
     /// Waits for the initial load, walks the requested path segment by segment
     /// (awaiting each nested-archive unfold), adds the requested files, applies
-    /// the search filter, then selects the requested items — in that order,
-    /// because files land in the folder being shown, navigating clears the
-    /// search, and searching clears the selection.
+    /// the search filter, opens the requested rows in the tree, then selects
+    /// the requested items — in that order, because files land in the folder
+    /// being shown, navigating clears the search, and searching clears the
+    /// selection.
     private static func drive(
-        _ state: ArchiveState, navigate: String?, add: [URL], search: String?, select: String?
+        _ state: ArchiveState, navigate: String?, add: [URL], search: String?, expand: String?, select: String?
     ) async {
         try? await state.openTask?.value
         // what a new archive was opened with is read off the main actor
@@ -286,16 +291,35 @@ enum LaunchParameters {
             state.search(search)
         }
 
-        if let select, !select.isEmpty {
-            let names = select.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            let items = names.compactMap { name in state.childItems?.first { $0.name == name } }
-            if items.count != names.count {
-                log.error("Launch parameter select item(s) not found: \(select)")
+        // each path's entries, outer ones first; an archive inside on the way opens in place
+        func along(_ list: String?) async -> [[ArchiveItem]] {
+            var found: [[ArchiveItem]] = []
+            for path in (list ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+                guard let items = try? await state.entries(along: path), !items.isEmpty else {
+                    log.error("Launch parameter item not found: \(path)")
+                    continue
+                }
+                found.append(items)
             }
-            if !items.isEmpty {
-                state.selectedItems = items
-                state.isReloadNeeded = true
+            return found
+        }
+
+        var open: [ArchiveItem] = []
+        for items in await along(expand) {
+            // an archive inside opens before its row does, so the row opens at once
+            if let last = items.last, last.type == .file, last.children == nil {
+                try? await state.openInPlace(item: last)
             }
+            open += items
+        }
+        let selected = await along(select)
+        open += selected.flatMap { $0.dropLast() }
+        state.itemsToShowOpen = open
+        if !selected.isEmpty {
+            state.selectedItems = selected.compactMap(\.last)
+        }
+        if !open.isEmpty || !selected.isEmpty {
+            state.isReloadNeeded = true
         }
     }
 }
