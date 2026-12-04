@@ -26,7 +26,7 @@ struct TextEditorPicker: View {
                 Text(verbatim: TextEditorApps.name(of: id)).tag(id)
             }
             Divider()
-            Text(.settingsEditorOther).tag(Self.other)
+            Text(.commonOther).tag(Self.other)
         } label: {
             // shown by the row's own text; VoiceOver reads it from here
             Text(.settingsEditFilesWith)
