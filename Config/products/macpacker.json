@@ -227,6 +227,35 @@
             "issues": ["430"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "No warning that encrypted 7z won't open everywhere",
+                "zh-Hans": "未提醒加密的 7z 并非处处都能打开",
+                "fr": "Aucun avertissement qu’un 7z chiffré ne s’ouvre pas partout",
+                "de": "Keine Warnung, dass sich verschlüsseltes 7z nicht überall öffnet",
+                "it": "Nessun avviso che un 7z cifrato non si apre ovunque",
+                "ja": "暗号化した 7z がどこでも開けるわけではないと警告しない",
+                "fa": "هشداری نیست که 7z رمزگذاری‌شده همه‌جا باز نمی‌شود",
+                "pl": "Brak ostrzeżenia, że zaszyfrowany 7z nie wszędzie się otworzy",
+                "pt-BR": "Sem aviso de que 7z criptografado não abre em todo lugar",
+                "ru": "Нет предупреждения, что зашифрованный 7z открывается не везде",
+                "uk": "Немає попередження, що зашифрований 7z відкривається не всюди",
+                "es-MX": "Sin aviso de que un 7z cifrado no se abre en todas partes",
+                "ko": "암호화한 7z가 어디서나 열리지는 않는다는 경고 없음",
+                "nl": "Geen waarschuwing dat versleutelde 7z niet overal opengaat",
+                "tr": "Şifreli 7z’nin her yerde açılmadığı uyarısı yok",
+                "vi": "Không cảnh báo rằng 7z mã hóa không mở được ở mọi nơi",
+                "ar": "لا تحذير من أن ملفات 7z المشفّرة لا تُفتح في كل مكان",
+                "ca": "Cap avís que un 7z xifrat no s’obre arreu",
+                "el": "Καμία προειδοποίηση ότι το κρυπτογραφημένο 7z δεν ανοίγει παντού",
+                "nb": "Ingen advarsel om at kryptert 7z ikke åpnes overalt",
+                "zh-TW": "未提醒加密的 7z 並非處處都能開啟",
+                "hi": "कोई चेतावनी नहीं कि एन्क्रिप्ट की गई 7z हर जगह नहीं खुलती",
+                "cs": "Chybí upozornění, že se šifrovaný 7z všude neotevře"
+            },
+            "issues": ["463"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "Improved build and release process",
