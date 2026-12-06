@@ -5,11 +5,14 @@
 //  The formats MacPacker writes besides zip and 7z: tar, the tarballs, wim.
 //  Each archive is read back by a tool that shares no code with the writer —
 //  macOS's own tar for a tar, compressed or not — and by MacPacker itself.
-//  Nothing on a Mac reads a wim but 7-Zip, so its command line does.
+//  macOS's tar reads no zstd and no brotli: 7-Zip's command line takes off a
+//  zstd, Apple's Compression framework a brotli. Nothing on a Mac reads a wim
+//  but 7-Zip, so its command line does.
 //
 
 import Testing
 import Foundation
+import Compression
 import Swift7zip
 @testable import Core
 
@@ -38,17 +41,49 @@ private func makeProject(in dir: URL) throws -> URL {
 }
 
 /// Runs macOS's tar on `archive`, which tells a tarball's compression by its
-/// bytes. Where it reads none, zstd, the codec's own reader takes it off first:
-/// 7-Zip's.
+/// bytes. Where it reads none, another reader takes it off first: 7-Zip's
+/// command line a zstd, Apple's Compression framework a brotli.
 @discardableResult
 private func tar(_ args: [String], _ archive: URL) throws -> String {
     var tar = archive
-    if CompressionOptions.Format(fileName: archive.lastPathComponent) == .tarZst {
+    switch CompressionOptions.Format(fileName: archive.lastPathComponent) {
+    case .tarZst?:
         let out = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString)")
         try sevenZip(sevenZipTool(), ["e", "-y", "-o\(out.path)", archive.path])
         tar = try #require(FileManager.default.contentsOfDirectory(at: out, includingPropertiesForKeys: nil).first)
+    case .tarBr?:
+        tar = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString).tar")
+        try appleBrotli(decode: Data(contentsOf: archive)).write(to: tar)
+    default:
+        break
     }
     return try run("/usr/bin/tar", args + ["-f", tar.path])
+}
+
+/// `data` through Apple's brotli, the Compression framework's, which shares no
+/// code with MacPacker's. Room for 64 MB, more than a test writes.
+private func appleBrotli(decode data: Data) throws -> Data {
+    try appleBrotli(data, COMPRESSION_STREAM_DECODE)
+}
+
+private func appleBrotli(encode data: Data) throws -> Data {
+    try appleBrotli(data, COMPRESSION_STREAM_ENCODE)
+}
+
+private func appleBrotli(_ data: Data, _ operation: compression_stream_operation) throws -> Data {
+    let capacity = 64 << 20
+    var out = Data(count: capacity)
+    let count = out.withUnsafeMutableBytes { target in
+        data.withUnsafeBytes { source in
+            let target = target.bindMemory(to: UInt8.self).baseAddress!
+            let source = source.bindMemory(to: UInt8.self).baseAddress!
+            return operation == COMPRESSION_STREAM_DECODE
+                ? compression_decode_buffer(target, capacity, source, data.count, nil, COMPRESSION_BROTLI)
+                : compression_encode_buffer(target, capacity, source, data.count, nil, COMPRESSION_BROTLI)
+        }
+    }
+    try #require(count > 0 && count < capacity, "Apple's brotli took none of it")
+    return out.prefix(count)
 }
 
 /// Extracts with the format's own tool: macOS's tar for a tar, 7-Zip for a wim.
@@ -204,7 +239,7 @@ extension AllCoreTests {
 
         /// The tarball is the tar, compressed by the codec its name says: each
         /// codec's own tool checks the outer layer, checksum included.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr])
         func theCodecsOwnToolChecksTheTarball(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -213,13 +248,15 @@ extension AllCoreTests {
             switch format {
             case .tarGz: try run("/usr/bin/gzip", ["-t", archive.path])
             case .tarBz2: try run("/usr/bin/bzip2", ["-t", archive.path])
+            // a brotli stream has no checksum: that it decodes is all there is
+            case .tarBr: _ = try appleBrotli(decode: Data(contentsOf: archive))
             default: #expect(try sevenZip(sevenZipTool(), ["t", archive.path]).contains("Everything is Ok"))
             }
         }
 
         /// Every level the options offer for a format is one its codec takes,
         /// and the highest packs smaller than the lowest.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr])
         func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -282,6 +319,7 @@ extension AllCoreTests {
             ("x.tar.gz", CompressionOptions.Format.tarGz), ("X.TGZ", .tarGz), ("x.tar.bz2", .tarBz2),
             ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
             ("x.tar.zst", .tarZst), ("x.tzst", .tarZst),
+            ("x.tar.br", .tarBr), ("x.tbr", .tarBr),
             ("x.tar", .tar), ("x.wim", .wim),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])
@@ -291,7 +329,7 @@ extension AllCoreTests {
 
         /// A name the writer has no format for says none: a plain gz is one
         /// compressed file, not a tarball.
-        @Test(arguments: ["x.gz", "x.lz", "x.zst", "x.rar", "x"])
+        @Test(arguments: ["x.gz", "x.lz", "x.zst", "x.br", "x.rar", "x"])
         func aNameWithoutAWrittenFormatSaysNone(name: String) {
             #expect(ArchiveTypeCatalog().writtenFormat(forName: name) == nil)
         }
@@ -328,6 +366,62 @@ extension AllCoreTests {
             try both.write(to: joined)
             #expect(try Data(contentsOf: decompressed(joined, in: dir)) == expected)
             #expect(try !SevenZipArchive(url: joined).test().archiveIsDamaged)
+        }
+
+        /// An lzip file written by another implementation, macOS's tar, opens,
+        /// one member or several: the checksum each trailer holds agrees.
+        @Test func lzipFromMacOSTarOpens() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let project = try makeProject(in: dir)
+            let single = dir.appendingPathComponent("project.tar.lz")
+            try run("/usr/bin/tar", ["--lzip", "-cf", single.path, "-C", dir.path, project.lastPathComponent])
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.defaults = isolatedDefaults()
+            state.open(url: single)
+            try await state.openTask?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.childItems?.map(\.name) == ["project"])
+
+            let other = dir.appendingPathComponent("other.tar.lz")
+            try run("/usr/bin/tar", ["--lzip", "-cf", other.path, "-C", project.path, "sub"])
+            let joined = dir.appendingPathComponent("joined.lz")
+            try (Data(contentsOf: single) + Data(contentsOf: other)).write(to: joined)
+            #expect(try !SevenZipArchive(url: joined).test().archiveIsDamaged)
+            let both = try Data(contentsOf: decompressed(joined, in: dir))
+            #expect(both == (try Data(contentsOf: decompressed(single, in: dir)) + Data(contentsOf: decompressed(other, in: dir))))
+        }
+
+        /// A brotli stream written by another implementation, Apple's, opens.
+        @Test func brotliFromAppleOpens() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let project = try makeProject(in: dir)
+            let plain = dir.appendingPathComponent("project.tar")
+            try run("/usr/bin/tar", ["-cf", plain.path, "-C", dir.path, project.lastPathComponent])
+            let archive = dir.appendingPathComponent("project.tar.br")
+            try appleBrotli(encode: Data(contentsOf: plain)).write(to: archive)
+
+            #expect(try Data(contentsOf: decompressed(archive, in: dir)) == Data(contentsOf: plain))
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.childItems?.map(\.name) == ["project"])
+        }
+
+        /// A brotli stream has no magic number, so only a name says it is one: a
+        /// file named otherwise is left to the other formats, and one named `.br`
+        /// that does not decode opens as nothing.
+        @Test(arguments: [("x.bin", true), ("x.br", false)])
+        func onlyANamedBrotliStreamOpens(name: String, isBrotli: Bool) throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent(name)
+            try (isBrotli ? appleBrotli(encode: sampleText(bytes: 20_000)) : noise(bytes: 20_000)).write(to: file)
+            #expect(throws: (any Error).self) { try SevenZipArchive(url: file) }
         }
 
         /// A damaged lzip file says so: a member's trailer holds the checksum and

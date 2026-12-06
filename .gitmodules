@@ -14,3 +14,6 @@
 [submodule "Modules/Sources/CSevenZip/vendor/zstd"]
 	path = Modules/Sources/CSevenZip/vendor/zstd
 	url = https://github.com/facebook/zstd.git
+[submodule "Modules/Sources/CSevenZip/vendor/brotli"]
+	path = Modules/Sources/CSevenZip/vendor/brotli
+	url = https://github.com/google/brotli.git

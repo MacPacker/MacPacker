@@ -592,6 +592,46 @@ let zstdSources: [String] = [
     "vendor/zstd/lib/compress",
 ]
 
+// Google's brotli, from the brotli submodule: 7-Zip has no brotli. Listed in
+// Sources/CSevenZip/SOURCES.md too.
+let brotliSources: [String] = [
+    "vendor/brotli/c/common/constants.c",
+    "vendor/brotli/c/common/context.c",
+    "vendor/brotli/c/common/dictionary.c",
+    "vendor/brotli/c/common/platform.c",
+    "vendor/brotli/c/common/shared_dictionary.c",
+    "vendor/brotli/c/common/transform.c",
+    "vendor/brotli/c/dec/bit_reader.c",
+    "vendor/brotli/c/dec/decode.c",
+    "vendor/brotli/c/dec/huffman.c",
+    "vendor/brotli/c/dec/prefix.c",
+    "vendor/brotli/c/dec/state.c",
+    "vendor/brotli/c/dec/static_init.c",
+    "vendor/brotli/c/enc/backward_references.c",
+    "vendor/brotli/c/enc/backward_references_hq.c",
+    "vendor/brotli/c/enc/bit_cost.c",
+    "vendor/brotli/c/enc/block_splitter.c",
+    "vendor/brotli/c/enc/brotli_bit_stream.c",
+    "vendor/brotli/c/enc/cluster.c",
+    "vendor/brotli/c/enc/command.c",
+    "vendor/brotli/c/enc/compound_dictionary.c",
+    "vendor/brotli/c/enc/compress_fragment.c",
+    "vendor/brotli/c/enc/compress_fragment_two_pass.c",
+    "vendor/brotli/c/enc/dictionary_hash.c",
+    "vendor/brotli/c/enc/encode.c",
+    "vendor/brotli/c/enc/encoder_dict.c",
+    "vendor/brotli/c/enc/entropy_encode.c",
+    "vendor/brotli/c/enc/fast_log.c",
+    "vendor/brotli/c/enc/histogram.c",
+    "vendor/brotli/c/enc/literal_cost.c",
+    "vendor/brotli/c/enc/memory.c",
+    "vendor/brotli/c/enc/metablock.c",
+    "vendor/brotli/c/enc/static_dict.c",
+    "vendor/brotli/c/enc/static_dict_lut.c",
+    "vendor/brotli/c/enc/static_init.c",
+    "vendor/brotli/c/enc/utf8_util.c",
+]
+
 let package = Package(
     name: "Modules",
     defaultLocalization: "en",
@@ -683,11 +723,12 @@ let package = Package(
         .target(
             name: "CSevenZip",
             path: "Sources/CSevenZip",
-            sources: cSevenZipSources + zstdSources + [
+            sources: cSevenZipSources + zstdSources + brotliSources + [
                 "sevenzip_bridge.cpp",
                 "sevenzip_bridge_write.cpp",
                 "LzipHandler.cpp",
                 "ZstdWriteHandler.cpp",
+                "BrotliHandler.cpp",
             ],
             publicHeadersPath: "include",
             cSettings: [
@@ -702,6 +743,7 @@ let package = Package(
                 .headerSearchPath("vendor/7zip/CPP/7zip/Common"),
                 .headerSearchPath("vendor/7zip/CPP/7zip/Archive"),
                 .headerSearchPath("vendor/7zip/C"),
+                .headerSearchPath("vendor/brotli/c/include"),
                 .headerSearchPath("."),
                 // Xcode turns on CLANG_ENABLE_MODULES, under which the x86
                 // intrinsics headers stop exporting __m128i transitively and
@@ -722,6 +764,7 @@ let package = Package(
                 .headerSearchPath("vendor/7zip/CPP/7zip/Common"),
                 .headerSearchPath("vendor/7zip/CPP/7zip/Archive"),
                 .headerSearchPath("vendor/7zip/C"),
+                .headerSearchPath("vendor/brotli/c/include"),
                 .headerSearchPath("."),
                 .unsafeFlags(["-w"]),
             ],

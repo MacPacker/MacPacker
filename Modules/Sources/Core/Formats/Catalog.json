@@ -45,6 +45,18 @@
       ]
     },
     {
+      "id": "brotli",
+      "name": "Brotli File",
+      "kind": "compression",
+      "uti": ["com.google.brotli-archive"],
+      "extensions": ["br"],
+      "mime": [],
+      "rules": [],
+      "engines": [
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "bzip2",
       "name": "Bzip2 File",
       "kind": "compression",
@@ -573,6 +585,13 @@
     }
   ],
   "compounds": [
+    {
+      "id": "tar.br",
+      "name": "Brotli Tar Archive",
+      "uti": ["com.google.brotli-tar-archive"],
+      "extensions": ["tbr", "tar.br"],
+      "components": ["tar","brotli"]
+    },
     {
       "id": "tar.bz2",
       "name": "Bzip2 Tar Archive",

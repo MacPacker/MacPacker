@@ -23,6 +23,8 @@
                 <string>com.apple.xar-archive</string>
                 <string>com.facebook.tar-zst-archive</string>
                 <string>com.facebook.zst-archive</string>
+                <string>com.google.brotli-archive</string>
+                <string>com.google.brotli-tar-archive</string>
 				<string>com.microsoft.cab</string>
                 <string>com.microsoft.lzx-archive</string>
                 <string>com.pkware.zip-archive</string>
