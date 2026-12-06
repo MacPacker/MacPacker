@@ -146,8 +146,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("tagged.\(format.rawValue)")
             _ = try await compress([folder], to: archive)
 
-            let stored = try storedTarEntries(archive, in: dir)
-            #expect(stored == ["tagged", "tagged/._note.txt", "tagged/note.txt"])
+            #expect(try sidecarsAsStored(archive, in: dir) == ["tagged/._note.txt"])
             let listed = try tarEntries(archive)
             #expect(listed == ["tagged/", "tagged/note.txt"], "the sidecar is not folded")
             let out = dir.appendingPathComponent("out")
@@ -187,8 +186,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("tagged.\(format.rawValue)")
             _ = try await compress([folder], to: archive, excludeMacData: true)
 
-            let stored = try storedTarEntries(archive, in: dir)
-            #expect(stored == ["tagged", "tagged/note.txt"])
+            #expect(try sidecarsAsStored(archive, in: dir).isEmpty)
         }
 
         /// The tarball is the tar, compressed by the codec its name says: each
@@ -265,7 +263,8 @@ extension AllCoreTests {
         /// A name says the format, by the catalog: its compounds' names too.
         @Test(arguments: [
             ("x.tar.gz", CompressionOptions.Format.tarGz), ("X.TGZ", .tarGz), ("x.tar.bz2", .tarBz2),
-            ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar", .tar), ("x.wim", .wim),
+            ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
+            ("x.tar", .tar), ("x.wim", .wim),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])
         func aNameSaysTheFormat(name: String, format: CompressionOptions.Format) {
@@ -274,7 +273,7 @@ extension AllCoreTests {
 
         /// A name the writer has no format for says none: a plain gz is one
         /// compressed file, not a tarball.
-        @Test(arguments: ["x.gz", "x.rar", "x"])
+        @Test(arguments: ["x.gz", "x.lz", "x.rar", "x"])
         func aNameWithoutAWrittenFormatSaysNone(name: String) {
             #expect(ArchiveTypeCatalog().writtenFormat(forName: name) == nil)
         }
@@ -290,6 +289,44 @@ extension AllCoreTests {
             #expect(options.methods.isEmpty && options.dictionarySizes.isEmpty && options.wordSizes.isEmpty)
             #expect(options.levels.contains(options.level))
             #expect(options.levels.count == (format.tarCompressor == nil ? 1 : 5))
+        }
+
+        /// An lzip file can hold several members, one after the other, as plzip
+        /// writes it: they read as one stream.
+        @Test func lzipMembersReadAsOneStream() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            var both = Data()
+            var expected = Data()
+            for (index, text) in [sampleText(bytes: 70_000), noise(bytes: 5_000)].enumerated() {
+                let member = dir.appendingPathComponent("\(index).tar.lz")
+                try SevenZipArchive.writeArchive(
+                    destination: member, items: [.addData(archivePath: "\(index).txt", data: text)],
+                    options: .init(format: .tarLz))
+                both += try Data(contentsOf: member)
+                expected += try Data(contentsOf: decompressed(member, in: dir))
+            }
+            let joined = dir.appendingPathComponent("both.lz")
+            try both.write(to: joined)
+            #expect(try Data(contentsOf: decompressed(joined, in: dir)) == expected)
+            #expect(try !SevenZipArchive(url: joined).test().archiveIsDamaged)
+        }
+
+        /// A damaged lzip file says so: a member's trailer holds the checksum and
+        /// sizes, and an end cut off is missing its trailer.
+        @Test(arguments: ["checksum", "cut"])
+        func aDamagedLzipFileSaysSo(_ damage: String) throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent("x.tar.lz")
+            try SevenZipArchive.writeArchive(
+                destination: archive, items: [.addData(archivePath: "x.txt", data: sampleText(bytes: 50_000))],
+                options: .init(format: .tarLz))
+            var bytes = try Data(contentsOf: archive)
+            if damage == "checksum" { bytes[bytes.count - 20] ^= 0xFF } else { bytes.removeLast(10) }
+            try bytes.write(to: archive)
+            let result = try SevenZipArchive(url: archive).test()
+            #expect(result.archiveIsDamaged || !result.damaged.isEmpty)
         }
 
         /// A password typed for a zip does not reach a tar, and does not keep it
@@ -308,18 +345,16 @@ extension AllCoreTests {
     }
 }
 
-/// Every entry of the tar in `archive` as stored, in order. 7-Zip folds no
-/// sidecar, where macOS's tar leaves the ones it folds out of its listing.
-private func storedTarEntries(_ archive: URL, in dir: URL) throws -> [String] {
-    var tar = archive
-    if CompressionOptions.Format(fileName: archive.lastPathComponent)?.tarCompressor != nil {
-        let unpacked = dir.appendingPathComponent("unpacked-\(UUID().uuidString)")
-        try sevenZip(sevenZipTool(), ["x", "-y", "-o\(unpacked.path)", archive.path])
-        tar = try #require(FileManager.default.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: nil).first)
-    }
-    let listing = try sevenZip(sevenZipTool(), ["l", "-slt", tar.path])
-    guard let dashes = listing.range(of: "\n----------\n") else { return [] }
-    return listing[dashes.upperBound...].split(separator: "\n")
-        .filter { $0.hasPrefix("Path = ") }
-        .map { String($0.dropFirst("Path = ".count)) }
+/// The `._` entries of the tar in `archive`, as stored: macOS's tar lists
+/// them with its Mac extensions turned off.
+private func sidecarsAsStored(_ archive: URL, in dir: URL) throws -> [String] {
+    try run("/usr/bin/tar", ["--options", "!mac-ext", "-tf", archive.path])
+        .split(separator: "\n").map(String.init).filter { $0.split(separator: "/").last?.hasPrefix("._") == true }
+}
+
+/// The one stream a compressed file holds, written out by MacPacker's engine.
+private func decompressed(_ file: URL, in dir: URL) throws -> URL {
+    let out = dir.appendingPathComponent("decompressed-\(UUID().uuidString)")
+    let written = try SevenZipArchive(url: file).extractAll(to: out)
+    return try #require(written.count == 1 ? written.values.first : nil)
 }

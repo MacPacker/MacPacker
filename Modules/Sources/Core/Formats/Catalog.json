@@ -203,6 +203,20 @@
       ]
     },
     {
+      "id": "lzip",
+      "name": "Lzip File",
+      "kind": "compression",
+      "uti": ["public.lzip-archive"],
+      "extensions": ["lz"],
+      "mime": ["application/x-lzip"],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "4C 5A 49 50 01", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "lzma",
       "name": "LZMA File",
       "kind": "compression",
@@ -572,6 +586,13 @@
       "uti": ["org.gnu.gnu-zip-tar-archive"],
       "extensions": ["tgz","tgzip","tar.gz"],
       "components": ["tar","gzip"]
+    },
+    {
+      "id": "tar.lz",
+      "name": "Lzip Tar Archive",
+      "uti": ["public.lzip-tar-archive"],
+      "extensions": ["tlz", "tar.lz"],
+      "components": ["tar","lzip"]
     },
     {
       "id": "tar.lz4",

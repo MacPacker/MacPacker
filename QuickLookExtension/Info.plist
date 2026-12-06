@@ -46,6 +46,8 @@
                 <string>public.iso-image</string>
                 <string>public.lz4-archive</string>
                 <string>public.lz4-tar-archive</string>
+                <string>public.lzip-archive</string>
+                <string>public.lzip-tar-archive</string>
                 <string>public.rpm-archive</string>
                 <string>public.tar-archive</string>
                 <string>public.xz-archive</string>

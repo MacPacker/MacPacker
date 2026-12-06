@@ -672,6 +672,7 @@ let package = Package(
             sources: cSevenZipSources + [
                 "sevenzip_bridge.cpp",
                 "sevenzip_bridge_write.cpp",
+                "LzipHandler.cpp",
             ],
             publicHeadersPath: "include",
             cSettings: [

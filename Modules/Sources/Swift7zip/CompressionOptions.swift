@@ -16,6 +16,7 @@ public struct CompressionOptions: Sendable {
         case tarGz = "tar.gz"
         case tarBz2 = "tar.bz2"
         case tarXz = "tar.xz"
+        case tarLz = "tar.lz"
         /// Windows Imaging, uncompressed: 7-Zip writes no other kind.
         case wim = "wim"
 
@@ -26,6 +27,7 @@ public struct CompressionOptions: Sendable {
             case .tarGz: "gzip"
             case .tarBz2: "bzip2"
             case .tarXz: "xz"
+            case .tarLz: "lzip"
             case .sevenZ, .zip, .tar, .wim: nil
             }
         }
@@ -83,7 +85,7 @@ public struct CompressionOptions: Sendable {
         switch format {
         case .sevenZ, .zip: [0, 1, 3, 5, 7, 9]
         case .tar, .wim: [0]
-        case .tarGz, .tarBz2, .tarXz: [1, 3, 5, 7, 9]
+        case .tarGz, .tarBz2, .tarXz, .tarLz: [1, 3, 5, 7, 9]
         }
     }
 
@@ -170,7 +172,7 @@ public struct CompressionOptions: Sendable {
         switch format {
         case .zip:    return [.deflate, .bzip2, .lzma, .ppmd]
         case .sevenZ: return [.lzma2, .lzma, .ppmd, .bzip2, .copy]
-        case .tar, .tarGz, .tarBz2, .tarXz, .wim: return []
+        case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .wim: return []
         }
     }
 
