@@ -17,6 +17,9 @@ public enum SevenZipError: Error, LocalizedError, Sendable {
     case cancelled
     /// Archive creation or update failed.
     case writeFailed(String)
+    /// 7-Zip can't update this archive, only write its entries anew: a wim
+    /// compressed with LZMS, as a Windows `.esd` is.
+    case updateUnsupported
 
     /// A human-readable description of the error.
     public var errorDescription: String? {
@@ -35,6 +38,8 @@ public enum SevenZipError: Error, LocalizedError, Sendable {
             return "Extraction was cancelled"
         case .writeFailed(let msg):
             return "Archive write failed: \(msg)"
+        case .updateUnsupported:
+            return "This archive can't be updated, only written anew"
         }
     }
 }

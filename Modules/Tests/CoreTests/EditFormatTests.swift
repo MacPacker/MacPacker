@@ -53,36 +53,78 @@ private func item(_ name: String, in state: ArchiveState) throws -> ArchiveItem 
     try #require(state.childItems?.first { $0.name == name }, "no \(name) in \(state.childItems?.map(\.name) ?? [])")
 }
 
+/// The tar inside a tarball macOS's tar isn't trusted with, decoded by a tool
+/// that is not MacPacker's: 7-Zip a zstd stream, macOS's Compression framework
+/// a brotli one, lrzip's own program, as there is no other, an lrzip one. Nil
+/// for any other tarball, which macOS's tar reads itself.
+private func decodedTar(_ archive: URL) throws -> URL? {
+    let scratch = archive.deletingLastPathComponent()
+    let tar = scratch.appendingPathComponent("unpacked-\(UUID().uuidString).tar")
+    switch CompressionOptions.Format(fileName: archive.lastPathComponent) {
+    case .tarLrz?:
+        try lrzip(["-d", "-f", "-o", tar.path, archive.path])
+    case .tarZst?:
+        let folder = scratch.appendingPathComponent("zst-\(UUID().uuidString)")
+        try sevenZip(sevenZipTool(), ["e", "-y", "-o\(folder.path)", archive.path])
+        let inner = try #require(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        try FileManager.default.moveItem(at: inner, to: tar)
+    case .tarBr?:
+        try appleDecode(brotli: archive, to: tar)
+    default:
+        return nil
+    }
+    return tar
+}
+
+/// An iso mounted by macOS, which reads it with code of its own, and copied
+/// out with its modes and links.
+private func copyMounted(iso: URL, to out: URL) throws {
+    let mount = iso.deletingLastPathComponent().appendingPathComponent("mounted-\(UUID().uuidString)")
+    try run("/usr/bin/hdiutil", ["attach", "-quiet", "-readonly", "-nobrowse", "-mountpoint", mount.path, iso.path])
+    defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-force", mount.path]) }
+    try run("/usr/bin/ditto", [mount.path, out.path])
+}
+
 /// Extracts `archive` with a tool of its format that is not MacPacker's:
-/// macOS's tar for a tar, any tarball but zstd and brotli, and an iso;
-/// 7-Zip's command line for a wim and for what macOS's tar can't read.
-private func extractWithAnotherTool(_ archive: URL, to out: URL) throws {
+/// macOS's tar for a tar and a tarball, 7-Zip's command line for a wim, and
+/// macOS mounting an iso.
+func extractWithAnotherTool(_ archive: URL, to out: URL) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     switch CompressionOptions.Format(fileName: archive.lastPathComponent) {
     case .wim?:
         try sevenZip(sevenZipTool(), ["x", "-y", "-o\(out.path)", archive.path])
-    case .tarZst?, .tarBr?, .tarLrz?:
-        // 7-Zip reads zstd; macOS's Compression framework reads brotli; lrzip's
-        // own program, as there is no other, lrzip
-        let tar = out.deletingLastPathComponent().appendingPathComponent("unpacked-\(UUID().uuidString).tar")
-        if archive.pathExtension == "lrz" {
-            try lrzip(["-d", "-f", "-o", tar.path, archive.path])
-        } else if archive.pathExtension == "zst" {
-            let folder = out.deletingLastPathComponent().appendingPathComponent("zst-\(UUID().uuidString)")
-            try sevenZip(sevenZipTool(), ["e", "-y", "-o\(folder.path)", archive.path])
-            let inner = try #require(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
-            try FileManager.default.moveItem(at: inner, to: tar)
-        } else {
-            try appleDecode(brotli: archive, to: tar)
-        }
-        try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", tar.path])
+    case .iso?:
+        try copyMounted(iso: archive, to: out)
     default:
-        try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", archive.path])
+        try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", (try decodedTar(archive) ?? archive).path])
     }
 }
 
+/// Every path a tool that is not MacPacker's lists in `archive`, as the window
+/// shows them: no `./` in front, no `/` at the end. 7-Zip's command line lists
+/// a wim and an iso, macOS's tar the rest.
+func listWithAnotherTool(_ archive: URL) throws -> [String] {
+    let listed: [String]
+    switch CompressionOptions.Format(fileName: archive.lastPathComponent) {
+    case .wim?, .iso?:
+        listed = try sevenZip(sevenZipTool(), ["l", "-ba", "-slt", archive.path])
+            .split(separator: "\n").filter { $0.hasPrefix("Path = ") }.map { String($0.dropFirst(7)) }
+    default:
+        listed = try run("/usr/bin/tar", ["-t", "-f", (try decodedTar(archive) ?? archive).path])
+            .split(separator: "\n").map(String.init)
+    }
+    return listed.map(Libarchive.listedPath).filter { !$0.isEmpty }.sorted()
+}
+
+/// `path` in the test archives.
+private func testArchive(_ path: String) -> URL {
+    let parts = path.split(separator: "/", maxSplits: 1)
+    return Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
+        .appendingPathComponent(String(parts[1]))
+}
+
 /// `file`, a brotli stream, decoded by Apple's Compression framework.
-private func appleDecode(brotli file: URL, to out: URL) throws {
+func appleDecode(brotli file: URL, to out: URL) throws {
     let filter = try OutputFilter(.decompress, using: .brotli) { data in
         if let data { try FileHandle(forWritingTo: out).withEnd { try $0.write(contentsOf: data) } }
     }
@@ -150,6 +192,83 @@ extension AllCoreTests {
             let again = try await opened(archive)
             try await again.openAsync(item: try item("project", in: again))
             #expect(again.childItems?.map(\.name).sorted() == ["Grüße.txt", "added.txt", "empty", "link.txt", "run.sh", "sub"])
+        }
+
+        /// A file added under the name of one the archive holds takes its place:
+        /// another tool lists the same paths, each once, and reads the new
+        /// content.
+        @Test(arguments: CompressionOptions.Format.editedOthers)
+        func aFileAddedUnderItsNameReplacesIt(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent("project.\(format.rawValue)")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([try makeProject(in: dir)], to: archive), "\(writer.saveError ?? "")")
+            let before = try listWithAnotherTool(archive)
+
+            let state = try await opened(archive)
+            let project = try item("project", in: state)
+            try await state.openAsync(item: project)
+            let newer = dir.appendingPathComponent("newer")
+            try FileManager.default.createDirectory(at: newer, withIntermediateDirectories: true)
+            let replacement = newer.appendingPathComponent("readme.txt")
+            try "replaced\n".write(to: replacement, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [replacement], into: project).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            #expect(try listWithAnotherTool(archive) == before)
+            let out = dir.appendingPathComponent("out")
+            try extractWithAnotherTool(archive, to: out)
+            #expect(try String(contentsOf: out.appendingPathComponent("project/readme.txt"), encoding: .utf8) == "replaced\n")
+            #expect(try String(contentsOf: out.appendingPathComponent("project/sub/deep.txt"), encoding: .utf8) == "deep\n")
+        }
+
+        /// What other tools wrote — tars in each of the five header formats,
+        /// isos plain, Joliet and Rock Ridge, wims of every compression, and
+        /// the default fixtures — opens listing what another tool lists, and
+        /// takes a change: that tool finds it, and every other file as it was.
+        @Test(.enabled(if: testArchivesAvailable), arguments: [
+            "tar/format_gnu.tar", "tar/format_oldgnu.tar", "tar/format_posix.tar", "tar/format_ustar.tar",
+            "tar/format_v7.tar", "defaultArchives/defaultArchive.tar",
+            "iso/joliet.iso", "iso/level1_plain.iso", "iso/rockridge.iso", "iso/rockridge_joliet.iso",
+            "defaultArchives/defaultArchive.iso",
+            "wim/compress_none.wim", "wim/compress_xpress.wim", "wim/compress_lzx.wim", "wim/compress_lzms.wim",
+            "defaultArchives/defaultArchive.wim",
+        ])
+        func whatAnotherToolWroteIsChanged(_ path: String) async throws {
+            let removed = "hello world.txt"
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent)
+            try FileManager.default.copyItem(at: testArchive(path), to: archive)
+            let before = try listWithAnotherTool(archive)
+            let original = dir.appendingPathComponent("original")
+            try extractWithAnotherTool(archive, to: original)
+
+            let state = try await opened(archive)
+            #expect(state.canBeEdited)
+            #expect(state.entries.values.compactMap(\.virtualPath).filter { !$0.isEmpty }.sorted() == before)
+            state.remove(items: [try item(removed, in: state)])
+            let added = dir.appendingPathComponent("added.txt")
+            try "added\n".write(to: added, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [added]).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            #expect(try listWithAnotherTool(archive) == (before.filter { $0 != removed } + ["added.txt"]).sorted())
+            let out = dir.appendingPathComponent("out")
+            try extractWithAnotherTool(archive, to: out)
+            #expect(try String(contentsOf: out.appendingPathComponent("added.txt"), encoding: .utf8) == "added\n")
+            let fm = FileManager.default
+            for kept in before where kept != removed {
+                var isFolder: ObjCBool = false
+                guard fm.fileExists(atPath: original.appendingPathComponent(kept).path, isDirectory: &isFolder),
+                      !isFolder.boolValue else { continue }
+                #expect(fm.contentsEqual(atPath: original.appendingPathComponent(kept).path,
+                                         andPath: out.appendingPathComponent(kept).path), "\(kept) changed")
+            }
         }
     }
 }

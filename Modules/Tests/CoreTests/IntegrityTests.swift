@@ -98,6 +98,22 @@ extension AllCoreTests {
             #expect(messages.contains { $0.contains("\"engine\":\"\(engine)\"") }, "\(messages)")
         }
 
+        /// A dmg MacPacker writes tests whole.
+        @Test func aDmgMacPackerWroteTestsWhole() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: file, atomically: true, encoding: .utf8)
+            let dmg = dir.appendingPathComponent("written.dmg")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([file], to: dmg), "\(writer.saveError ?? "")")
+
+            let job = try await test(dmg, engines: catalogEngines())
+            #expect(job.state == .done)
+            #expect(job.testResult == ArchiveTestResult(damagedEntries: []))
+        }
+
         /// A copy of a fixture cut short or with a byte changed tests as damaged,
         /// and says how where it can tell: libarchive a tar, Zstandard, Brotli and
         /// lzlib their streams. An iso is cut through its files: cut in half, it

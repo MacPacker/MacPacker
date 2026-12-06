@@ -302,17 +302,29 @@ final actor ArchiveSaver {
         }
         // A Save updates the file it writes to: the source, or its copy.
         let updated = isSaveAs || source == nil ? source : target
-        let job = ArchiveWriteJob(
-            source: updated,
-            replacesSource: updated?.standardizedFileURL == target.standardizedFileURL,
-            rewrite: isSaveAs,
-            items: items,
-            options: options,
-            sourcePassword: sourcePassword,
-            sourceNameEncoding: sourceNameEncoding,
-            progress: progress
-        )
-        try await runBlocking { try Self.write(job, with: writer, to: target) }
+        let (items, options, sourceNameEncoding) = (items, options, sourceNameEncoding)
+        func job(rewrite: Bool) -> ArchiveWriteJob {
+            ArchiveWriteJob(
+                source: updated,
+                replacesSource: updated?.standardizedFileURL == target.standardizedFileURL,
+                rewrite: rewrite,
+                items: items,
+                options: options,
+                sourcePassword: sourcePassword,
+                sourceNameEncoding: sourceNameEncoding,
+                progress: progress
+            )
+        }
+        let update = job(rewrite: isSaveAs)
+        do {
+            try await runBlocking { try Self.write(update, with: writer, to: target) }
+        } catch SevenZipError.updateUnsupported where !update.rewrite {
+            // A wim compressed with LZMS keeps no entry as it is: each is
+            // written anew, as a Save As writes it.
+            log.notice("7-Zip can't update the archive: writing every entry anew", context: ["file": target.lastPathComponent])
+            let anew = job(rewrite: true)
+            try await runBlocking { try Self.write(anew, with: writer, to: target) }
+        }
     }
 
     /// `job` written by `writer` to `target`. The engine can't write over the

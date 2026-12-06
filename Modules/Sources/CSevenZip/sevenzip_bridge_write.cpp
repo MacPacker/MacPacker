@@ -754,6 +754,10 @@ int sz_update_archive(
                 if (error_out) *error_out = makeCError("Aborted by progress callback");
                 return 2;
             }
+            if (hr == E_NOTIMPL) {
+                if (error_out) *error_out = makeCError("7-Zip can't update this archive");
+                return 3;
+            }
             std::string msg = "UpdateItems failed";
             if (!callbackSpec->errorMessage.empty())
                 msg += ": " + callbackSpec->errorMessage;

@@ -291,10 +291,8 @@ extension AllCoreTests {
             await state.save()?.value
             #expect(state.saveError == nil, "\(state.saveError ?? "")")
 
-            let again = try await window(on: archive)
             let out = dir.appendingPathComponent("out")
-            let top = (again.root?.children ?? []).compactMap { again.entries[$0] }
-            try await extract(top, from: again, to: out)
+            try extractWithAnotherTool(archive, to: out)
             var expected = try Self.reference(for: ending, in: dir)
             expected["hello world.txt"] = nil
             expected["added.txt"] = Data("added\n".utf8)
@@ -330,9 +328,10 @@ extension AllCoreTests {
             #expect(try inode(out.appendingPathComponent("b.txt")) == inode(out.appendingPathComponent("c.txt")))
         }
 
-        /// Stopped partway, a new tarball is not written, and one changed in
-        /// place is left as it was.
-        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .tarZst, .tarBr, .tarLz, .iso])
+        /// Stopped partway — Quick Compress and the Finder's entries can be —
+        /// a new archive of any format is not written. A window's Save can't
+        /// be stopped.
+        @Test(arguments: CompressionOptions.Format.others)
         func aStoppedSaveWritesNothing(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -353,7 +352,7 @@ extension AllCoreTests {
 
         /// A save that fails — a file added was gone by then — leaves the
         /// archive as it was, byte for byte.
-        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .tarBr, .tarLz, .tarZst, .tarLz4, .iso, .wim])
+        @Test(arguments: CompressionOptions.Format.editedOthers)
         func aFailedSaveLeavesTheArchiveAlone(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -412,11 +411,11 @@ extension AllCoreTests {
 
         /// Save As writes any archive MacPacker opens as any format it writes:
         /// read by the engine that opened it, written by the target's. The copy
-        /// holds the same files.
-        @Test(arguments: [
-            (CompressionOptions.Format.tarGz, CompressionOptions.Format.zip), (.tar, .iso), (.iso, .tarZst),
-            (.tarBr, .sevenZ), (.tarLz, .dmg), (.zip, .tarBr), (.wim, .tarXz), (.sevenZ, .iso), (.zip, .tarLz4),
-        ])
+        /// holds the same files. Each format is written from a zip, and read
+        /// into a 7z, and a few go from one new format to another.
+        @Test(arguments: CompressionOptions.Format.others.map { (CompressionOptions.Format.zip, $0) }
+            + CompressionOptions.Format.others.map { ($0, CompressionOptions.Format.sevenZ) }
+            + [(.tar, .iso), (.iso, .tarZst), (.tarLz, .dmg), (.wim, .tarXz), (.tarLrz, .tarBr)])
         func aSaveAsCopiesTheFiles(_ from: CompressionOptions.Format, _ to: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }

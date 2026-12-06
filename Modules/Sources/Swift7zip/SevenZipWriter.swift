@@ -871,6 +871,9 @@ extension SevenZipArchive {
                     if result == 2 {
                         throw SevenZipError.cancelled
                     }
+                    if result == 3 {
+                        throw SevenZipError.updateUnsupported
+                    }
                     if result != 0 {
                         let msg = errorPtr.map { ptr -> String in
                             let str = String(cString: ptr)
