@@ -2,12 +2,13 @@
 //  WriteFormatTests.swift
 //  Modules
 //
-//  The formats MacPacker writes besides zip and 7z: tar, the tarballs, wim.
-//  Each archive is read back by a tool that shares no code with the writer —
-//  macOS's own tar for a tar, compressed or not — and by MacPacker itself.
-//  macOS's tar reads no zstd and no brotli: 7-Zip's command line takes off a
-//  zstd, Apple's Compression framework a brotli. Nothing on a Mac reads a wim
-//  but 7-Zip, so its command line does.
+//  The formats MacPacker writes besides zip and 7z: tar, the tarballs, wim,
+//  dmg and iso. Each archive is read back by a tool that shares no code with
+//  the writer — macOS's own tar for a tar, compressed or not — and by MacPacker
+//  itself. macOS's tar reads no zstd and no brotli: 7-Zip's command line takes
+//  off a zstd, Apple's Compression framework a brotli. Nothing on a Mac reads a
+//  wim but 7-Zip, so its command line does. macOS's hdiutil makes the disk
+//  images: 7-Zip reads them back, and macOS mounts them.
 //
 
 import Testing
@@ -94,6 +95,13 @@ private func extractWithItsOwnTool(_ archive: URL, to out: URL) throws {
     } else {
         try sevenZip(sevenZipTool(), ["x", "-y", "-o\(out.path)", archive.path])
     }
+}
+
+/// The paths 7-Zip's command line lists, in order.
+private func sevenZipPaths(_ archive: URL) throws -> [String] {
+    let listing = try sevenZip(sevenZipTool(), ["l", "-slt", archive.path])
+    return listing.components(separatedBy: "----------\n").dropFirst().joined()
+        .split(separator: "\n").filter { $0.hasPrefix("Path = ") }.map { String($0.dropFirst("Path = ".count)) }
 }
 
 /// What macOS's tar lists, in order.
@@ -256,7 +264,7 @@ extension AllCoreTests {
 
         /// Every level the options offer for a format is one its codec takes,
         /// and the highest packs smaller than the lowest.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .dmg])
         func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -267,7 +275,11 @@ extension AllCoreTests {
                     destination: archive,
                     items: [.addData(archivePath: "text.txt", data: sampleText(bytes: 300_000))],
                     options: .init(format: format, level: level))
-                #expect(try tarEntries(archive) == ["text.txt"])
+                if format.isTar {
+                    #expect(try tarEntries(archive) == ["text.txt"])
+                } else {
+                    #expect(try sevenZipPaths(archive) == ["level\(level)", "level\(level)/text.txt"])
+                }
                 sizes[level] = try FileManager.default.attributesOfItem(atPath: archive.path)[.size] as? Int
             }
             #expect(sizes[9]! < sizes[1]!, "\(sizes)")
@@ -305,6 +317,68 @@ extension AllCoreTests {
             #expect(Set(entries) == ["a.txt", "dir/b.txt"])
         }
 
+        /// Save As turns a zip into a disk image. Of several items, a dmg's volume
+        /// is named after the image, and 7-Zip lists it as their folder; an iso's
+        /// is listed as none.
+        @Test(arguments: [CompressionOptions.Format.dmg, .iso])
+        func aZipIsSavedAsADiskImage(_ format: CompressionOptions.Format) throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let zip = dir.appendingPathComponent("in.zip")
+            try SevenZipArchive.writeArchive(
+                destination: zip,
+                items: [.addData(archivePath: "a.txt", data: Data("a".utf8)),
+                        .addData(archivePath: "dir/b.txt", data: Data("b".utf8))],
+                options: .init(format: .zip))
+            let image = dir.appendingPathComponent("out.\(format.rawValue)")
+            try SevenZipArchive.writeArchive(source: zip, destination: image, items: [], options: .init(format: format))
+            let paths = Set(try sevenZipPaths(image))
+            #expect(paths == (format == .dmg ? ["out", "out/a.txt", "out/dir", "out/dir/b.txt"] : ["a.txt", "dir", "dir/b.txt"]))
+        }
+
+        /// The disk images mount: macOS reads them as it reads its own, a
+        /// folder's date too. A dmg keeps modes and links; an iso, without Rock
+        /// Ridge, neither.
+        @Test(arguments: [CompressionOptions.Format.dmg, .iso])
+        func aDiskImageMounts(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = dir.appendingPathComponent("project.\(format.rawValue)")
+            let project = try makeProject(in: dir)
+            let date = Date(timeIntervalSince1970: 1_000_000_000)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: project.appendingPathComponent("sub").path)
+            _ = try await compress([project], to: image)
+
+            let mount = dir.appendingPathComponent("mount")
+            try run("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-mountpoint", mount.path, image.path])
+            defer { _ = try? run("/usr/bin/hdiutil", ["detach", mount.path]) }
+            // a dmg of one folder is that folder; an iso holds it
+            let root = format == .dmg ? mount : mount.appendingPathComponent("project")
+            #expect(try String(contentsOf: root.appendingPathComponent("sub/deep.txt"), encoding: .utf8) == "deep\n")
+            #expect(try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("sub").path)[.modificationDate] as? Date == date)
+            if format == .dmg {
+                let mode = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("run.sh").path)[.posixPermissions] as? Int
+                #expect(mode == 0o755)
+                #expect(try FileManager.default.destinationOfSymbolicLink(atPath: root.appendingPathComponent("link.txt").path) == "readme.txt")
+            }
+        }
+
+        /// A dmg stopped while it is compressed is not written, and hdiutil stops too.
+        @Test func aStoppedDmgIsNotWritten() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = dir.appendingPathComponent("stopped.dmg")
+            let error = #expect(throws: SevenZipError.self) {
+                try SevenZipArchive.writeArchive(
+                    destination: image, items: [.addData(archivePath: "a.txt", data: sampleText(bytes: 100_000))],
+                    options: .init(format: .dmg),
+                    // goes on until the first progress hdiutil reports
+                    progress: { _, total in total == 0 })
+            }
+            guard case .cancelled? = error else { Issue.record("not stopped: \(String(describing: error))"); return }
+            #expect(!FileManager.default.fileExists(atPath: image.path))
+        }
+
         /// A second tarball of the same name is numbered before its whole ending.
         @Test func aTarballsNumberGoesBeforeItsEnding() throws {
             let dir = try makeTempDir()
@@ -320,7 +394,7 @@ extension AllCoreTests {
             ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
             ("x.tar.zst", .tarZst), ("x.tzst", .tarZst),
             ("x.tar.br", .tarBr), ("x.tbr", .tarBr),
-            ("x.tar", .tar), ("x.wim", .wim),
+            ("x.tar", .tar), ("x.wim", .wim), ("x.dmg", .dmg), ("X.ISO", .iso),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])
         func aNameSaysTheFormat(name: String, format: CompressionOptions.Format) {
@@ -344,7 +418,7 @@ extension AllCoreTests {
             #expect(options.volumeSizes.isEmpty)
             #expect(options.methods.isEmpty && options.dictionarySizes.isEmpty && options.wordSizes.isEmpty)
             #expect(options.levels.contains(options.level))
-            #expect(options.levels.count == (format.tarCompressor == nil ? 1 : 5))
+            #expect(options.levels.count == ([.tar, .wim, .iso].contains(format) ? 1 : 5))
         }
 
         /// An lzip file can hold several members, one after the other, as plzip

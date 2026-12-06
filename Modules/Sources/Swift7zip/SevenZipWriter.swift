@@ -191,7 +191,9 @@ extension SevenZipArchive {
         // again, and keep them even when Mac data is left out — as a `.DS_Store`
         // the archive holds stays.
         var resolved = kept + added
-        let sidecars = try metadataSidecars(
+        // None in a disk image: on its volume a `._name` would be a file of its
+        // own, and hdiutil keeps no extended attributes.
+        let sidecars = options.format.isDiskImage ? [] : try metadataSidecars(
             for: options.excludeMacData ? kept : resolved, scratch: scratch, beside: options.format.isTar)
         if options.format.isTar {
             // macOS's tar folds a `._name` into `name` only when it comes first;
@@ -209,7 +211,12 @@ extension SevenZipArchive {
                 { (done: UInt64, total: UInt64) in report(total + done, total * 2) }
             }
             : progress
-        if let compressor = options.format.tarCompressor {
+        if options.format.isDiskImage {
+            guard rebuild || source == nil else {
+                throw SevenZipError.writeFailed("A \(options.format.rawValue) can't be updated in place")
+            }
+            try writeDiskImage(resolved, options: options, to: actualDest, scratch: scratch, progress: writeProgress)
+        } else if let compressor = options.format.tarCompressor {
             // 7-Zip writes no tarball in one go: the tar first, then the tar
             // compressed — into volumes, when the archive is split.
             guard rebuild || source == nil else {
@@ -271,7 +278,7 @@ extension SevenZipArchive {
     // MARK: - Diff Resolution
 
     /// A resolved item ready for the C bridge.
-    private enum ResolvedItem {
+    enum ResolvedItem {
         case keep(sourceIndex: UInt32)
         case move(sourceIndex: UInt32, newPath: String)
         case addFile(archivePath: String, diskPath: URL,
