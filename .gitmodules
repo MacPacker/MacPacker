@@ -26,3 +26,9 @@
 [submodule "Modules/Sources/CLz4/vendor/lz4"]
 	path = Modules/Sources/CLz4/vendor/lz4
 	url = https://github.com/lz4/lz4.git
+[submodule "Modules/Sources/CLrzip/vendor/lzo"]
+	path = Modules/Sources/CLrzip/vendor/lzo
+	url = https://github.com/MacPacker/lzo.git
+[submodule "Modules/Sources/CLzlib/vendor/lzlib"]
+	path = Modules/Sources/CLzlib/vendor/lzlib
+	url = https://github.com/MacPacker/lzlib.git
