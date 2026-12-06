@@ -92,6 +92,7 @@ extension AllCoreTests {
             #expect(CompressDestination.name(files: files, target: target, ext: "7z") == "report.7z")
             #expect(CompressDestination.name(files: urls("/tmp/work/a.txt", "/tmp/work/b.txt"),
                                              target: target, ext: "7z") == "work.7z")
+            #expect(CompressDestination.name(files: files, target: target, ext: "tar.gz") == "report.tar.gz")
         }
 
         @Test func emptySelectionFallsBackToTheFolder() {

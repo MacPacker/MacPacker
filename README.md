@@ -72,7 +72,7 @@ MacPacker is a free and open source archive manager for macOS. It opens 40+ arch
 - **Selective extraction** — Drag out exactly the files you need. No more 2 GB extractions for one config file.
 - **Favorite folders** — Keep the folders you extract to most in a sidebar, and drop files onto one to extract them there.
 - **Smart extraction** — Several top-level items land in a folder named after the archive; a single folder never ends up nested inside another. Optionally, opening an archive extracts it right away.
-- **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like. The Quick Compress window and Save As also write tar, tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lrz, WIM, DMG and ISO.
+- **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like. The Quick Compress window and Save As also write tar, tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lrz, WIM, DMG and ISO. Finder also compresses to tar.gz.
 - **Edit & save** — Add, replace, and delete files in ZIP, 7z, tar, tarball, WIM and ISO archives, nested ones included, then save in place.
 - **Test archives** — Check an archive for damage without extracting it.
 - **Checksums** — See a file's CRC-32, MD5, SHA-1, SHA-256 and SHA-512 from Finder, and check a download against the checksum you copied.
@@ -200,7 +200,7 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 - [ ] Choose what happens when an extracted file already exists ([#140](https://github.com/sarensw/MacPacker/issues/140))
 - [ ] Open more formats: DAR, ESD, Mach-O ([#276](https://github.com/sarensw/MacPacker/issues/276), [#379](https://github.com/sarensw/MacPacker/issues/379), [#369](https://github.com/sarensw/MacPacker/issues/369))
 - [x] Create more formats: tar, tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lrz, WIM, DMG, ISO ([#228](https://github.com/sarensw/MacPacker/issues/228))
-- [ ] Compress to tar.gz from Finder ([#227](https://github.com/sarensw/MacPacker/issues/227))
+- [x] Compress to tar.gz from Finder ([#227](https://github.com/sarensw/MacPacker/issues/227))
 - [ ] Convert an archive to another format ([#229](https://github.com/sarensw/MacPacker/issues/229))
 - [ ] Command line and automation ([#193](https://github.com/sarensw/MacPacker/issues/193))
 

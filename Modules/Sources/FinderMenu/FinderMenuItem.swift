@@ -44,6 +44,9 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
     case compressForWindows
     /// Straight to `<name>.7z`, no questions.
     case compressTo7z
+    /// Straight to `<name>.tar.gz`, no questions: what Linux servers and
+    /// developers expect, Unix permissions and links kept (#227).
+    case compressToTarGz
     /// Ask for name, place, format and password, then compress there (#382).
     case compressToChosenFile
     /// One zip per selected item.
@@ -64,7 +67,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .extractHere, .extractToChosenFolder, .compressToZip, .compressToDatedZip, .compressToChosenFile:
             true
         case .open, .extractToFolder, .testArchive, .addToArchive, .compressForWindows, .compressTo7z,
-             .compressEachSeparately, .compressFolderContents, .checksums, .verifyChecksum:
+             .compressToTarGz, .compressEachSeparately, .compressFolderContents, .checksums, .verifyChecksum:
             false
         }
     }
@@ -83,7 +86,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .compressFolderContents:
             files == 0 && folders == 1
         case .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
-             .compressToChosenFile:
+             .compressToTarGz, .compressToChosenFile:
             true
         }
     }
@@ -95,7 +98,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
              .verifyChecksum:
             true
         case .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
-             .compressToChosenFile, .compressEachSeparately, .compressFolderContents:
+             .compressToTarGz, .compressToChosenFile, .compressEachSeparately, .compressFolderContents:
             false
         }
     }
@@ -116,7 +119,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .extractToChosenFolder: .extractTo
         case .testArchive: .test
         case .addToArchive: .addToArchive
-        case .compressToZip, .compressToDatedZip, .compressTo7z: .compress
+        case .compressToZip, .compressToDatedZip, .compressTo7z, .compressToTarGz: .compress
         case .compressToChosenFile: .compressTo
         case .compressForWindows: .compressForWindows
         case .compressEachSeparately: .compressEach
@@ -134,6 +137,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .compressToZip, .compressToDatedZip, .compressForWindows, .compressEachSeparately,
              .compressFolderContents: "zip"
         case .compressTo7z: "7z"
+        case .compressToTarGz: "tar.gz"
         case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .addToArchive,
              .compressToChosenFile, .checksums, .verifyChecksum: nil
         }
