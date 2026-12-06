@@ -53,7 +53,7 @@
       "mime": [],
       "rules": [],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "brotli", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
       ]
     },
     {
@@ -178,7 +178,8 @@
       ],
       "engines": [
         { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
+        { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
       ]
     },
     {
@@ -225,7 +226,7 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "4C 5A 49 50 01", "offset": 0}] }
       ],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "lzlib", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
       ]
     },
     {
@@ -413,8 +414,9 @@
       ],
       "engines": [
         { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
-        { "id": "swc", "capabilities": ["listContents", "extractFiles"] }
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
+        { "id": "swc", "capabilities": ["listContents", "extractFiles"] },
+        { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
       ]
     },
     {
@@ -484,7 +486,7 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "4D 53 57 49 4D 00 00 00", "offset": 0}] }
       ],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
       ]
     },
     {
@@ -580,7 +582,8 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "28 B5 2F FD", "offset": 0}] }
       ],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
+        { "id": "zstd", "capabilities": ["listContents", "extractFiles", "test"] }
       ]
     }
   ],

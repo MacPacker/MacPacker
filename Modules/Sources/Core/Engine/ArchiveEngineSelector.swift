@@ -16,6 +16,10 @@ public enum ArchiveEngineType: String, CaseIterable, Identifiable, Sendable, Cod
     case xad = "XAD (The Unarchiver)"
     case `7zip` = "7-Zip"
     case swc = "SWCompression"
+    case brotli = "Brotli"
+    case zstd = "Zstandard"
+    case lzlib = "lzlib"
+    case libarchive = "libarchive"
     
     public var id: Self { self }
 }
@@ -26,22 +30,30 @@ extension ArchiveEngineType {
         case "xad":  self = .xad
         case "7zip": self = .`7zip`
         case "swc":  self = .swc
+        case "brotli": self = .brotli
+        case "zstd": self = .zstd
+        case "lzlib": self = .lzlib
+        case "libarchive": self = .libarchive
         default:     return nil
         }
     }
 
-    /// The catalog `EngineDto.id` for this engine ("xad" | "7zip" | "swc").
+    /// The catalog `EngineDto.id` for this engine.
     public var configId: String {
         switch self {
         case .xad:  "xad"
         case .`7zip`: "7zip"
         case .swc:  "swc"
+        case .brotli: "brotli"
+        case .zstd: "zstd"
+        case .lzlib: "lzlib"
+        case .libarchive: "libarchive"
         }
     }
 
     /// Version of the underlying library, for display in the engine info popover.
     ///
-    /// All three values are kept honest by `EngineVersionTests`.
+    /// Every value is kept honest by `EngineVersionTests`.
     public var libraryVersion: String {
         switch self {
         case .`7zip`:
@@ -59,6 +71,29 @@ extension ArchiveEngineType {
             // if this drifts from the pin in the workspace Package.resolved; bump
             // it there and here together.
             "4.9.1"
+        case .brotli:
+            BrotliCodec.version
+        case .zstd:
+            ZstdCodec.version
+        case .lzlib:
+            LzipCodec.version
+        case .libarchive:
+            Libarchive.version
+        }
+    }
+}
+
+extension ArchiveEngineType {
+    /// A new instance of this engine.
+    public func makeEngine() -> ArchiveEngine {
+        switch self {
+        case .xad:      ArchiveXadEngine()
+        case .swc:      ArchiveSwcEngine()
+        case .`7zip`:   Archive7ZipEngine()
+        case .brotli:   ArchiveStreamEngine<BrotliCodec>()
+        case .zstd:     ArchiveStreamEngine<ZstdCodec>()
+        case .lzlib:    ArchiveStreamEngine<LzipCodec>()
+        case .libarchive: ArchiveLibarchiveEngine()
         }
     }
 }
@@ -99,22 +134,14 @@ public struct ArchiveEngineSelector: ArchiveEngineSelectorProtocol {
     public func engine(for id: String) -> ArchiveEngine? {
         if let engineId = archiveEngineConfigStore.selectedEngine(for: id) {
             log.debug("Using engine: \(engineId)")
-            switch engineId {
-            case .`7zip`:   return Archive7ZipEngine()
-            case .swc:      return ArchiveSwcEngine()
-            case .xad:      return ArchiveXadEngine()
-            }
+            return engineId.makeEngine()
         }
         
         return nil
     }
     
     public func engine(for type: ArchiveEngineType) -> ArchiveEngine {
-        switch type {
-        case .xad:      return ArchiveXadEngine()
-        case .swc:      return ArchiveSwcEngine()
-        case .`7zip`:     return Archive7ZipEngine()
-        }
+        type.makeEngine()
     }
     
     public func engineType(for id: String) -> ArchiveEngineType? {

@@ -5,9 +5,10 @@
 //  Created by Stephan Arenswald on 27.07.26.
 //
 //  Guard rails for the engine versions shown in the "Info on Engines" popover.
-//  7-Zip and XAD report their own version at runtime -- these tests catch those
-//  lookups silently breaking. SWCompression reports nothing, so its value is
-//  hardcoded and checked here against the pin it claims to mirror.
+//  7-Zip, XAD, libarchive, brotli, zstd and lzlib report their own version at
+//  runtime -- these tests catch those lookups silently breaking, each checked
+//  against the vendored copy's own header. SWCompression reports nothing, so
+//  its value is hardcoded and checked here against the pin it claims to mirror.
 //
 
 import Foundation
@@ -39,6 +40,47 @@ extension AllCoreTests {
             )
 
             #expect(ArchiveEngineType.`7zip`.libraryVersion == String(match.1))
+        }
+
+        /// The numbers `pattern` finds in the vendored header at `path`.
+        private static func numbers(in path: String, _ pattern: Regex<(Substring, Substring)>) throws -> [String] {
+            let source = try String(contentsOf: Self.repoRoot.appending(path: path), encoding: .utf8)
+            return source.matches(of: pattern).map { String($0.1) }
+        }
+
+        @Test("libarchive's version comes from the vendored submodule")
+        func libarchiveVersionMatchesVendoredSource() throws {
+            let number = try #require(try Self.numbers(
+                in: "Modules/Sources/CArchive/vendor/libarchive/libarchive/archive.h",
+                /#define\s+ARCHIVE_VERSION_NUMBER\s+(\d+)/).first.flatMap { Int($0) })
+            #expect(ArchiveEngineType.libarchive.libraryVersion
+                    == "\(number / 1_000_000).\(number / 1000 % 1000).\(number % 1000)")
+        }
+
+        @Test("brotli's version comes from the vendored submodule")
+        func brotliVersionMatchesVendoredSource() throws {
+            let parts = try Self.numbers(
+                in: "Modules/Sources/CBrotli/vendor/brotli/c/common/version.h",
+                /#define\s+BROTLI_VERSION_(?:MAJOR|MINOR|PATCH)\s+(\d+)/)
+            #expect(parts.count == 3)
+            #expect(ArchiveEngineType.brotli.libraryVersion == parts.joined(separator: "."))
+        }
+
+        @Test("zstd's version comes from the vendored submodule")
+        func zstdVersionMatchesVendoredSource() throws {
+            let parts = try Self.numbers(
+                in: "Modules/Sources/CZstd/vendor/zstd/lib/zstd.h",
+                /#define\s+ZSTD_VERSION_(?:MAJOR|MINOR|RELEASE)\s+(\d+)/)
+            #expect(parts.count == 3)
+            #expect(ArchiveEngineType.zstd.libraryVersion == parts.joined(separator: "."))
+        }
+
+        @Test("lzlib's version comes from the vendored release")
+        func lzlibVersionMatchesVendoredSource() throws {
+            let version = try Self.numbers(
+                in: "Modules/Sources/CLzlib/vendor/lzlib/lzlib.h",
+                /LZ_version_string\s*=\s*"([^"]+)"/).first
+            #expect(ArchiveEngineType.lzlib.libraryVersion == version)
         }
 
         @Test("XAD version matches the XADMaster submodule")

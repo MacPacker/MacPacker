@@ -55,7 +55,7 @@ public enum ArchiveDropZone: Equatable, Sendable {
     case open
 }
 
-private extension ArchiveUpdateItem {
+extension ArchiveUpdateItem {
     /// Where an addition goes in the archive; `nil` for a removal or a move.
     var addedPath: String? {
         switch self {
@@ -100,6 +100,11 @@ public class ArchiveState: ObservableObject {
     /// The archives opened inside this one with entries that need a password:
     /// an app in one goes out as a promise (`dragsOutAsFile`).
     private var encryptedNested: Set<UUID> = []
+    /// How each archive opened inside this one was read, for its save.
+    private var nestedOpened: [UUID: ArchiveSaver.Opened] = [:]
+    /// The file the engine read — the tar inside a tar.gz — for a save to read
+    /// it again.
+    private var listedURL: URL?
     /// Archives inside this one that need a password nobody gave yet: a drag
     /// opening them on hover could not ask. Their row shows a lock, and a drop
     /// on one asks after the drop (#251 G2).
@@ -396,6 +401,8 @@ extension ArchiveState {
         self.nestedDiffs = [:]
         self.editableNested = []
         self.encryptedNested = []
+        self.nestedOpened = [:]
+        self.listedURL = nil
         self.lockedNested = []
         // A failed open sets its reason after this, so its alert still shows.
         self.openError = nil
@@ -1191,6 +1198,14 @@ extension ArchiveState {
         archiveThatCantBeChanged(down: folder) == nil
     }
 
+    /// How the archive was read, for a save to read it again: nil for a new one.
+    private func openedForSave() -> ArchiveSaver.Opened? {
+        guard let listedURL, let used = activeEngine, let type else { return nil }
+        return ArchiveSaver.Opened(
+            engine: effectiveEngineSelector.engine(for: used), engineType: used, listed: listedURL,
+            format: catalog.writtenFormat(of: type, in: compositionType), unpackedSize: uncompressedSize)
+    }
+
     /// The outermost archive within this one, on the way down to `folder`, that
     /// can't be written, so nothing below it changes: the one a hint names.
     /// One opened is judged by the engine that read it; one not read yet (still
@@ -1203,8 +1218,9 @@ extension ArchiveState {
             guard current.type == .file, current.children == nil,
                   let detected = archiveTypeDetector.detectByExtension(for: URL(fileURLWithPath: current.name), considerComposition: true)
             else { return false }
-            // a compound (tar.gz) is never written in place
-            return detected.composition != nil || !detected.type.engines.contains { $0.canEdit }
+            // a tarball only when its stream is one MacPacker writes: a tar.z isn't
+            return catalog.writtenFormat(of: detected.type, in: detected.composition) == nil
+                || !detected.type.engines.contains { $0.canEdit }
         }
     }
 
@@ -1338,7 +1354,8 @@ extension ArchiveState {
                         job, completed: Int64(completed), total: Int64(total), at: date)
                 }
             },
-            cancel: cancel) }
+            cancel: cancel,
+            opened: openedForSave()) }
 
         isSaving = true
         isBusy = true
@@ -1544,10 +1561,13 @@ extension ArchiveState {
                 // change names entries by the numbers of the engine that listed
                 // them. XAD only reads, and 7-Zip's writer would take its numbers
                 // for other entries.
+                // A tarball, also only when its stream is one MacPacker writes.
                 if let type, let used = loaderResult.engineType,
-                   type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
+                   type.engines.contains(where: { $0.id == used.configId && $0.canEdit }),
+                   catalog.writtenFormat(of: type, in: loaderResult.compositionType) != nil {
                     canBeEdited = true
                 }
+                self.listedURL = loaderResult.listedURL
                 
                 self.uncompressedSize = loaderResult.uncompressedSize
                 self.isEncrypted = loaderResult.isEncrypted
@@ -2039,8 +2059,12 @@ extension ArchiveState {
                 // changed only by an engine that writes the format, as the
                 // archive around it (see `canBeEdited`)
                 if let used = loaderResult.engineType,
-                   loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
+                   loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }),
+                   let format = catalog.writtenFormat(of: loaderResult.type, in: loaderResult.compositionType) {
                     editableNested.insert(archiveItem.id)
+                    nestedOpened[archiveItem.id] = ArchiveSaver.Opened(
+                        engine: effectiveEngineSelector.engine(for: used), engineType: used,
+                        listed: loaderResult.listedURL, format: format, unpackedSize: loaderResult.uncompressedSize)
                 }
                 if loaderResult.isEncrypted { encryptedNested.insert(archiveItem.id) }
 
@@ -2077,6 +2101,7 @@ extension ArchiveState {
                     archiveItem.close()
                     editableNested.remove(archiveItem.id)
                     encryptedNested.remove(archiveItem.id)
+                    nestedOpened[archiveItem.id] = nil
                     if let tempDirectory = loaderResult.tempDirectory { await forget(tempDirectory) }
                     throw CancellationError()
                 }
@@ -2810,6 +2835,7 @@ extension ArchiveState {
             }
             // a folder each: two archives inside can share a name
             let folder = scratch.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let written = folder.appendingPathComponent(source.lastPathComponent)
             let saver = ArchiveSaver(
                 source: source,
@@ -2818,14 +2844,15 @@ extension ArchiveState {
                 target: written,
                 items: changes,
                 options: CompressionOptions(
-                    format: catalog.writtenFormat(forName: source.lastPathComponent) ?? .newArchive,
+                    format: nestedOpened[id]?.format ?? catalog.writtenFormat(forName: source.lastPathComponent) ?? .newArchive,
                     excludeMacData: defaults.bool(forKey: Keys.excludeMacData)),
                 isSaveAs: false,
                 sourcePassword: passwords[source],
                 passwordResolver: makePasswordResolver(),
                 folderAccessProvider: nil,
                 onProgress: { _, _, _ in },
-                cancel: cancel)
+                cancel: cancel,
+                opened: nestedOpened[id])
             _ = try await saver.save()
             log.notice("Archive inside written back", context: ["name": inner.name, "changes": "\(changes.count)"])
 

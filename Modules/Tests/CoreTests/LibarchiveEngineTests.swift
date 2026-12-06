@@ -1,0 +1,503 @@
+//
+//  LibarchiveEngineTests.swift
+//  Modules
+//
+//  libarchive, the engine MacPacker reads, writes and changes tar and iso
+//  with. It opens what other tools wrote, extracts it, and changes it in
+//  place, keeping what a change does not touch as it was: modes, links, hard
+//  links, long names, Finder tags. Each result is read back by a tool that
+//  shares no code with MacPacker's copy of libarchive — macOS's own tar, which
+//  is an older libarchive of Apple's build, 7-Zip, and macOS mounting an iso.
+//
+
+import Testing
+import Foundation
+import Swift7zip
+@testable import Core
+
+/// A window on `archive` with the engines MacPacker starts with.
+@MainActor
+private func window(on archive: URL, password: String? = nil) async throws -> ArchiveState {
+    let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+    state.defaults = isolatedDefaults()
+    state.passwordProvider = { _ in password }
+    state.folderAccessProvider = { _ in true }
+    state.open(url: archive)
+    try await state.openTask?.value
+    #expect(state.error == nil, "\(archive.lastPathComponent): \(state.error ?? "")")
+    return state
+}
+
+/// The entry at `path`, as the window lists it.
+@MainActor
+private func entry(_ path: String, in state: ArchiveState) throws -> ArchiveItem {
+    try #require(state.entries.values.first { $0.virtualPath == path },
+                 "no \(path) in \(state.entries.values.compactMap(\.virtualPath).sorted())")
+}
+
+/// Every path the window lists, folders included, sorted.
+@MainActor
+private func paths(in state: ArchiveState) -> [String] {
+    state.entries.values.compactMap(\.virtualPath).filter { !$0.isEmpty }.sorted()
+}
+
+/// Extracts `items` the way a drag out of the window does, and waits for it.
+@MainActor
+private func extract(_ items: [ArchiveItem], from state: ArchiveState, to folder: URL) async throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    await withCheckedContinuation { continuation in
+        state.onStatusChange = { if $0 == .done { continuation.resume() } }
+        state.extract(items: items, to: folder, smart: false)
+    }
+    #expect(state.error == nil, "\(state.error ?? "")")
+}
+
+/// Every file below `folder`, by its path there, with its contents.
+private func files(in folder: URL) throws -> [String: Data] {
+    var result: [String: Data] = [:]
+    let base = folder.resolvingSymlinksInPath().path
+    for case let url as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])! {
+        guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+        let path = url.resolvingSymlinksInPath().path
+        result[String(path.dropFirst(base.count + 1))] = try Data(contentsOf: url)
+    }
+    return result
+}
+
+private func inode(_ url: URL) throws -> UInt64 {
+    try #require(FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? UInt64)
+}
+
+private func mode(_ url: URL) throws -> Int {
+    try #require(FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
+}
+
+/// A folder holding what a tar has to keep: a script that runs, a link, a
+/// hard link, a name longer than ustar's 100 bytes, a name outside ASCII, a
+/// folder only its owner may enter, and a file with an extended attribute,
+/// as Finder's tags are.
+private func makeRichProject(in dir: URL) throws -> URL {
+    let fm = FileManager.default
+    let project = dir.appendingPathComponent("rich")
+    let deep = project.appendingPathComponent(String(repeating: "long-folder-name/", count: 4))
+    try fm.createDirectory(at: deep, withIntermediateDirectories: true)
+    try fm.createDirectory(at: project.appendingPathComponent("private"), withIntermediateDirectories: true)
+    try "hello\n".write(to: project.appendingPathComponent("readme.txt"), atomically: true, encoding: .utf8)
+    try "remove me\n".write(to: project.appendingPathComponent("gone.txt"), atomically: true, encoding: .utf8)
+    try "#!/bin/sh\necho hi\n".write(to: project.appendingPathComponent("run.sh"), atomically: true, encoding: .utf8)
+    try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: project.appendingPathComponent("run.sh").path)
+    try fm.createSymbolicLink(atPath: project.appendingPathComponent("link.txt").path, withDestinationPath: "readme.txt")
+    try fm.linkItem(at: project.appendingPathComponent("readme.txt"), to: project.appendingPathComponent("hard.txt"))
+    try "deep\n".write(to: deep.appendingPathComponent("a-file-whose-path-is-longer-than-a-hundred-bytes.txt"),
+                       atomically: true, encoding: .utf8)
+    try "grüße\n".write(to: project.appendingPathComponent("Grüße.txt"), atomically: true, encoding: .utf8)
+    try "secret\n".write(to: project.appendingPathComponent("private/note.txt"), atomically: true, encoding: .utf8)
+    try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: project.appendingPathComponent("private").path)
+    try run("/usr/bin/xattr", ["-w", "com.example.tag", "kept", project.appendingPathComponent("readme.txt").path])
+    return project
+}
+
+/// What a change to a rich project must leave as it was, read from `root`,
+/// where another tool extracted it.
+private func expectRichProjectKept(at root: URL) throws {
+    let fm = FileManager.default
+    #expect(try String(contentsOf: root.appendingPathComponent("readme.txt"), encoding: .utf8) == "hello\n")
+    #expect(try mode(root.appendingPathComponent("run.sh")) == 0o755)
+    #expect(try fm.destinationOfSymbolicLink(atPath: root.appendingPathComponent("link.txt").path) == "readme.txt")
+    #expect(try inode(root.appendingPathComponent("hard.txt")) == inode(root.appendingPathComponent("readme.txt")),
+            "the hard link came out as a copy")
+    let long = root.appendingPathComponent(String(repeating: "long-folder-name/", count: 4)
+                                           + "a-file-whose-path-is-longer-than-a-hundred-bytes.txt")
+    #expect(try String(contentsOf: long, encoding: .utf8) == "deep\n")
+    #expect(try String(contentsOf: root.appendingPathComponent("Grüße.txt"), encoding: .utf8) == "grüße\n")
+    #expect(try mode(root.appendingPathComponent("private")) == 0o700)
+    #expect(extendedAttribute("com.example.tag", at: root.appendingPathComponent("readme.txt")) == Data("kept".utf8),
+            "the tag is gone")
+}
+
+extension AllCoreTests {
+
+    // MARK: - What other tools wrote
+
+    @MainActor struct LibarchiveForeignTests {
+
+        /// A tar macOS's tar wrote — `._` entries for the tags, pax headers for
+        /// the long name, a hard link — opens editable, loses a file, gains one,
+        /// and is saved over itself: macOS's tar finds everything else as it
+        /// was. Compressed too, by each codec macOS's tar writes.
+        @Test(arguments: [("tar", [String]()), ("tar.gz", ["-z"]), ("tar.bz2", ["-j"]),
+                          ("tar.xz", ["-J"]), ("tar.lz", ["--lzip"])])
+        func aTarFromMacOSTarIsChangedKeepingTheRest(_ ending: String, _ flags: [String]) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let project = try makeRichProject(in: dir)
+            let archive = dir.appendingPathComponent("rich.\(ending)")
+            try run("/usr/bin/tar", ["-c"] + flags + ["-f", archive.path, "-C", dir.path, "rich"])
+
+            let state = try await window(on: archive)
+            #expect(state.canBeEdited, "\(ending) from macOS's tar opens read-only")
+            #expect(state.activeEngine == .libarchive)
+            state.remove(items: [try entry("rich/gone.txt", in: state)])
+            let added = dir.appendingPathComponent("added.txt")
+            try "added\n".write(to: added, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [added], into: try entry("rich", in: state)).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            let out = dir.appendingPathComponent("out")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", archive.path])
+            let root = out.appendingPathComponent("rich")
+            try expectRichProjectKept(at: root)
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("gone.txt").path))
+            #expect(try String(contentsOf: root.appendingPathComponent("added.txt"), encoding: .utf8) == "added\n")
+            _ = project
+        }
+
+        /// MacPacker extracts what macOS's tar wrote as macOS's tar does: the
+        /// tag on its file, the hard link a link, no stray `._` file.
+        @Test func aTarFromMacOSTarExtractsWhole() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            _ = try makeRichProject(in: dir)
+            let archive = dir.appendingPathComponent("rich.tar.gz")
+            try run("/usr/bin/tar", ["-czf", archive.path, "-C", dir.path, "rich"])
+
+            let state = try await window(on: archive)
+            let out = dir.appendingPathComponent("ours")
+            try await extract([try entry("rich", in: state)], from: state, to: out)
+            try expectRichProjectKept(at: out.appendingPathComponent("rich"))
+            #expect(!FileManager.default.fileExists(atPath: out.appendingPathComponent("rich/._readme.txt").path))
+        }
+
+        /// An iso hdiutil made opens editable, loses a file, gains one, and is
+        /// saved over itself: macOS mounts it, everything else as it was.
+        @Test func anIsoFromHdiutilIsChanged() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("disc")
+            try FileManager.default.createDirectory(at: source.appendingPathComponent("docs"), withIntermediateDirectories: true)
+            try "keep\n".write(to: source.appendingPathComponent("docs/keep.txt"), atomically: true, encoding: .utf8)
+            try "gone\n".write(to: source.appendingPathComponent("gone.txt"), atomically: true, encoding: .utf8)
+            let image = dir.appendingPathComponent("disc.iso")
+            try run("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-o", image.path, source.path])
+
+            let state = try await window(on: image)
+            #expect(state.canBeEdited)
+            state.remove(items: [try entry("gone.txt", in: state)])
+            let added = dir.appendingPathComponent("added.txt")
+            try "added\n".write(to: added, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [added], into: try entry("docs", in: state)).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            let mount = dir.appendingPathComponent("mount")
+            try run("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-mountpoint", mount.path, image.path])
+            defer { _ = try? run("/usr/bin/hdiutil", ["detach", mount.path]) }
+            #expect(try String(contentsOf: mount.appendingPathComponent("docs/keep.txt"), encoding: .utf8) == "keep\n")
+            #expect(try String(contentsOf: mount.appendingPathComponent("docs/added.txt"), encoding: .utf8) == "added\n")
+            #expect(!FileManager.default.fileExists(atPath: mount.appendingPathComponent("gone.txt").path))
+        }
+    }
+
+    // MARK: - The fixtures every engine reads
+
+    @Suite(.enabled(if: testArchivesAvailable))
+    @MainActor struct LibarchiveFixtureTests {
+
+        private static let folder = Bundle.module.url(
+            forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
+
+        /// What another tool extracts from the fixture with `ending`: macOS's
+        /// tar from a GNU tar, 7-Zip from the iso, and from every tarball, which
+        /// all hold the plain tar, macOS's tar from that.
+        private static func reference(for ending: String, in dir: URL) throws -> [String: Data] {
+            let out = dir.appendingPathComponent("reference")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            switch ending {
+            case "iso":
+                try sevenZip(sevenZipTool(), ["x", "-y", "-o\(out.path)", folder.appendingPathComponent("defaultArchive.iso").path])
+            case "gtar":
+                try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", folder.appendingPathComponent("defaultArchive.gtar").path])
+            default:
+                try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", folder.appendingPathComponent("defaultArchive.tar").path])
+            }
+            return try files(in: out)
+        }
+
+        /// Every tar, by every compression MacPacker opens, and the iso: the
+        /// engines MacPacker starts with list them as 7-Zip does, and extract
+        /// what another tool does, byte for byte.
+        @Test(arguments: ["tar", "gtar", "tar.gz", "tgz", "tar.bz2", "tbz", "tbz2", "tar.xz", "txz",
+                          "tar.lz", "tlz", "tar.zst", "tzst", "tar.br", "tbr", "tar.lzma", "tlzma",
+                          "tar.Z", "taz", "tar.lz4", "tlz4", "iso"])
+        func opensAndExtractsWhatTheFixtureHolds(_ ending: String) async throws {
+            let archive = Self.folder.appendingPathComponent("defaultArchive.\(ending)")
+            let state = try await window(on: archive)
+            #expect(state.type?.id == (ending == "iso" ? "iso" : "tar"))
+            #expect(state.activeEngine == .libarchive)
+            #expect(state.entries.count == 5, "\(paths(in: state))")
+            #expect(state.root?.children?.count == 2)
+
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let out = dir.appendingPathComponent("out")
+            let top = (state.root?.children ?? []).compactMap { state.entries[$0] }
+            try await extract(top, from: state, to: out)
+            #expect(try files(in: out) == Self.reference(for: ending, in: dir))
+        }
+
+        /// A tar whose paths start with `./`, as GNU tar writes them from `.`,
+        /// lists as the one without.
+        @Test func aDotSlashTarListsAsThePlainOne() async throws {
+            let dotted = try await window(on: Self.folder.appendingPathComponent("defaultArchive-dotslash.tar"))
+            let plain = try await window(on: Self.folder.appendingPathComponent("defaultArchive.tar"))
+            #expect(paths(in: dotted) == paths(in: plain))
+        }
+
+        /// A GNU tar and a tarball of every compression MacPacker writes, as
+        /// other tools made them, are changed in place: macOS's tar finds the
+        /// change and the rest.
+        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br"])
+        func aFixtureIsChanged(_ ending: String) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent("copy.\(ending)")
+            try FileManager.default.copyItem(at: Self.folder.appendingPathComponent("defaultArchive.\(ending)"), to: archive)
+            let state = try await window(on: archive)
+            #expect(state.canBeEdited)
+            state.remove(items: [try entry("hello world.txt", in: state)])
+            let added = dir.appendingPathComponent("added.txt")
+            try "added\n".write(to: added, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [added]).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            let again = try await window(on: archive)
+            let out = dir.appendingPathComponent("out")
+            let top = (again.root?.children ?? []).compactMap { again.entries[$0] }
+            try await extract(top, from: again, to: out)
+            var expected = try Self.reference(for: ending, in: dir)
+            expected["hello world.txt"] = nil
+            expected["added.txt"] = Data("added\n".utf8)
+            #expect(try files(in: out) == expected)
+        }
+    }
+
+    // MARK: - Writing
+
+    @MainActor struct LibarchiveWriterTests {
+
+        /// A move renames the entry and nothing else; a hard link to it follows.
+        @Test func aMoveRenamesAndAHardLinkFollows() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("files")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            try "a\n".write(to: source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            try FileManager.default.linkItem(at: source.appendingPathComponent("a.txt"), to: source.appendingPathComponent("b.txt"))
+            let tar = dir.appendingPathComponent("in.tar")
+            try run("/usr/bin/tar", ["-cf", tar.path, "-C", source.path, "a.txt", "b.txt"])
+            let listed = try Libarchive.list(tar)
+            let a = try #require(listed.first { $0.path == "a.txt" })
+
+            let moved = dir.appendingPathComponent("out.tar")
+            try Libarchive.write(.tar, to: moved, source: tar, changes: [.move(sourceIndex: a.index, newPath: "c.txt")],
+                                 scratch: dir, progress: { _, _ in true })
+            let out = dir.appendingPathComponent("out")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", moved.path])
+            #expect(try String(contentsOf: out.appendingPathComponent("c.txt"), encoding: .utf8) == "a\n")
+            #expect(!FileManager.default.fileExists(atPath: out.appendingPathComponent("a.txt").path))
+            #expect(try inode(out.appendingPathComponent("b.txt")) == inode(out.appendingPathComponent("c.txt")))
+        }
+
+        /// Stopped partway, a new tarball is not written, and one changed in
+        /// place is left as it was.
+        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .tarZst, .tarBr, .tarLz, .iso])
+        func aStoppedSaveWritesNothing(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let big = dir.appendingPathComponent("big.bin")
+            try noise(bytes: 8 << 20).write(to: big)
+            let archive = dir.appendingPathComponent("stopped.\(format.rawValue)")
+            let cancel = ExtractionCancelFlag()
+            let saver = ArchiveSaver(
+                source: nil, splitArchiveName: nil, sourceAsOpened: nil, target: archive,
+                items: [.addFile(archivePath: "big.bin", diskPath: big, modificationDate: nil, posixPermissions: nil)],
+                options: .init(format: format), isSaveAs: false, sourcePassword: nil,
+                passwordResolver: { _ in nil }, folderAccessProvider: nil,
+                onProgress: { _, _, _ in }, cancel: cancel)
+            cancel.cancel()
+            await #expect(throws: (any Error).self) { _ = try await saver.save() }
+            #expect(!FileManager.default.fileExists(atPath: archive.path))
+        }
+
+        /// A save that fails — a file added was gone by then — leaves the
+        /// archive as it was, byte for byte.
+        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .tarBr, .tarLz, .tarZst, .iso, .wim])
+        func aFailedSaveLeavesTheArchiveAlone(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: file, atomically: true, encoding: .utf8)
+            let archive = dir.appendingPathComponent("kept.\(format.rawValue)")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([file], to: archive))
+            let before = try Data(contentsOf: archive)
+
+            let state = try await window(on: archive)
+            let vanishing = dir.appendingPathComponent("vanishing.txt")
+            try "soon gone\n".write(to: vanishing, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [vanishing]).value)
+            try FileManager.default.removeItem(at: vanishing)
+            await state.save()?.value
+            #expect(state.saveError != nil, "saved without the file it was to add")
+            #expect(try Data(contentsOf: archive) == before)
+        }
+
+        /// A tarball inside a zip is changed like one on its own: the zip
+        /// takes it back, compressed as it was.
+        @Test func aTarballInsideAZipIsChanged() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: file, atomically: true, encoding: .utf8)
+            let tarball = dir.appendingPathComponent("inner.tar.gz")
+            try run("/usr/bin/tar", ["-czf", tarball.path, "-C", dir.path, "a.txt"])
+            let outer = dir.appendingPathComponent("outer.zip")
+            try SevenZipArchive.writeArchive(
+                destination: outer, items: [.addFile(archivePath: "inner.tar.gz", diskPath: tarball)],
+                options: .init(format: .zip))
+
+            let state = try await window(on: outer)
+            let inner = try entry("inner.tar.gz", in: state)
+            try await state.openInPlace(item: inner)
+            let added = dir.appendingPathComponent("b.txt")
+            try "b\n".write(to: added, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [added], into: inner).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            let out = dir.appendingPathComponent("out")
+            try sevenZip(sevenZipTool(), ["x", "-y", "-o\(out.path)", outer.path])
+            try run("/usr/bin/gzip", ["-t", out.appendingPathComponent("inner.tar.gz").path])
+            #expect(try run("/usr/bin/tar", ["-tf", out.appendingPathComponent("inner.tar.gz").path])
+                        .split(separator: "\n").sorted() == ["a.txt", "b.txt"])
+        }
+    }
+
+    // MARK: - From one format to another
+
+    @MainActor struct CrossFormatSaveAsTests {
+
+        /// Save As writes any archive MacPacker opens as any format it writes:
+        /// read by the engine that opened it, written by the target's. The copy
+        /// holds the same files.
+        @Test(arguments: [
+            (CompressionOptions.Format.tarGz, CompressionOptions.Format.zip), (.tar, .iso), (.iso, .tarZst),
+            (.tarBr, .sevenZ), (.tarLz, .dmg), (.zip, .tarBr), (.wim, .tarXz), (.sevenZ, .iso),
+        ])
+        func aSaveAsCopiesTheFiles(_ from: CompressionOptions.Format, _ to: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let project = dir.appendingPathComponent("project")
+            try FileManager.default.createDirectory(at: project.appendingPathComponent("sub"), withIntermediateDirectories: true)
+            try "one\n".write(to: project.appendingPathComponent("one.txt"), atomically: true, encoding: .utf8)
+            try "two\n".write(to: project.appendingPathComponent("sub/two.txt"), atomically: true, encoding: .utf8)
+            let source = dir.appendingPathComponent("source.\(from.rawValue)")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([project], to: source), "\(writer.saveError ?? "")")
+
+            let state = try await window(on: source)
+            let copy = dir.appendingPathComponent("copy.\(to.rawValue)")
+            await state.save(to: copy, options: .init(format: to))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            let again = try await window(on: copy)
+            let out = dir.appendingPathComponent("out")
+            let top = (again.root?.children ?? []).compactMap { again.entries[$0] }
+            try await extract(top, from: again, to: out)
+            // a dmg of one folder is a volume of that name, read as the folder
+            #expect(try files(in: out) == ["project/one.txt": Data("one\n".utf8), "project/sub/two.txt": Data("two\n".utf8)])
+        }
+
+        /// An encrypted zip is not saved as a tarball, which has no password:
+        /// it would come out for anybody to read. Nothing is written.
+        @Test func anEncryptedZipIsNotWrittenInPlain() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let zip = dir.appendingPathComponent("locked.zip")
+            try SevenZipArchive.writeArchive(
+                destination: zip, items: [.addData(archivePath: "a.txt", data: Data("a".utf8))],
+                options: .init(format: .zip, password: "secret"))
+            let state = try await window(on: zip, password: "secret")
+            let tarball = dir.appendingPathComponent("open.tar.gz")
+            await state.save(to: tarball, options: .init(format: .tarGz))?.value
+            #expect(state.saveError?.contains("password") == true, "\(state.saveError ?? "saved")")
+            #expect(!FileManager.default.fileExists(atPath: tarball.path))
+        }
+    }
+
+    // MARK: - Room on the disk
+
+    @MainActor struct FreeSpaceTests {
+
+        @Test func aNeedThatFitsIsNoShortfall() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            #expect(FreeSpace.shortfall([.init(bytes: 1024, at: dir)]) == nil)
+            #expect(FreeSpace.shortfall([]) == nil)
+        }
+
+        /// More than any disk has: what is needed, what is free, and where.
+        @Test func aNeedThatDoesNotFitSaysHowMuchAndWhere() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let short = try #require(FreeSpace.shortfall([.init(bytes: Int64.max / 4, at: dir.appendingPathComponent("not-yet"))]))
+            #expect(!short.needed.isEmpty && !short.free.isEmpty && !short.volume.isEmpty)
+            // what two needs on one disk add up to
+            let half = Int64.max / 8
+            #expect(FreeSpace.shortfall([.init(bytes: half, at: dir), .init(bytes: half, at: dir)]) != nil)
+        }
+
+        @Test func runningOutOfRoomIsToldApart() {
+            #expect(FreeSpace.isOutOfSpace(POSIXError(.ENOSPC)))
+            #expect(FreeSpace.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)))
+            #expect(!FreeSpace.isOutOfSpace(POSIXError(.EACCES)))
+        }
+
+        /// A change to an archive on a disk without room for its new copy is
+        /// refused before anything is written: the message says how much it
+        /// needs and on which disk, and the archive stays as it was.
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tar, .zip])
+        func aSaveWithoutRoomIsRefused(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = dir.appendingPathComponent("tiny.dmg")
+            try run("/usr/bin/hdiutil", ["create", "-quiet", "-size", "6m", "-fs", "HFS+", "-volname", "Tiny", image.path])
+            let mount = dir.appendingPathComponent("Tiny")
+            try run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-mountpoint", mount.path, image.path])
+            defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-force", mount.path]) }
+
+            let small = dir.appendingPathComponent("small.bin")
+            try noise(bytes: 1 << 20).write(to: small)
+            let archive = mount.appendingPathComponent("on-tiny.\(format.rawValue)")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([small], to: archive), "\(writer.saveError ?? "")")
+            let before = try Data(contentsOf: archive)
+
+            let state = try await window(on: archive)
+            let big = dir.appendingPathComponent("big.bin")
+            try noise(bytes: 8 << 20).write(to: big)
+            #expect(await state.add(urls: [big]).value)
+            await state.save()?.value
+            let message = try #require(state.saveError, "saved without room")
+            #expect(message.contains("“Tiny”") && message.contains("free"), "\(message)")
+            #expect(try Data(contentsOf: archive) == before)
+        }
+    }
+}

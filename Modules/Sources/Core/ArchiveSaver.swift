@@ -53,8 +53,38 @@ final actor ArchiveSaver {
     /// Set to stop the write. 7-Zip is told at its next progress report, and
     /// removes what it had written.
     private let cancel: ExtractionCancelFlag?
-    /// The engine that writes the archive. Tests pass a fake one.
+    /// The engine that writes a zip, 7z or wim. Tests pass a fake one.
     private let writer: ArchiveWriting
+    private let opened: Opened?
+
+    /// How the source was opened: the engine that numbered its entries — the
+    /// numbers `items` name them by — the file it read, for a tar.gz the tar
+    /// inside, and the format a save in place writes, nil for one MacPacker
+    /// doesn't write.
+    struct Opened: Sendable {
+        let engine: any ArchiveEngine
+        let engineType: ArchiveEngineType
+        let listed: URL
+        let format: CompressionOptions.Format?
+        /// All entries together, unpacked, where the engine said.
+        let unpackedSize: Int64?
+    }
+
+    /// Which library writes a format: 7-Zip a zip, a 7z and a wim, libarchive
+    /// a tar and an iso — the stream around a tarball is the stream's own —
+    /// and macOS's hdiutil a dmg.
+    enum Writer: Equatable {
+        case sevenZip, libarchive, diskImage
+
+        init(_ format: CompressionOptions.Format) {
+            switch format {
+            case .zip, .sevenZ, .wim: self = .sevenZip
+            case .dmg: self = .diskImage
+            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .iso: self = .libarchive
+            }
+        }
+
+    }
 
     /// How often the source's password is asked for before the save gives up.
     static let passwordPrompts = 5
@@ -73,7 +103,8 @@ final actor ArchiveSaver {
         folderAccessProvider: ArchiveFolderAccessUserProvider?,
         onProgress: @escaping @MainActor @Sendable (_ completed: UInt64, _ total: UInt64, _ at: Date) -> Void,
         cancel: ExtractionCancelFlag? = nil,
-        writer: ArchiveWriting = SevenZipArchiveWriter()
+        writer: ArchiveWriting = SevenZipArchiveWriter(),
+        opened: Opened? = nil
     ) {
         self.source = source
         self.splitArchiveName = splitArchiveName
@@ -89,6 +120,25 @@ final actor ArchiveSaver {
         self.onProgress = onProgress
         self.cancel = cancel
         self.writer = writer
+        self.opened = opened
+    }
+
+    /// What is written: what Save As picked, else what the archive is.
+    private var format: CompressionOptions.Format {
+        isSaveAs || source == nil ? options.format : (opened?.format ?? options.format)
+    }
+
+    /// Whether the writer can't read the source: its entries are extracted by
+    /// the engine that listed them and written anew. 7-Zip reads a zip, 7z or
+    /// wim whichever engine listed it, as it always has; libarchive reads what
+    /// it listed itself, numbered its way; hdiutil reads nothing.
+    private var extractsSource: Bool {
+        guard source != nil, let opened else { return false }
+        switch Writer(format) {
+        case .sevenZip: return !(opened.format.map(SevenZipArchive.writtenFormats.contains) ?? true)
+        case .libarchive: return opened.engineType != .libarchive
+        case .diskImage: return true
+        }
     }
 
     func save() async throws -> Saved {
@@ -109,12 +159,22 @@ final actor ArchiveSaver {
             throw ArchiveError.saveRefused(
                 "\(splitArchiveName) is split into volumes, so it can't be changed in place. Use Save As to write it as a new archive.")
         }
+        // refused, not dropped: written without it, nobody would know it's open
+        if options.encrypts, !CompressionOptions.canEncrypt(format) {
+            log.notice("Refusing a password for a format without encryption", context: ["format": format.rawValue])
+            throw ArchiveError.saveRefused("A \(format.rawValue) can't be locked with a password.")
+        }
         log.info("Writing archive", context: [
             "file": target.lastPathComponent,
-            "format": options.format.rawValue,
+            "format": format.rawValue,
+            "writer": "\(Writer(format))",
+            "extractsSource": "\(extractsSource)",
             "excludeMacData": "\(options.excludeMacData)"
         ])
-        let copyMode = try await copySource()
+        try checkFreeSpace()
+        // 7-Zip updates the file it writes: a copy of the source, when that is
+        // another. The others read the source and write the target.
+        let copyMode = Writer(format) == .sevenZip && !extractsSource ? try await copySource() : nil
         let password = try await write(prompts: 0, sourcePassword: sourcePassword)
         if let copyMode { chmod(target.path, copyMode) }
         let written = (options.volumeSize ?? 0) > 0
@@ -201,6 +261,45 @@ final actor ArchiveSaver {
         }
         defer { for f in accessedFiles { f.stopAccessingSecurityScopedResource() } }
 
+        let progress = progressHandler()
+        do {
+            try await Sandbox.access(url: target) { [self] in
+                switch Writer(format) {
+                case .sevenZip: try await writeWith7Zip(sourcePassword: sourcePassword, progress: progress)
+                case .libarchive: try await writeWithLibarchive(progress: progress)
+                case .diskImage: try await writeDiskImage(progress: progress)
+                }
+            }
+        } catch StreamCodecError.cancelled {
+            throw SevenZipError.cancelled
+        } catch is CancellationError {
+            throw SevenZipError.cancelled
+        } catch where FreeSpace.isOutOfSpace(error) {
+            log.error("Save ran out of space", context: ["target": target.lastPathComponent])
+            throw ArchiveError.saveRefused(
+                "There isn't enough free space to save \(target.lastPathComponent). Free up some space and try again.")
+        }
+    }
+
+    private func writeWith7Zip(sourcePassword: String?, progress: @escaping @Sendable (UInt64, UInt64) -> Bool) async throws {
+        let (target, writer) = (target, writer)
+        if extractsSource, let opened {
+            let scratch = try Self.scratch()
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            let items = try await kept(opened, in: scratch, progress: Self.phase(0, of: 2, progress))
+            let job = ArchiveWriteJob(
+                source: nil,
+                replacesSource: false,
+                rewrite: false,
+                items: items,
+                options: options,
+                sourcePassword: nil,
+                sourceNameEncoding: nil,
+                progress: Self.phase(1, of: 2, progress)
+            )
+            try await runBlocking { try Self.write(job, with: writer, to: target) }
+            return
+        }
         // A Save updates the file it writes to: the source, or its copy.
         let updated = isSaveAs || source == nil ? source : target
         let job = ArchiveWriteJob(
@@ -211,26 +310,227 @@ final actor ArchiveSaver {
             options: options,
             sourcePassword: sourcePassword,
             sourceNameEncoding: sourceNameEncoding,
-            progress: progressHandler()
+            progress: progress
         )
-        let (target, writer) = (target, writer)
-        let work: @Sendable () throws -> Void = {
-            guard job.replacesSource else {
-                try writer.write(job, to: target)
-                return
-            }
-            // The engine can't write over the archive it reads. So the engine
-            // writes the new archive to a work file, and we swap that file in
-            // once it is complete. We delete the work folder in every case:
-            // after the swap, after an error, and after a cancelled write.
-            let folder = try Self.workFolder(for: target)
-            defer { try? FileManager.default.removeItem(at: folder) }
-            let workFile = folder.appendingPathComponent(target.lastPathComponent)
-            try writer.write(job, to: workFile)
-            try SafeFileReplacer.swap(target, with: workFile)
+        try await runBlocking { try Self.write(job, with: writer, to: target) }
+    }
+
+    /// `job` written by `writer` to `target`. The engine can't write over the
+    /// archive it reads. So when the new archive replaces its source, the engine
+    /// writes it to a work file, and we swap that file in once it is complete.
+    /// We delete the work folder in every case: after the swap, after an error,
+    /// and after a cancelled write.
+    private nonisolated static func write(_ job: ArchiveWriteJob, with writer: ArchiveWriting, to target: URL) throws {
+        guard job.replacesSource else {
+            try writer.write(job, to: target)
+            return
         }
-        try await Sandbox.access(url: target) {
-            try await runBlocking(work)
+        let folder = try workFolder(for: target)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let workFile = folder.appendingPathComponent(target.lastPathComponent)
+        try writer.write(job, to: workFile)
+        try SafeFileReplacer.swap(target, with: workFile)
+    }
+
+    /// A tar or an iso, by libarchive: from the source as libarchive read it,
+    /// each entry kept copied as it is. A tarball's tar is written first and
+    /// then compressed, by the library of its compression.
+    private func writeWithLibarchive(progress: @escaping @Sendable (UInt64, UInt64) -> Bool) async throws {
+        let format = format
+        let scratch = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let compressed = format.tarCompressor != nil
+        let steps: UInt64 = (extractsSource ? 1 : 0) + 1 + (compressed ? 1 : 0)
+        var step: UInt64 = 0
+        func nextStep() -> StreamProgress {
+            defer { step += 1 }
+            return Self.phase(step, of: steps, progress)
+        }
+
+        var source: URL? = nil
+        var changes = options.excludeMacData ? items.excludingMacData() : items
+        if self.source != nil, let opened {
+            if extractsSource {
+                changes = try await kept(opened, in: scratch, progress: nextStep())
+            } else {
+                source = opened.listed
+            }
+        }
+        // Over the archive it was read from, through a file of its own: a save
+        // that fails leaves it as it was.
+        let inPlace = self.source.map { FileManager.default.fileExists(atPath: target.path)
+            && $0.standardizedFileURL == target.standardizedFileURL } ?? false
+        let output = inPlace
+            ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + target.lastPathComponent)
+            : target
+        let written = compressed ? scratch.appendingPathComponent(Self.tarName(for: target)) : output
+        let libarchiveFormat: Libarchive.Format = format == .iso
+            ? .iso(volume: target.deletingPathExtension().lastPathComponent) : .tar
+        let writing = nextStep()
+        let compressing = compressed ? nextStep() : nil
+        // left out of what is added, not of what the source keeps
+        let bare = options.excludeMacData ? Set(items.compactMap(\.addedPath)) : []
+        let (level, changesToWrite) = (options.level, changes)
+        do {
+            try await runBlocking { [source] in
+                try Libarchive.write(
+                    libarchiveFormat, to: written, source: source, changes: changesToWrite,
+                    bare: bare, scratch: scratch, progress: writing)
+                if let compressing {
+                    try Self.compress(written, to: output, as: format, level: level, progress: compressing)
+                }
+            }
+            if inPlace { _ = try FileManager.default.replaceItemAt(target, withItemAt: output) }
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            throw error
+        }
+    }
+
+    /// A dmg, by hdiutil, which reads no archive: a source is extracted first.
+    private func writeDiskImage(progress: @escaping @Sendable (UInt64, UInt64) -> Bool) async throws {
+        let scratch = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        var additions = options.excludeMacData ? items.excludingMacData() : items
+        var report = progress
+        if source != nil, let opened {
+            additions = try await kept(opened, in: scratch, progress: Self.phase(0, of: 2, progress))
+            report = Self.phase(1, of: 2, progress)
+        }
+        let (target, level, written) = (target, options.level, additions)
+        try await runBlocking {
+            try DiskImageWriter.write(written, to: target, level: level, scratch: scratch, progress: report)
+        }
+    }
+
+    /// The entries the source keeps, extracted into `scratch` by the engine
+    /// that listed them, as files to add — together with what `items` add —
+    /// for a writer that can't read the source's format.
+    private func kept(_ opened: Opened, in scratch: URL, progress: @escaping StreamProgress) async throws -> [ArchiveUpdateItem] {
+        var removed = Set<UInt32>()
+        var moved: [UInt32: String] = [:]
+        var added: [ArchiveUpdateItem] = []
+        for item in options.excludeMacData ? items.excludingMacData() : items {
+            switch item {
+            case .remove(let index): removed.insert(index)
+            case .move(let index, let path): moved[index] = path
+            default: added.append(item)
+            }
+        }
+        let listing = try await opened.engine.loadArchive(url: opened.listed, passwordResolver: passwordResolver)
+        // written without one, it would be the archive's contents for anybody
+        if listing.isEncrypted && !options.encrypts {
+            throw ArchiveError.saveRefused(
+                "An encrypted archive can't be saved as \(format.rawValue) without a password: it would lose its encryption.")
+        }
+        let kept = listing.items.values
+            .filter { $0.index.map { !removed.contains($0) } ?? false }
+            .sorted { $0.index! < $1.index! }
+        let folder = scratch.appendingPathComponent("kept")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let extracted = kept.isEmpty ? ArchiveExtractionResult(urlsByItemID: [:]) : try await opened.engine.extract(
+            items: kept, from: opened.listed, to: folder, passwordResolver: passwordResolver,
+            onProgress: { done, total in progress(UInt64(max(done, 0)), UInt64(max(total, 0))) })
+        let fm = FileManager.default
+        var result: [ArchiveUpdateItem] = []
+        for item in kept {
+            guard let index = item.index, let path = moved[index] ?? item.virtualPath else { continue }
+            let disk = extracted[item]
+            let mode = item.posixPermissions.map { UInt16(truncatingIfNeeded: $0 & 0o7777) }
+            if item.type == .directory {
+                result.append(.addDirectory(archivePath: path, diskPath: disk, modificationDate: item.modificationDate,
+                                            posixPermissions: mode))
+            } else if let disk, (try? fm.attributesOfItem(atPath: disk.path)) != nil {
+                // a `._` sidecar the engine took into its file is gone: it travels with that file
+                result.append(.addFile(archivePath: path, diskPath: disk, modificationDate: item.modificationDate,
+                                       posixPermissions: mode))
+            }
+        }
+        log.info("Source extracted to be written anew", context: [
+            "engine": opened.engineType.configId, "kept": "\(result.count)", "added": "\(added.count)"
+        ])
+        return result + added
+    }
+
+    /// Before anything is written: refused, with what it needs and what there
+    /// is, when a disk it writes to hasn't room for it. Roughly — an archive's
+    /// size is known only once written, so it counts what it can't know as not
+    /// compressing at all. A new archive is left to try.
+    private func checkFreeSpace() throws {
+        guard let source else { return }
+        let scratch = FileManager.default.temporaryDirectory
+        let added = FreeSpace.added(by: items)
+        let archive = FreeSpace.size(of: source)
+        let listed = FreeSpace.size(of: opened?.listed ?? source)
+        let unpacked = max(opened?.unpackedSize ?? listed, 0)
+        let inPlace = !isSaveAs
+        var needs: [FreeSpace.Need] = []
+        // the source's entries, extracted for a writer that doesn't read it
+        if extractsSource { needs.append(.init(bytes: unpacked, at: scratch)) }
+        // what is written: in place, first beside the source and then over it
+        func output(_ bytes: Int64) {
+            needs.append(.init(bytes: bytes, at: inPlace ? scratch : target))
+            if inPlace { needs.append(.init(bytes: bytes, at: target)) }
+        }
+        let kept = extractsSource ? unpacked : listed
+        switch Writer(format) {
+        case .sevenZip:
+            output((extractsSource ? unpacked : archive) + added)
+        case .libarchive where format == .iso:
+            // libarchive keeps the data in a file of its own until the end
+            needs.append(.init(bytes: kept + added, at: scratch))
+            output(kept + added)
+        case .libarchive where format.tarCompressor != nil:
+            needs.append(.init(bytes: kept + added, at: scratch))
+            output((extractsSource ? unpacked : archive) + added)
+        case .libarchive:
+            output(kept + added)
+        case .diskImage:
+            // the volume, and the compressed image made from it
+            needs.append(.init(bytes: (kept + added) * 2, at: scratch))
+            output(kept + added)
+        }
+        if let short = FreeSpace.shortfall(needs) {
+            log.notice("Save refused: not enough free space", context: [
+                "target": target.lastPathComponent, "needed": short.needed, "free": short.free
+            ])
+            throw ArchiveError.saveRefused(
+                "Saving needs about \(short.needed) of free space on “\(short.volume)”, but only \(short.free) is free. Free up some space and try again.")
+        }
+    }
+
+    /// A folder of its own in the temporary directory, for one write.
+    private static func scratch() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("save-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// `report` for one of `count` steps of equal weight, the first being 0.
+    private static func phase(_ index: UInt64, of count: UInt64, _ report: @escaping StreamProgress) -> StreamProgress {
+        { done, total in total == 0 ? report(0, 0) : report(index * total + done, count * total) }
+    }
+
+    /// The tar's name inside a tarball, which gzip keeps in its header:
+    /// `x.tar` for `x.tar.gz`, and for anything else called `x`.
+    static func tarName(for destination: URL) -> String {
+        let name = destination.lastPathComponent
+        let stem = CompressionOptions.Format(fileName: name)
+            .map { String(name.dropLast($0.rawValue.count + 1)) }
+            ?? destination.deletingPathExtension().lastPathComponent
+        return stem + ".tar"
+    }
+
+    /// Compresses `tar` to `output` as `format`'s stream, by that stream's
+    /// library: 7-Zip a gzip, bzip2 or xz, lzlib an lzip, zstd and brotli their own.
+    private static func compress(
+        _ tar: URL, to output: URL, as format: CompressionOptions.Format, level: UInt32, progress: @escaping StreamProgress
+    ) throws {
+        switch format {
+        case .tarLz: try LzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
+        case .tarZst: try ZstdCodec.encode(tar, to: output, level: Int(level), progress: progress)
+        case .tarBr: try BrotliCodec.encode(tar, to: output, level: Int(level), progress: progress)
+        default: try SevenZipArchive.compress(tar, to: output, as: format, level: level, progress: progress)
         }
     }
 
@@ -253,7 +553,7 @@ final actor ArchiveSaver {
         return folder
     }
 
-    /// 7-Zip's byte progress. The callback fires on the writing (GCD) thread:
+    /// The writer's byte progress. The callback fires on the writing (GCD) thread:
     /// throttled, then passed to the main actor with the time it was emitted —
     /// reports reach the main queue in bursts, and speed is worked out from how
     /// far apart they really were. What it returns is whether to go on.

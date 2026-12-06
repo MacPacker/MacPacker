@@ -7,8 +7,8 @@
 //  the writer — macOS's own tar for a tar, compressed or not — and by MacPacker
 //  itself. macOS's tar reads no zstd and no brotli: 7-Zip's command line takes
 //  off a zstd, Apple's Compression framework a brotli. Nothing on a Mac reads a
-//  wim but 7-Zip, so its command line does. macOS's hdiutil makes the disk
-//  images: 7-Zip reads them back, and macOS mounts them.
+//  wim but 7-Zip, so its command line does. libarchive writes the tars and the
+//  iso, macOS's hdiutil the dmg: 7-Zip reads both back, and macOS mounts them.
 //
 
 import Testing
@@ -113,7 +113,7 @@ private func tarEntries(_ archive: URL) throws -> [String] {
 @MainActor
 private func compress(_ items: [URL], to archive: URL, options: CompressionOptions? = nil,
                       excludeMacData: Bool = false) async throws -> ArchiveState {
-    let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+    let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
     state.defaults = isolatedDefaults()
     state.defaults.set(excludeMacData, forKey: Keys.excludeMacData)
     let written = await state.compress(items, to: archive, options: options)
@@ -174,7 +174,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("project.\(format.rawValue)")
             _ = try await compress([makeProject(in: dir)], to: archive)
 
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             state.defaults = isolatedDefaults()
             state.open(url: archive)
             try await state.openTask?.value
@@ -212,7 +212,7 @@ extension AllCoreTests {
             #expect(!FileManager.default.fileExists(atPath: out.appendingPathComponent("tagged/._note.txt").path))
 
             // and MacPacker, which lists no sidecar and puts it back on its file
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             state.defaults = isolatedDefaults()
             state.open(url: archive)
             try await state.openTask?.value
@@ -265,16 +265,15 @@ extension AllCoreTests {
         /// Every level the options offer for a format is one its codec takes,
         /// and the highest packs smaller than the lowest.
         @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .dmg])
-        func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) throws {
+        func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
+            let text = dir.appendingPathComponent("text.txt")
+            try sampleText(bytes: 300_000).write(to: text)
             var sizes: [UInt32: Int] = [:]
             for level in CompressionOptions.levels(for: format) {
                 let archive = dir.appendingPathComponent("level\(level).\(format.rawValue)")
-                try SevenZipArchive.writeArchive(
-                    destination: archive,
-                    items: [.addData(archivePath: "text.txt", data: sampleText(bytes: 300_000))],
-                    options: .init(format: format, level: level))
+                _ = try await compress([text], to: archive, options: .init(format: format, level: level))
                 if format.isTar {
                     #expect(try tarEntries(archive) == ["text.txt"])
                 } else {
@@ -285,34 +284,30 @@ extension AllCoreTests {
             #expect(sizes[9]! < sizes[1]!, "\(sizes)")
         }
 
-        /// A password is refused, not dropped: 7-Zip would write the archive
-        /// in plain, and nobody would know.
+        /// A password is refused, not dropped: the archive would be written in
+        /// plain, and nobody would know.
         @Test(arguments: CompressionOptions.Format.others)
-        func aPasswordIsRefused(_ format: CompressionOptions.Format) throws {
+        func aPasswordIsRefused(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a".write(to: file, atomically: true, encoding: .utf8)
             let archive = dir.appendingPathComponent("locked.\(format.rawValue)")
-            #expect(throws: SevenZipError.self) {
-                try SevenZipArchive.writeArchive(
-                    destination: archive, items: [.addData(archivePath: "a.txt", data: Data("a".utf8))],
-                    options: .init(format: format, password: "secret"))
-            }
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            #expect(await !state.compress([file], to: archive, options: .init(format: format, password: "secret")))
+            #expect((state.saveError ?? state.error)?.contains("password") == true, "\(state.saveError ?? state.error ?? "no error")")
             #expect(!FileManager.default.fileExists(atPath: archive.path))
         }
 
         /// Save As turns a zip into a tarball: every entry is written again.
-        @Test func aZipIsSavedAsATarball() throws {
+        @Test func aZipIsSavedAsATarball() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let zip = dir.appendingPathComponent("in.zip")
-            try SevenZipArchive.writeArchive(
-                destination: zip,
-                items: [.addData(archivePath: "a.txt", data: Data("a".utf8)),
-                        .addData(archivePath: "dir/b.txt", data: Data("b".utf8))],
-                options: .init(format: .zip))
+            let state = try await openedZip(in: dir)
             let tarball = dir.appendingPathComponent("out.tar.xz")
-            try SevenZipArchive.writeArchive(source: zip, destination: tarball, items: [],
-                                             options: .init(format: .tarXz))
+            await state.save(to: tarball, options: .init(format: .tarXz))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
             let entries = try tarEntries(tarball)
             #expect(Set(entries) == ["a.txt", "dir/b.txt"])
         }
@@ -321,24 +316,19 @@ extension AllCoreTests {
         /// is named after the image, and 7-Zip lists it as their folder; an iso's
         /// is listed as none.
         @Test(arguments: [CompressionOptions.Format.dmg, .iso])
-        func aZipIsSavedAsADiskImage(_ format: CompressionOptions.Format) throws {
+        func aZipIsSavedAsADiskImage(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let zip = dir.appendingPathComponent("in.zip")
-            try SevenZipArchive.writeArchive(
-                destination: zip,
-                items: [.addData(archivePath: "a.txt", data: Data("a".utf8)),
-                        .addData(archivePath: "dir/b.txt", data: Data("b".utf8))],
-                options: .init(format: .zip))
+            let state = try await openedZip(in: dir)
             let image = dir.appendingPathComponent("out.\(format.rawValue)")
-            try SevenZipArchive.writeArchive(source: zip, destination: image, items: [], options: .init(format: format))
+            await state.save(to: image, options: .init(format: format))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
             let paths = Set(try sevenZipPaths(image))
             #expect(paths == (format == .dmg ? ["out", "out/a.txt", "out/dir", "out/dir/b.txt"] : ["a.txt", "dir", "dir/b.txt"]))
         }
 
         /// The disk images mount: macOS reads them as it reads its own, a
-        /// folder's date too. A dmg keeps modes and links; an iso, without Rock
-        /// Ridge, neither.
+        /// folder's date too, and modes and links — an iso's Rock Ridge has them.
         @Test(arguments: [CompressionOptions.Format.dmg, .iso])
         func aDiskImageMounts(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
@@ -356,11 +346,9 @@ extension AllCoreTests {
             let root = format == .dmg ? mount : mount.appendingPathComponent("project")
             #expect(try String(contentsOf: root.appendingPathComponent("sub/deep.txt"), encoding: .utf8) == "deep\n")
             #expect(try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("sub").path)[.modificationDate] as? Date == date)
-            if format == .dmg {
-                let mode = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("run.sh").path)[.posixPermissions] as? Int
-                #expect(mode == 0o755)
-                #expect(try FileManager.default.destinationOfSymbolicLink(atPath: root.appendingPathComponent("link.txt").path) == "readme.txt")
-            }
+            let mode = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("run.sh").path)[.posixPermissions] as? Int
+            #expect(mode == 0o755)
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: root.appendingPathComponent("link.txt").path) == "readme.txt")
         }
 
         /// A dmg stopped while it is compressed is not written, and hdiutil stops too.
@@ -368,10 +356,10 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let image = dir.appendingPathComponent("stopped.dmg")
-            let error = #expect(throws: SevenZipError.self) {
-                try SevenZipArchive.writeArchive(
-                    destination: image, items: [.addData(archivePath: "a.txt", data: sampleText(bytes: 100_000))],
-                    options: .init(format: .dmg),
+            let error = #expect(throws: StreamCodecError.self) {
+                try DiskImageWriter.write(
+                    [.addData(archivePath: "a.txt", data: sampleText(bytes: 100_000))], to: image, level: 5,
+                    scratch: dir.appendingPathComponent("scratch"),
                     // goes on until the first progress hdiutil reports
                     progress: { _, total in total == 0 })
             }
@@ -423,23 +411,23 @@ extension AllCoreTests {
 
         /// An lzip file can hold several members, one after the other, as plzip
         /// writes it: they read as one stream.
-        @Test func lzipMembersReadAsOneStream() throws {
+        @Test func lzipMembersReadAsOneStream() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             var both = Data()
             var expected = Data()
             for (index, text) in [sampleText(bytes: 70_000), noise(bytes: 5_000)].enumerated() {
-                let member = dir.appendingPathComponent("\(index).tar.lz")
-                try SevenZipArchive.writeArchive(
-                    destination: member, items: [.addData(archivePath: "\(index).txt", data: text)],
-                    options: .init(format: .tarLz))
+                let plain = dir.appendingPathComponent("\(index).txt")
+                try text.write(to: plain)
+                let member = dir.appendingPathComponent("\(index).lz")
+                try LzipCodec.encode(plain, to: member, level: 5)
                 both += try Data(contentsOf: member)
-                expected += try Data(contentsOf: decompressed(member, in: dir))
+                expected += text
             }
             let joined = dir.appendingPathComponent("both.lz")
             try both.write(to: joined)
             #expect(try Data(contentsOf: decompressed(joined, in: dir)) == expected)
-            #expect(try !SevenZipArchive(url: joined).test().archiveIsDamaged)
+            #expect(try await isWhole(joined))
         }
 
         /// An lzip file written by another implementation, macOS's tar, opens,
@@ -451,7 +439,7 @@ extension AllCoreTests {
             let single = dir.appendingPathComponent("project.tar.lz")
             try run("/usr/bin/tar", ["--lzip", "-cf", single.path, "-C", dir.path, project.lastPathComponent])
 
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             state.defaults = isolatedDefaults()
             state.open(url: single)
             try await state.openTask?.value
@@ -462,7 +450,7 @@ extension AllCoreTests {
             try run("/usr/bin/tar", ["--lzip", "-cf", other.path, "-C", project.path, "sub"])
             let joined = dir.appendingPathComponent("joined.lz")
             try (Data(contentsOf: single) + Data(contentsOf: other)).write(to: joined)
-            #expect(try !SevenZipArchive(url: joined).test().archiveIsDamaged)
+            #expect(try await isWhole(joined))
             let both = try Data(contentsOf: decompressed(joined, in: dir))
             #expect(both == (try Data(contentsOf: decompressed(single, in: dir)) + Data(contentsOf: decompressed(other, in: dir))))
         }
@@ -478,7 +466,7 @@ extension AllCoreTests {
             try appleBrotli(encode: Data(contentsOf: plain)).write(to: archive)
 
             #expect(try Data(contentsOf: decompressed(archive, in: dir)) == Data(contentsOf: plain))
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             state.defaults = isolatedDefaults()
             state.open(url: archive)
             try await state.openTask?.value
@@ -487,32 +475,36 @@ extension AllCoreTests {
         }
 
         /// A brotli stream has no magic number, so only a name says it is one: a
-        /// file named otherwise is left to the other formats, and one named `.br`
-        /// that does not decode opens as nothing.
-        @Test(arguments: [("x.bin", true), ("x.br", false)])
-        func onlyANamedBrotliStreamOpens(name: String, isBrotli: Bool) throws {
+        /// file named otherwise is left to the other formats, one named `.br`
+        /// that does not decode opens as nothing, and one that does opens.
+        @Test(arguments: [("x.bin", true, false), ("x.br", false, false), ("x.br", true, true)])
+        func onlyANamedBrotliStreamOpens(name: String, isBrotli: Bool, opens: Bool) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let file = dir.appendingPathComponent(name)
             try (isBrotli ? appleBrotli(encode: sampleText(bytes: 20_000)) : noise(bytes: 20_000)).write(to: file)
-            #expect(throws: (any Error).self) { try SevenZipArchive(url: file) }
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: file)
+            try? await state.openTask?.value
+            #expect((state.error == nil) == opens, "\(state.error ?? "opened")")
+            if opens { #expect(state.childItems?.map(\.name) == ["x"]) }
         }
 
         /// A damaged lzip file says so: a member's trailer holds the checksum and
         /// sizes, and an end cut off is missing its trailer.
         @Test(arguments: ["checksum", "cut"])
-        func aDamagedLzipFileSaysSo(_ damage: String) throws {
+        func aDamagedLzipFileSaysSo(_ damage: String) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let archive = dir.appendingPathComponent("x.tar.lz")
-            try SevenZipArchive.writeArchive(
-                destination: archive, items: [.addData(archivePath: "x.txt", data: sampleText(bytes: 50_000))],
-                options: .init(format: .tarLz))
+            let plain = dir.appendingPathComponent("x.txt")
+            try sampleText(bytes: 50_000).write(to: plain)
+            let archive = dir.appendingPathComponent("x.lz")
+            try LzipCodec.encode(plain, to: archive, level: 5)
             var bytes = try Data(contentsOf: archive)
             if damage == "checksum" { bytes[bytes.count - 20] ^= 0xFF } else { bytes.removeLast(10) }
             try bytes.write(to: archive)
-            let result = try SevenZipArchive(url: archive).test()
-            #expect(result.archiveIsDamaged || !result.damaged.isEmpty)
+            #expect(try await !isWhole(archive))
         }
 
         /// A password typed for a zip does not reach a tar, and does not keep it
@@ -538,9 +530,39 @@ private func sidecarsAsStored(_ archive: URL, in dir: URL) throws -> [String] {
         .split(separator: "\n").map(String.init).filter { $0.split(separator: "/").last?.hasPrefix("._") == true }
 }
 
-/// The one stream a compressed file holds, written out by MacPacker's engine.
+/// The one stream a compressed file holds, written out by its library.
 private func decompressed(_ file: URL, in dir: URL) throws -> URL {
     let out = dir.appendingPathComponent("decompressed-\(UUID().uuidString)")
-    let written = try SevenZipArchive(url: file).extractAll(to: out)
-    return try #require(written.count == 1 ? written.values.first : nil)
+    switch file.pathExtension {
+    case "lz": try LzipCodec.decode(file, to: out)
+    case "br": try BrotliCodec.decode(file, to: out)
+    case "zst": try ZstdCodec.decode(file, to: out)
+    default: Issue.record("no codec for \(file.lastPathComponent)")
+    }
+    return out
+}
+
+/// Whether the engine MacPacker opens `file` with finds it whole.
+private func isWhole(_ file: URL) async throws -> Bool {
+    let format = ["lz": "lzip", "br": "brotli", "zst": "zstd"][file.pathExtension] ?? file.pathExtension
+    let engine = try #require(ArchiveTypeCatalog().defaultEngine(for: format)).makeEngine()
+    let result = try await engine.test(file, passwordResolver: { _ in nil }, onProgress: nil)
+    return result.damagedEntries.isEmpty && result.archiveDamage == nil
+}
+
+/// A window on a zip of `a.txt` and `dir/b.txt`, written by 7-Zip.
+@MainActor
+private func openedZip(in dir: URL) async throws -> ArchiveState {
+    let zip = dir.appendingPathComponent("in.zip")
+    try SevenZipArchive.writeArchive(
+        destination: zip,
+        items: [.addData(archivePath: "a.txt", data: Data("a".utf8)),
+                .addData(archivePath: "dir/b.txt", data: Data("b".utf8))],
+        options: .init(format: .zip))
+    let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+    state.defaults = isolatedDefaults()
+    state.open(url: zip)
+    try await state.openTask?.value
+    #expect(state.error == nil, "\(state.error ?? "")")
+    return state
 }

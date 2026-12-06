@@ -21,11 +21,7 @@ private final class ChangingSelector: ArchiveEngineSelectorProtocol, @unchecked 
     func engine(for id: String) -> ArchiveEngine? { engine(for: configured) }
 
     func engine(for type: ArchiveEngineType) -> ArchiveEngine {
-        switch type {
-        case .`7zip`: Archive7ZipEngine()
-        case .xad: ArchiveXadEngine()
-        case .swc: ArchiveSwcEngine()
-        }
+        type.makeEngine()
     }
 
     func engineType(for id: String) -> ArchiveEngineType? { configured }

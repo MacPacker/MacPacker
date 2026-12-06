@@ -578,8 +578,8 @@ let xadMasterMacSources: [String] = [
     "XADMaster/wavpack/unpack_utils.c",
 ]
 
-// libzstd's compressor, from the zstd submodule: 7-Zip reads zstd but writes
-// none. Listed in Sources/CSevenZip/SOURCES.md too.
+// Meta's zstd, from the zstd submodule: the Zstandard engine. Listed in
+// Sources/CZstd/SOURCES.md too.
 let zstdSources: [String] = [
     "vendor/zstd/lib/common/debug.c",
     "vendor/zstd/lib/common/entropy_common.c",
@@ -590,10 +590,14 @@ let zstdSources: [String] = [
     "vendor/zstd/lib/common/xxhash.c",
     "vendor/zstd/lib/common/zstd_common.c",
     "vendor/zstd/lib/compress",
+    "vendor/zstd/lib/decompress/huf_decompress.c",
+    "vendor/zstd/lib/decompress/zstd_ddict.c",
+    "vendor/zstd/lib/decompress/zstd_decompress.c",
+    "vendor/zstd/lib/decompress/zstd_decompress_block.c",
 ]
 
-// Google's brotli, from the brotli submodule: 7-Zip has no brotli. Listed in
-// Sources/CSevenZip/SOURCES.md too.
+// Google's brotli, from the brotli submodule: the Brotli engine. Listed in
+// Sources/CBrotli/SOURCES.md too.
 let brotliSources: [String] = [
     "vendor/brotli/c/common/constants.c",
     "vendor/brotli/c/common/context.c",
@@ -632,6 +636,57 @@ let brotliSources: [String] = [
     "vendor/brotli/c/enc/utf8_util.c",
 ]
 
+// libarchive, from the libarchive submodule: the libarchive engine, tar and
+// iso only. Listed in Sources/CArchive/SOURCES.md too.
+let libarchiveSources: [String] = [
+    "vendor/libarchive/libarchive/archive_acl.c",
+    "vendor/libarchive/libarchive/archive_check_magic.c",
+    "vendor/libarchive/libarchive/archive_entry.c",
+    "vendor/libarchive/libarchive/archive_entry_copy_stat.c",
+    "vendor/libarchive/libarchive/archive_entry_link_resolver.c",
+    "vendor/libarchive/libarchive/archive_entry_sparse.c",
+    "vendor/libarchive/libarchive/archive_entry_stat.c",
+    "vendor/libarchive/libarchive/archive_entry_strmode.c",
+    "vendor/libarchive/libarchive/archive_entry_xattr.c",
+    "vendor/libarchive/libarchive/archive_options.c",
+    "vendor/libarchive/libarchive/archive_random.c",
+    "vendor/libarchive/libarchive/archive_rb.c",
+    "vendor/libarchive/libarchive/archive_read.c",
+    "vendor/libarchive/libarchive/archive_read_add_passphrase.c",
+    "vendor/libarchive/libarchive/archive_read_open_fd.c",
+    "vendor/libarchive/libarchive/archive_read_open_filename.c",
+    "vendor/libarchive/libarchive/archive_read_open_memory.c",
+    "vendor/libarchive/libarchive/archive_read_set_options.c",
+    "vendor/libarchive/libarchive/archive_read_support_filter_none.c",
+    "vendor/libarchive/libarchive/archive_read_support_format_iso9660.c",
+    "vendor/libarchive/libarchive/archive_read_support_format_tar.c",
+    "vendor/libarchive/libarchive/archive_string.c",
+    "vendor/libarchive/libarchive/archive_string_sprintf.c",
+    "vendor/libarchive/libarchive/archive_time.c",
+    "vendor/libarchive/libarchive/archive_umask.c",
+    "vendor/libarchive/libarchive/archive_util.c",
+    "vendor/libarchive/libarchive/archive_version_details.c",
+    "vendor/libarchive/libarchive/archive_virtual.c",
+    "vendor/libarchive/libarchive/archive_write.c",
+    "vendor/libarchive/libarchive/archive_write_add_filter_none.c",
+    "vendor/libarchive/libarchive/archive_write_disk_posix.c",
+    "vendor/libarchive/libarchive/archive_write_disk_set_standard_lookup.c",
+    "vendor/libarchive/libarchive/archive_write_open_fd.c",
+    "vendor/libarchive/libarchive/archive_write_open_filename.c",
+    "vendor/libarchive/libarchive/archive_write_open_memory.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_gnutar.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_iso9660.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_pax.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_ustar.c",
+    "vendor/libarchive/libarchive/archive_write_set_options.c",
+]
+
+// lzlib, the lzip format's own library: the lzlib engine. lzlib.c includes
+// the rest. Listed in Sources/CLzlib/SOURCES.md too.
+let lzlibSources: [String] = [
+    "vendor/lzlib/lzlib.c",
+]
+
 let package = Package(
     name: "Modules",
     defaultLocalization: "en",
@@ -658,7 +713,11 @@ let package = Package(
                 "BitByteData",
                 "SWCompression",
                 .product(name: "tb", package: "TailBeatKit"),
-                "Swift7zip"
+                "Swift7zip",
+                "CArchive",
+                "CBrotli",
+                "CLzlib",
+                "CZstd",
             ],
             resources: [
                 .copy("Formats/Catalog.json")
@@ -723,12 +782,9 @@ let package = Package(
         .target(
             name: "CSevenZip",
             path: "Sources/CSevenZip",
-            sources: cSevenZipSources + zstdSources + brotliSources + [
+            sources: cSevenZipSources + [
                 "sevenzip_bridge.cpp",
                 "sevenzip_bridge_write.cpp",
-                "LzipHandler.cpp",
-                "ZstdWriteHandler.cpp",
-                "BrotliHandler.cpp",
             ],
             publicHeadersPath: "include",
             cSettings: [
@@ -743,7 +799,6 @@ let package = Package(
                 .headerSearchPath("vendor/7zip/CPP/7zip/Common"),
                 .headerSearchPath("vendor/7zip/CPP/7zip/Archive"),
                 .headerSearchPath("vendor/7zip/C"),
-                .headerSearchPath("vendor/brotli/c/include"),
                 .headerSearchPath("."),
                 // Xcode turns on CLANG_ENABLE_MODULES, under which the x86
                 // intrinsics headers stop exporting __m128i transitively and
@@ -764,12 +819,62 @@ let package = Package(
                 .headerSearchPath("vendor/7zip/CPP/7zip/Common"),
                 .headerSearchPath("vendor/7zip/CPP/7zip/Archive"),
                 .headerSearchPath("vendor/7zip/C"),
-                .headerSearchPath("vendor/brotli/c/include"),
                 .headerSearchPath("."),
                 .unsafeFlags(["-w"]),
             ],
             linkerSettings: [
                 .linkedLibrary("c++"),
+            ]
+        ),
+        // One engine each: every library is its own target, named after it.
+        .target(
+            name: "CArchive",
+            path: "Sources/CArchive",
+            sources: libarchiveSources + ["write_entry_filetype_unsupported.c"],
+            publicHeadersPath: "include",
+            cSettings: [
+                // the build settings CMake found for macOS, in config/config.h
+                .define("HAVE_CONFIG_H"),
+                .headerSearchPath("config"),
+                .headerSearchPath("vendor/libarchive/libarchive"),
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ],
+            linkerSettings: [
+                .linkedLibrary("z"),
+                .linkedLibrary("iconv"),
+            ]
+        ),
+        .target(
+            name: "CBrotli",
+            path: "Sources/CBrotli",
+            sources: brotliSources,
+            publicHeadersPath: "vendor/brotli/c/include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        .target(
+            name: "CLzlib",
+            path: "Sources/CLzlib",
+            sources: lzlibSources,
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        .target(
+            name: "CZstd",
+            path: "Sources/CZstd",
+            sources: zstdSources,
+            publicHeadersPath: "include",
+            cSettings: [
+                // Each source sets ZSTD_STATIC_LINKING_ONLY before zstd.h, which a
+                // module built from the public header would ignore: -fno-modules.
+                // no x86-64 assembly: one decoder path, in C, for both slices
+                .define("ZSTD_DISABLE_ASM"),
+                .headerSearchPath("vendor/zstd/lib"),
+                .headerSearchPath("vendor/zstd/lib/common"),
+                .unsafeFlags(["-w", "-fno-modules"]),
             ]
         ),
         .target(

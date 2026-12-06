@@ -148,6 +148,14 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
         return formats.first { type.extensions.contains($0.rawValue) }
     }
 
+    /// The format an archive of `type` is written in when it is saved as it
+    /// is — inside `composition`, a tarball. `nil` for one nothing writes.
+    public func writtenFormat(of type: ArchiveTypeDto, in composition: CompositionTypeDto?) -> CompressionOptions.Format? {
+        let formats = CompressionOptions.Format.allCases
+        if let composition { return formats.first { composition.extensions.contains($0.rawValue) } }
+        return formats.first { type.extensions.contains($0.rawValue) }
+    }
+
     private func compound(listing ext: String) -> CompositionTypeDto? {
         allCompositions().first { $0.extensions.contains(ext) }
     }

@@ -32,6 +32,10 @@ struct ArchiveLoaderLoadResult: Sendable {
     /// For a split archive, the resolved first volume — so the window shows the
     /// canonical `.z01`/`.zip.001` regardless of which part was opened. nil otherwise.
     let firstVolumeURL: URL?
+    /// The file the engine read: for a tar.gz the tar inside, unpacked into
+    /// `tempDirectory`, for a split its first volume, else the archive itself.
+    /// The numbers of the entries are this file's.
+    let listedURL: URL
 }
 
 struct ArchiveLoaderBuildTreeResult {
@@ -170,13 +174,30 @@ final actor ArchiveLoader {
                 throw ArchiveError.extractionFailed("Extraction of \(url.lastPathComponent) resulted in no files")
             }
             
-            let extractedArchiveURL = try await Sandbox.access(url: url) {
-                try await engine.extract(
-                    item: entries.first!.value,
-                    from: url,
-                    to: temp.url,
-                    passwordResolver: passwordResolver
-                )
+            // The tar comes out whole before anything shows: where the stream
+            // says how big it is, that much has to fit.
+            let unpacked = Int64(entries.first!.value.uncompressedSize)
+            if let short = FreeSpace.shortfall([.init(bytes: unpacked, at: temp.url)]) {
+                log.notice("Open refused: not enough free space to unpack", context: [
+                    "file": url.lastPathComponent, "needed": short.needed, "free": short.free
+                ])
+                throw ArchiveError.loadFailed(
+                    "Opening \(url.lastPathComponent) needs about \(short.needed) of free space on “\(short.volume)”, but only \(short.free) is free. Free up some space and try again.")
+            }
+            let extractedArchiveURL: URL
+            do {
+                extractedArchiveURL = try await Sandbox.access(url: url) {
+                    try await engine.extract(
+                        item: entries.first!.value,
+                        from: url,
+                        to: temp.url,
+                        passwordResolver: passwordResolver
+                    )
+                }
+            } catch where FreeSpace.isOutOfSpace(error) {
+                log.notice("Open ran out of space unpacking", context: ["file": url.lastPathComponent])
+                throw ArchiveError.loadFailed(
+                    "There isn't enough free space to open \(url.lastPathComponent). Free up some space and try again.")
             }
             archiveUrl = extractedArchiveURL
             log.notice("Compound unpacked", context: [
@@ -281,7 +302,8 @@ final actor ArchiveLoader {
             isEncrypted: engineLoadResult.isEncrypted,
             nameEncoding: engineLoadResult.nameEncoding,
             engineType: usedEngine,
-            firstVolumeURL: firstVolumeURL
+            firstVolumeURL: firstVolumeURL,
+            listedURL: archiveUrl
         )
         return result
     }

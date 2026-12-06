@@ -114,9 +114,7 @@ extension SevenZipArchive {
                 throw SevenZipError.writeFailed(
                     "An encrypted archive can't be saved as \(options.format.rawValue) without a password: it would lose its encryption")
             }
-            // A tarball too: 7-Zip would update the compressed stream around the
-            // tar, not the tar.
-            rebuild = sourceArchive != nil && (!inPlace || rewrite || options.format.tarCompressor != nil)
+            rebuild = sourceArchive != nil && (!inPlace || rewrite)
                 && (!encrypted || options.encrypts)
             // What is not rebuilt is updated, and an update is written by the handler
             // that read the source: it comes out in the source's format whatever
@@ -191,60 +189,48 @@ extension SevenZipArchive {
         // again, and keep them even when Mac data is left out — as a `.DS_Store`
         // the archive holds stays.
         var resolved = kept + added
-        // None in a disk image: on its volume a `._name` would be a file of its
-        // own, and hdiutil keeps no extended attributes.
-        let sidecars = options.format.isDiskImage ? [] : try metadataSidecars(
-            for: options.excludeMacData ? kept : resolved, scratch: scratch, beside: options.format.isTar)
-        if options.format.isTar {
-            // macOS's tar folds a `._name` into `name` only when it comes first;
-            // after it, the sidecar is extracted as a file of its own.
-            var before = Dictionary(grouping: sidecars, by: \.of).mapValues { $0.map(\.sidecar) }
-            resolved = resolved.flatMap { item in
-                (item.archivePath.flatMap { before.removeValue(forKey: $0) } ?? []) + [item]
-            }
-        } else {
-            resolved += sidecars.map(\.sidecar)
-        }
+        let sidecars = try metadataSidecars(
+            for: options.excludeMacData ? kept : resolved, scratch: scratch, beside: false)
+        resolved += sidecars.map(\.sidecar)
 
         let writeProgress = rebuild
             ? progress.map { report in
                 { (done: UInt64, total: UInt64) in report(total + done, total * 2) }
             }
             : progress
-        if options.format.isDiskImage {
-            guard rebuild || source == nil else {
-                throw SevenZipError.writeFailed("A \(options.format.rawValue) can't be updated in place")
-            }
-            try writeDiskImage(resolved, options: options, to: actualDest, scratch: scratch, progress: writeProgress)
-        } else if let compressor = options.format.tarCompressor {
-            // 7-Zip writes no tarball in one go: the tar first, then the tar
-            // compressed — into volumes, when the archive is split.
-            guard rebuild || source == nil else {
-                throw SevenZipError.writeFailed("A \(options.format.rawValue) can't be updated in place")
-            }
-            let tar = scratch.appendingPathComponent("tarball").appendingPathComponent(tarName(for: destination))
-            try FileManager.default.createDirectory(at: tar.deletingLastPathComponent(), withIntermediateDirectories: true)
-            var tarOptions = options
-            tarOptions.format = .tar
-            tarOptions.volumeSize = nil
-            try performUpdate(
-                source: nil, sourcePassword: nil, destination: tar, resolvedItems: resolved,
-                options: tarOptions, progress: phase(0, of: 2, writeProgress))
-            try performUpdate(
-                source: nil, sourcePassword: nil, destination: destination,
-                resolvedItems: [.addFile(archivePath: tar.lastPathComponent, diskPath: tar,
-                                         modificationDate: nil, posixPermissions: nil)],
-                options: options, handler: compressor, progress: phase(1, of: 2, writeProgress))
-        } else {
-            try performUpdate(
-                source: rebuild ? nil : source,
-                sourcePassword: sourcePassword,
-                destination: destination,
-                resolvedItems: resolved,
-                options: options,
-                progress: writeProgress
-            )
+        // what it is updated as when not rebuilt: the source's format
+        guard Self.writtenFormats.contains(options.format) else {
+            throw SevenZipError.writeFailed("7-Zip doesn't write \(options.format.rawValue) archives")
         }
+        try performUpdate(
+            source: rebuild ? nil : source,
+            sourcePassword: sourcePassword,
+            destination: destination,
+            resolvedItems: resolved,
+            options: options,
+            progress: writeProgress
+        )
+    }
+
+    /// The archives 7-Zip writes here, and changes: everything else MacPacker
+    /// writes is another library's.
+    public static let writtenFormats: Set<CompressionOptions.Format> = [.zip, .sevenZ, .wim]
+
+    /// Compresses the file at `file` to `destination` as one gzip, bzip2 or xz
+    /// stream — the outside of a tarball — keeping `file`'s name in it where
+    /// the format has room for one.
+    public static func compress(
+        _ file: URL, to destination: URL, as format: CompressionOptions.Format, level: UInt32,
+        progress: WriteProgressHandler? = nil
+    ) throws {
+        guard let handler = format.tarCompressor, ["gzip", "bzip2", "xz"].contains(handler) else {
+            throw SevenZipError.writeFailed("7-Zip doesn't compress \(format.rawValue)")
+        }
+        try performUpdate(
+            source: nil, sourcePassword: nil, destination: destination,
+            resolvedItems: [.addFile(archivePath: file.lastPathComponent, diskPath: file,
+                                     modificationDate: nil, posixPermissions: nil)],
+            options: CompressionOptions(format: format, level: level), handler: handler, progress: progress)
     }
 
     /// A file next to `destination` named like one of its volumes — `x.zip.001`,
@@ -256,23 +242,6 @@ extension SevenZipArchive {
         return names.sorted()
             .first { $0.range(of: volume, options: [.regularExpression, .caseInsensitive]) != nil }
             .map { folder.appendingPathComponent($0) }
-    }
-
-    /// The tar's name inside a tarball, which gzip keeps in its header:
-    /// `x.tar` for `x.tar.gz`, and for anything else called `x`.
-    private static func tarName(for destination: URL) -> String {
-        let name = destination.lastPathComponent
-        let stem = CompressionOptions.Format(fileName: name)
-            .map { String(name.dropLast($0.rawValue.count + 1)) }
-            ?? destination.deletingPathExtension().lastPathComponent
-        return stem + ".tar"
-    }
-
-    /// `report` for one of `count` steps of equal weight, the first being 0.
-    private static func phase(
-        _ index: UInt64, of count: UInt64, _ report: WriteProgressHandler?
-    ) -> WriteProgressHandler? {
-        report.map { report in { done, total in report(index * total + done, count * total) } }
     }
 
     // MARK: - Diff Resolution
@@ -671,6 +640,16 @@ extension SevenZipArchive {
         }
 
         func describesNothing(_ sidecar: Data) -> Bool { sidecar == sample }
+    }
+
+    /// The AppleDouble of what macOS keeps outside `file`'s contents, as the
+    /// sidecars here carry it, for another library to store: nil when there is
+    /// nothing worth keeping, or `file` is a link.
+    public static func packedMetadata(of file: URL, scratch: URL) throws -> Data? {
+        guard try carriesMetadata(file),
+              try file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { return nil }
+        let bytes = try Data(contentsOf: packMetadata(of: file, into: scratch))
+        return try EmptyMetadata(scratch: scratch).describesNothing(bytes) ? nil : bytes
     }
 
     /// The sidecar entries to store alongside `items`.

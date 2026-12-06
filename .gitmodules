@@ -11,9 +11,12 @@
 [submodule "Modules/Sources/XADMaster/XADMaster"]
 	path = Modules/Sources/XADMaster/XADMaster
 	url = https://github.com/MacPaw/XADMaster.git
-[submodule "Modules/Sources/CSevenZip/vendor/zstd"]
-	path = Modules/Sources/CSevenZip/vendor/zstd
+[submodule "Modules/Sources/CZstd/vendor/zstd"]
+	path = Modules/Sources/CZstd/vendor/zstd
 	url = https://github.com/facebook/zstd.git
-[submodule "Modules/Sources/CSevenZip/vendor/brotli"]
-	path = Modules/Sources/CSevenZip/vendor/brotli
+[submodule "Modules/Sources/CBrotli/vendor/brotli"]
+	path = Modules/Sources/CBrotli/vendor/brotli
 	url = https://github.com/google/brotli.git
+[submodule "Modules/Sources/CArchive/vendor/libarchive"]
+	path = Modules/Sources/CArchive/vendor/libarchive
+	url = https://github.com/libarchive/libarchive.git

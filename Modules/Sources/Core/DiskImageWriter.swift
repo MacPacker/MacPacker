@@ -1,33 +1,34 @@
+//
+//  DiskImageWriter.swift
+//  Modules
+//
+//  A dmg, made by macOS's hdiutil — the one format MacPacker writes with a
+//  program instead of a library, as no library writes a dmg macOS makes:
+//  `makehybrid` lays a folder out as an HFS+ volume, `convert` compresses it.
+//
+
 import Foundation
+import Swift7zip
 
-extension SevenZipArchive {
-
-    /// Writes `items` as a disk image with macOS's own hdiutil, as Keka does in
-    /// its sandbox: `makehybrid` lays a folder out as the image's file system,
-    /// HFS+ for a dmg, ISO 9660 with Joliet's names for an iso, and `convert`
-    /// compresses the dmg. The folder is `items`, cloned into `scratch`.
-    ///
-    /// hdiutil writes into `scratch` only, inside the app's own container: the
-    /// image is moved to `destination` from here, which holds the access to it.
-    /// An iso keeps no modes and no links — a link becomes a file holding its
-    /// target's path — and cuts a name at Joliet's 64 characters.
-    static func writeDiskImage(
-        _ items: [ResolvedItem], options: CompressionOptions, to destination: URL,
-        scratch: URL, progress: WriteProgressHandler?
+enum DiskImageWriter {
+    /// Writes `items`, all of them additions, as a compressed dmg at
+    /// `destination`. The folder hdiutil reads is cloned into `scratch`, inside
+    /// the app's own container, and the image moved to `destination` from there.
+    static func write(
+        _ items: [ArchiveUpdateItem], to destination: URL, level: UInt32, scratch: URL,
+        progress: @escaping StreamProgress
     ) throws {
         let fm = FileManager.default
-        let isDMG = options.format == .dmg
-        let entries: [(item: ResolvedItem, path: String)] = items.compactMap { item in
-            item.archivePath.map { (item, $0.trimmingCharacters(in: CharacterSet(charactersIn: "/"))) }
+        let entries: [(item: ArchiveUpdateItem, path: String)] = items.compactMap { item in
+            item.addedPath.map { (item, $0.trimmingCharacters(in: CharacterSet(charactersIn: "/"))) }
         }
 
         // 7-Zip lists a dmg's volume as a folder of its name. A dmg of one folder
         // is that folder as a volume, so it opens with the paths it was given;
-        // of anything else, the volume is named after the image. An iso's volume
-        // is listed as no folder.
+        // of anything else, the volume is named after the image.
         var volume = destination.deletingPathExtension().lastPathComponent
         var prefix = ""
-        if isDMG, let top = entries.first?.path.split(separator: "/").first.map(String.init),
+        if let top = entries.first?.path.split(separator: "/").first.map(String.init),
            entries.allSatisfy({ entry in
                if case .addDirectory = entry.item, entry.path == top { return true }
                return entry.path.hasPrefix(top + "/")
@@ -54,7 +55,7 @@ extension SevenZipArchive {
                 try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: target)
                 try setAttributes(attributes(date, mode, of: nil), of: target)
-            case .keep, .move:
+            case .remove, .move:
                 continue
             }
         }
@@ -63,22 +64,18 @@ extension SevenZipArchive {
 
         // ponytail: makehybrid reports no progress, so it is stopped only between
         // the steps; the time it takes is about that of copying the files once.
-        if progress?(0, 0) == false { throw SevenZipError.cancelled }
-        let hybrid = scratch.appendingPathComponent(isDMG ? "hybrid.dmg" : "image.iso")
-        try hdiutil(["makehybrid", "-o", hybrid.path] + (isDMG ? ["-hfs"] : ["-iso", "-joliet"])
-                    + ["-default-volume-name", volume, root.path])
-        var image = hybrid
-        if isDMG {
-            if progress?(0, 0) == false { throw SevenZipError.cancelled }
-            image = scratch.appendingPathComponent("image.dmg")
-            let size = (try fm.attributesOfItem(atPath: hybrid.path)[.size] as? NSNumber)?.uint64Value ?? 0
-            // it counts to 100 twice, the second time for the little it adds at the end
-            var highest = 0.0
-            try hdiutil(["convert", hybrid.path, "-format", "UDZO", "-imagekey", "zlib-level=\(min(options.level, 9))",
-                         "-puppetstrings", "-o", image.path]) { percent in
-                highest = max(highest, percent)
-                return progress?(UInt64(highest / 100 * Double(size)), size) ?? true
-            }
+        guard progress(0, 0) else { throw StreamCodecError.cancelled }
+        let hybrid = scratch.appendingPathComponent("hybrid.dmg")
+        try hdiutil(["makehybrid", "-o", hybrid.path, "-hfs", "-default-volume-name", volume, root.path])
+        guard progress(0, 0) else { throw StreamCodecError.cancelled }
+        let image = scratch.appendingPathComponent("image.dmg")
+        let size = (try fm.attributesOfItem(atPath: hybrid.path)[.size] as? NSNumber)?.uint64Value ?? 0
+        // it counts to 100 twice, the second time for the little it adds at the end
+        var highest = 0.0
+        try hdiutil(["convert", hybrid.path, "-format", "UDZO", "-imagekey", "zlib-level=\(min(level, 9))",
+                     "-puppetstrings", "-o", image.path]) { percent in
+            highest = max(highest, percent)
+            return progress(UInt64(highest / 100 * Double(size)), size)
         }
         if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
         try fm.moveItem(at: image, to: destination)
@@ -137,12 +134,12 @@ extension SevenZipArchive {
         }
         let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         exited.wait()
-        if cancelled { throw SevenZipError.cancelled }
+        if cancelled { throw StreamCodecError.cancelled }
         guard process.terminationStatus == 0 else {
             // "hdiutil: makehybrid failed - No space left on device"
             let reason = message.split(separator: "\n").last { $0.contains("failed - ") }
                 .flatMap { line in line.range(of: "failed - ").map { String(line[$0.upperBound...]) } }
-            throw SevenZipError.writeFailed("The disk image could not be made" + (reason.map { ": " + $0 } ?? ""))
+            throw ArchiveError.saveRefused("The disk image could not be made" + (reason.map { ": " + $0 } ?? "") + ".")
         }
     }
 }
