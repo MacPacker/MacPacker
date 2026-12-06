@@ -62,7 +62,7 @@
   <a href="assets/readme/demo-light.gif#gh-light-mode-only"><img src="assets/readme/demo-light.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a><a href="assets/readme/demo-dark.gif#gh-dark-mode-only"><img src="assets/readme/demo-dark.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a>
 </p>
 
-MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP and 7z archives, optionally with a password and split into volumes, and creates tar, tarballs, WIM, DMG and ISO images. Open source, because essential tools should be free. A native Mac app that uses [7-Zip](https://www.7-zip.org) (LGPL) underneath.
+MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP, 7z, tar, tarballs, WIM and ISO archives (ZIP and 7z optionally with a password and split into volumes), and creates DMG images. Open source, because essential tools should be free. A native Mac app that uses [7-Zip](https://www.7-zip.org) (LGPL) underneath.
 
 ## Features
 
@@ -208,7 +208,7 @@ The whole backlog is in the [issues](https://github.com/sarensw/MacPacker/issues
 
 ## Acknowledgements
 
-MacPacker uses [7-Zip](https://www.7-zip.org) (LGPL, with the unRAR restriction for RAR code) by Igor Pavlov to open, test, and write archives. [XADMaster](https://github.com/MacPaw/XADMaster) (LGPL) opens StuffIt and ZIPX, [SWCompression](https://github.com/tsolomko/SWCompression) (MIT) opens LZ4, [Zstandard](https://github.com/facebook/zstd) (BSD) writes zstd, [Brotli](https://github.com/google/brotli) (MIT) opens and writes brotli, and [Sparkle](https://sparkle-project.org) (MIT) updates the direct download.
+MacPacker uses [7-Zip](https://www.7-zip.org) (LGPL, with the unRAR restriction for RAR code) by Igor Pavlov to open, test, and write archives. [XADMaster](https://github.com/MacPaw/XADMaster) (LGPL) opens StuffIt and ZIPX, [SWCompression](https://github.com/tsolomko/SWCompression) (MIT) opens LZ4, [libarchive](https://www.libarchive.org) (BSD) opens, writes and edits tar and ISO, [Zstandard](https://github.com/facebook/zstd) (BSD) opens and writes zstd, [Brotli](https://github.com/google/brotli) (MIT) opens and writes brotli, [lzlib](https://www.nongnu.org/lzip/lzlib.html) (BSD) opens and writes lzip, macOS's hdiutil makes DMG images, and [Sparkle](https://sparkle-project.org) (MIT) updates the direct download.
 
 The app lists every component with its license in Settings ▸ About ▸ Acknowledgements.
 
