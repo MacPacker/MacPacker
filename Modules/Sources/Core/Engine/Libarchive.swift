@@ -61,11 +61,15 @@ enum Libarchive {
         let handle: OpaquePointer
         let size: UInt64
 
-        init(_ url: URL) throws {
+        /// - Parameter tarNames: the character set a tar header's names are
+        ///   read in; their bytes as they are when nil. A pax record's are UTF-8
+        ///   whatever this says.
+        init(_ url: URL, tarNames: String? = nil) throws {
             guard let handle = archive_read_new() else { throw LibarchiveError(nil, "libarchive could not start") }
             self.handle = handle
             archive_read_support_format_tar(handle)
             archive_read_support_format_iso9660(handle)
+            if let tarNames { archive_read_set_format_option(handle, "tar", "hdrcharset", tarNames) }
             size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(UInt64.init) ?? 0
             guard archive_read_open_filename(handle, url.path, 1 << 16) == ARCHIVE_OK else {
                 let error = LibarchiveError(handle, "\(url.lastPathComponent) could not be opened")
@@ -106,7 +110,11 @@ enum Libarchive {
     /// One listed entry.
     struct Entry {
         let index: UInt32
-        let path: String
+        /// What `bytes` read as: UTF-8 where they are, any other byte as
+        /// U+EF00 plus its value, as 7-Zip keeps them. Decoded by `list(_:names:)`.
+        var path: String
+        /// The path as the archive stores it.
+        let bytes: Data
         let isDirectory: Bool
         let size: Int64
         let modified: Date?
@@ -114,10 +122,11 @@ enum Libarchive {
     }
 
     static func entry(_ e: OpaquePointer, index: UInt32) -> Entry {
-        let path = (archive_entry_pathname_utf8(e) ?? archive_entry_pathname(e)).map { String(cString: $0) } ?? ""
+        let bytes = pathBytes(e)
         return Entry(
             index: index,
-            path: path,
+            path: storedName(bytes),
+            bytes: bytes,
             isDirectory: archive_entry_filetype(e) == S_IFDIR,
             size: archive_entry_size_is_set(e) != 0 ? archive_entry_size(e) : 0,
             modified: archive_entry_mtime_is_set(e) != 0
@@ -125,6 +134,67 @@ enum Libarchive {
                        + TimeInterval(archive_entry_mtime_nsec(e)) / 1e9)
                 : nil,
             mode: UInt16(archive_entry_perm(e)))
+    }
+
+    /// The bytes of an entry's path, as the archive stores them: libarchive
+    /// leaves a tar header's as they are, unless told their character set.
+    private static func pathBytes(_ e: OpaquePointer) -> Data {
+        (archive_entry_pathname(e) ?? archive_entry_pathname_utf8(e)).map { Data(bytes: $0, count: strlen($0)) } ?? Data()
+    }
+
+    /// `bytes` as a name: UTF-8 where they are, any other byte as U+EF00 plus
+    /// its value, as 7-Zip keeps them — so no two names read the same, and
+    /// `ArchiveNameEncoding` finds each byte again.
+    static func storedName(_ bytes: Data) -> String {
+        let b = [UInt8](bytes)
+        var scalars = String.UnicodeScalarView()
+        var i = 0
+        while i < b.count {
+            let lead = b[i]
+            let length = lead < 0x80 ? 1 : lead >> 5 == 0b110 ? 2 : lead >> 4 == 0b1110 ? 3 : lead >> 3 == 0b11110 ? 4 : 0
+            if length > 0, i + length <= b.count,
+               let character = String(bytes: b[i..<i + length], encoding: .utf8)?.unicodeScalars,
+               character.count == 1 {
+                scalars.append(contentsOf: character)
+                i += length
+            } else {
+                scalars.append(Unicode.Scalar(0xEF00 + UInt32(lead))!)
+                i += 1
+            }
+        }
+        return String(scalars)
+    }
+
+    /// Every entry of `url`, its names read as `chosen` says or as their bytes
+    /// turn out to be, as the 7-Zip engine reads them. A pax record declares
+    /// its names UTF-8, a tar header nothing: libarchive reads a header's names
+    /// in the `hdrcharset` it is given and a record's from UTF-8 whatever it is
+    /// given, so read again as Latin-1, only a name nothing declares changes.
+    ///
+    /// - Returns: the entries, and the encoding their names were read in, nil
+    ///   when no name needed one.
+    static func list(_ url: URL, names chosen: ArchiveNameEncoding?) throws -> (entries: [Entry], encoding: ArchiveNameEncoding?) {
+        var entries = try list(url)
+        let outsideASCII = entries.filter { $0.bytes.contains { $0 >= 0x80 } }
+        guard !outsideASCII.isEmpty else { return (entries, nil) }
+        let asLatin1 = try inUTF8 {
+            let reader = try Reader(url, tarNames: "ISO-8859-1")
+            var bytes: [UInt32: Data] = [:]
+            var index: UInt32 = 0
+            while let e = try reader.next() {
+                bytes[index] = pathBytes(e)
+                index += 1
+            }
+            return bytes
+        }
+        let undeclared = outsideASCII.filter { asLatin1[$0.index] != $0.bytes }
+        let bytes = undeclared.map(\.bytes)
+        guard let encoding = ArchiveNameEncoding.of(bytes, chosen: chosen) else { return (entries, nil) }
+        let validUTF8 = chosen == nil ? ArchiveNameEncoding.validUTF8(in: bytes) : .read
+        for entry in undeclared {
+            entries[Int(entry.index)].path = encoding.read(entry.bytes, storedAs: entry.path, validUTF8: validUTF8)
+        }
+        return (entries, encoding)
     }
 
     /// Every entry of the archive at `url`, numbered in the order they come.
@@ -145,9 +215,10 @@ enum Libarchive {
 
     /// Extracts the entries numbered `indices` — all of them for nil — below
     /// `folder`, as macOS's tar would: modes, dates, extended attributes and
-    /// Mac metadata, but not the owner. Returns where each went.
+    /// Mac metadata, but not the owner. Each goes where `paths` lists it, by
+    /// its number, as `list(_:names:)` read it. Returns where each went.
     static func extract(
-        _ url: URL, indices: Set<UInt32>?, to folder: URL, progress: StreamProgress
+        _ url: URL, indices: Set<UInt32>?, to folder: URL, paths: [UInt32: String], progress: StreamProgress
     ) throws -> [UInt32: URL] {
         try inUTF8 {
             let reader = try Reader(url)
@@ -165,15 +236,21 @@ enum Libarchive {
                 return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
             } ?? folder
             var written: [UInt32: URL] = [:]
+            // where each entry went, by the path it is stored under: what a hard
+            // link names, an entry before it
+            var listedByStored: [String: String] = [:]
             var index: UInt32 = 0
             while let e = try reader.next() {
                 defer { index += 1 }
-                let listed = listedPath(entry(e, index: index).path)
+                let stored = listedPath(entry(e, index: index).path)
+                let listed = listedPath(paths[index] ?? stored)
+                listedByStored[stored] = listed
                 guard indices?.contains(index) ?? true, !listed.isEmpty else { continue }
                 let target = root.appendingPathComponent(listed)
                 archive_entry_copy_pathname(e, target.path)
-                if let link = archive_entry_hardlink(e).map({ String(cString: $0) }) {
-                    let linked = listedPath(link)
+                if let link = archive_entry_hardlink(e) {
+                    let linkStored = listedPath(storedName(Data(bytes: link, count: strlen(link))))
+                    let linked = listedByStored[linkStored] ?? linkStored
                     // what it links to was not extracted: a hard link to nothing fails
                     guard indices == nil || FileManager.default.fileExists(
                         atPath: root.appendingPathComponent(linked).path) else { continue }
@@ -270,7 +347,7 @@ enum Libarchive {
                 guard case .addFile(_, let url, _, _) = item else { return total }
                 return total + UInt64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             }
-            let reader = try source.map(Reader.init)
+            let reader = try source.map { try Reader($0) }
             let total = (reader?.size ?? 0) + addedBytes
             var addedDone: UInt64 = 0
             func report() -> Bool { progress((reader?.consumed ?? 0) + addedDone, total) }

@@ -172,6 +172,42 @@ extension AllCoreTests {
             #expect(tree(of: state) == fixture.tree.sorted())
         }
 
+        /// A tar opens with libarchive, the engine that edits it, unless another
+        /// is picked: it reads the names as 7-Zip does, legacy code pages, pax
+        /// records and stray bytes alike, and extracts them under those names.
+        @Test(arguments: ["gbk.tar", "gbk_pax.tar", "gbk_accident.tar", "utf8_stray_latin1.tar"])
+        func aTarReadsItsNamesWithTheDefaultEngineAs7ZipDoes(_ file: String) async throws {
+            let state = try await open(file, with: catalogEngines())
+            #expect(state.activeEngine == .libarchive)
+            let sevenZip = try await open(file)
+            #expect(tree(of: state) == tree(of: sevenZip))
+            let folder = try temporaryFolder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            await extractAll(state, to: folder)
+            #expect(try files(in: folder) == tree(of: sevenZip))
+        }
+
+        /// libarchive says what it read a tar's names in, and reads them again in
+        /// what the user picks: the names it says nothing about, not the ones a
+        /// pax record declares.
+        @Test func aTarsNamesAreReadAgainInWhatIsPicked() async throws {
+            let state = try await open("gbk_pax.tar", with: catalogEngines())
+            #expect(state.activeEngine == .libarchive)
+            #expect(state.nameEncoding == .gb18030)
+            let gbk = tree(of: state)
+
+            state.readNames(as: .big5)
+            try await state.openTask?.value
+            #expect(state.chosenNameEncoding == .big5)
+            let big5 = tree(of: state)
+            #expect(big5 != gbk)
+            #expect(big5.contains("Señor.txt") && big5.contains("Отчёт.txt"), "\(big5)")
+
+            state.readNames(as: nil)
+            try await state.openTask?.value
+            #expect(tree(of: state) == gbk)
+        }
+
         // MARK: Extraction
 
         @Test(arguments: engines, fixtures)
