@@ -57,6 +57,7 @@ final actor ArchiveStreamEngine<Codec: FileCodec>: ArchiveEngine {
         let item = ArchiveItem(
             name: Self.innerName(of: url), virtualPath: Self.innerName(of: url), type: .file,
             compressedSize: packed,
+            uncompressedSize: Codec.unpackedSize(of: url).map { Int(clamping: $0) },
             modificationDate: try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
         statusContinuation?.yield(.done)
         return ArchiveEngineLoadResult(items: [item.id: item], hasTree: false, uncompressedSize: 0)

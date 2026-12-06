@@ -18,6 +18,18 @@ import tb
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "engine")
 
 enum LrzipCodec: FileCodec {
+    /// The size lrzip stores in its header, after `LRZI` and the version:
+    /// none when it wrote from a pipe, and in a locked file, where its byte 22
+    /// says so, the salt stands there instead.
+    static func unpackedSize(of source: URL) -> Int64? {
+        guard let file = try? FileHandle(forReadingFrom: source) else { return nil }
+        defer { try? file.close() }
+        guard let header = try? file.read(upToCount: 24), header.count == 24,
+              header.prefix(4) == Data("LRZI".utf8), header[header.startIndex + 22] == 0 else { return nil }
+        let size = header.littleEndian64(at: 6)
+        return size == 0 ? nil : Int64(clamping: size)
+    }
+
     /// The vendored lrzip's, which a test checks against its source.
     static let version = "0.7.3"
     static let tarAliases: Set<String> = ["tlrz"]

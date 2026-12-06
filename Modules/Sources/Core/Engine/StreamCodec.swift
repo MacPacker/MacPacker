@@ -41,6 +41,21 @@ protocol FileCodec: Sendable {
     /// Encodes the file at `source` into `destination` at `level`, on 7-Zip's
     /// scale of 0 to 9 the save options use. Removed again when that fails.
     static func encode(_ source: URL, to destination: URL, level: Int, progress: StreamProgress?) throws
+    /// How big the file inside is, where the format stores it; nil where it
+    /// doesn't. Opening a tarball checks first that there is room for its tar.
+    static func unpackedSize(of source: URL) -> Int64?
+}
+
+extension FileCodec {
+    // ponytail: brotli has no size field, and the lz4 tool writes one only when asked
+    static func unpackedSize(of source: URL) -> Int64? { nil }
+}
+
+extension Data {
+    /// The little-endian number in the 8 bytes from `offset` on.
+    func littleEndian64(at offset: Int) -> UInt64 {
+        self[startIndex + offset..<startIndex + offset + 8].reversed().reduce(0) { $0 << 8 | UInt64($1) }
+    }
 }
 
 /// A compressed stream format whose library runs in MacPacker's process.
@@ -256,6 +271,27 @@ enum BrotliCodec: StreamCodec {
 /// Meta's zstd. Frames one after the other decode as one stream, as the zstd
 /// command line reads them; each frame written here carries its checksum.
 enum ZstdCodec: StreamCodec {
+    /// Every frame's content size added up, as the zstd tool writes it for a
+    /// file; nil when a frame leaves it out.
+    static func unpackedSize(of source: URL) -> Int64? {
+        guard let data = try? Data(contentsOf: source, options: .alwaysMapped) else { return nil }
+        return data.withUnsafeBytes { buffer -> Int64? in
+            guard let base = buffer.baseAddress else { return nil }
+            var offset = 0
+            var total: UInt64 = 0
+            while offset < buffer.count {
+                let content = ZSTD_getFrameContentSize(base + offset, buffer.count - offset)
+                // the two largest values: not stored, or not a frame
+                guard content < UInt64.max - 1 else { return nil }
+                let length = ZSTD_findFrameCompressedSize(base + offset, buffer.count - offset)
+                guard ZSTD_isError(length) == 0, length > 0 else { return nil }
+                total += content
+                offset += length
+            }
+            return Int64(clamping: total)
+        }
+    }
+
     static var version: String { String(cString: ZSTD_versionString()) }
 
     static let tarAliases: Set<String> = ["tzst"]
@@ -430,6 +466,25 @@ enum Lz4Codec: StreamCodec {
 /// lzlib, the lzip format's own library. A file of several members decodes
 /// as one stream; each member carries its CRC and its size.
 enum LzipCodec: StreamCodec {
+    /// Every member's data size added up, read from the end: a member ends
+    /// in its data size and its own size, which leads to the one before it.
+    static func unpackedSize(of source: URL) -> Int64? {
+        guard let data = try? Data(contentsOf: source, options: .alwaysMapped) else { return nil }
+        var end = data.count
+        var total: UInt64 = 0
+        while end > 0 {
+            // a header of 6 bytes, a trailer of 20
+            guard end >= 26 else { return nil }
+            let member = data.littleEndian64(at: end - 8)
+            guard member >= 26, member <= UInt64(end) else { return nil }
+            let start = end - Int(member)
+            guard data[data.startIndex + start..<data.startIndex + start + 4] == Data("LZIP".utf8) else { return nil }
+            total += data.littleEndian64(at: end - 16)
+            end = start
+        }
+        return Int64(clamping: total)
+    }
+
     static var version: String { String(cString: LZ_version()) }
 
     static let tarAliases: Set<String> = ["tlz"]
