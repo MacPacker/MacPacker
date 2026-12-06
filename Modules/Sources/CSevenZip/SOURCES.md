@@ -351,6 +351,15 @@ Update `Package.swift` `cSevenZipSources` array whenever this file changes.
 - `Sources/CSevenZip/sevenzip_bridge.cpp` -- C bridge between 7-zip C++ internals and Swift
 - `Sources/CSevenZip/sevenzip_bridge_write.cpp` -- C bridge for creating and updating archives
 - `Sources/CSevenZip/LzipHandler.cpp` -- lzip (.lz) handler, read and write, on 7-Zip's LZMA coder
+- `Sources/CSevenZip/ZstdWriteHandler.cpp` -- zstd (.zst) writer on libzstd; 7-Zip's own handler reads
+- `Sources/CSevenZip/StreamHandlerOut.h` -- what the compressed-stream writers share
+
+## vendor/zstd/ -- libzstd's compressor (`zstdSources` in Package.swift)
+
+7-Zip reads zstd but writes none. The submodule tracks a zstd release, unmodified.
+
+- `vendor/zstd/lib/common/*.c` -- shared code, without the decompressor's own files
+- `vendor/zstd/lib/compress/` -- the compressor
 
 ## Excluded directories
 

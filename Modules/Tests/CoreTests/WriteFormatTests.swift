@@ -37,12 +37,25 @@ private func makeProject(in dir: URL) throws -> URL {
     return project
 }
 
-/// Extracts with the format's own tool: macOS's tar, which tells a tarball's
-/// compression by its bytes, or 7-Zip for a wim.
+/// Runs macOS's tar on `archive`, which tells a tarball's compression by its
+/// bytes. Where it reads none, zstd, the codec's own reader takes it off first:
+/// 7-Zip's.
+@discardableResult
+private func tar(_ args: [String], _ archive: URL) throws -> String {
+    var tar = archive
+    if CompressionOptions.Format(fileName: archive.lastPathComponent) == .tarZst {
+        let out = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString)")
+        try sevenZip(sevenZipTool(), ["e", "-y", "-o\(out.path)", archive.path])
+        tar = try #require(FileManager.default.contentsOfDirectory(at: out, includingPropertiesForKeys: nil).first)
+    }
+    return try run("/usr/bin/tar", args + ["-f", tar.path])
+}
+
+/// Extracts with the format's own tool: macOS's tar for a tar, 7-Zip for a wim.
 private func extractWithItsOwnTool(_ archive: URL, to out: URL) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     if CompressionOptions.Format(fileName: archive.lastPathComponent)?.isTar == true {
-        try run("/usr/bin/tar", ["-xf", archive.path, "-C", out.path])
+        try tar(["-x", "-C", out.path], archive)
     } else {
         try sevenZip(sevenZipTool(), ["x", "-y", "-o\(out.path)", archive.path])
     }
@@ -50,7 +63,7 @@ private func extractWithItsOwnTool(_ archive: URL, to out: URL) throws {
 
 /// What macOS's tar lists, in order.
 private func tarEntries(_ archive: URL) throws -> [String] {
-    try run("/usr/bin/tar", ["-tf", archive.path]).split(separator: "\n").map(String.init)
+    try tar(["-t"], archive).split(separator: "\n").map(String.init)
 }
 
 /// Compresses `items` the way Finder's entries and Quick Compress do.
@@ -106,7 +119,7 @@ extension AllCoreTests {
             let mode = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("run.sh").path)[.posixPermissions] as? Int
             #expect(mode == 0o755)
             #expect(try FileManager.default.destinationOfSymbolicLink(atPath: root.appendingPathComponent("link.txt").path) == "readme.txt")
-            #expect(try run("/usr/bin/tar", ["-tvf", archive.path]).contains("link.txt -> readme.txt"))
+            #expect(try tar(["-tv"], archive).contains("link.txt -> readme.txt"))
         }
 
         /// What MacPacker wrote, it opens again: the window that saved it shows
@@ -190,19 +203,23 @@ extension AllCoreTests {
         }
 
         /// The tarball is the tar, compressed by the codec its name says: each
-        /// codec's own tool reads the outer layer.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2])
-        func theCodecsOwnToolReadsTheTarball(_ format: CompressionOptions.Format) async throws {
+        /// codec's own tool checks the outer layer, checksum included.
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst])
+        func theCodecsOwnToolChecksTheTarball(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let archive = dir.appendingPathComponent("project.\(format.rawValue)")
             _ = try await compress([makeProject(in: dir)], to: archive)
-            try run(format == .tarGz ? "/usr/bin/gzip" : "/usr/bin/bzip2", ["-t", archive.path])
+            switch format {
+            case .tarGz: try run("/usr/bin/gzip", ["-t", archive.path])
+            case .tarBz2: try run("/usr/bin/bzip2", ["-t", archive.path])
+            default: #expect(try sevenZip(sevenZipTool(), ["t", archive.path]).contains("Everything is Ok"))
+            }
         }
 
-        /// Every level the options offer for a format is one 7-Zip takes, and a
-        /// higher one packs no larger.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz])
+        /// Every level the options offer for a format is one its codec takes,
+        /// and the highest packs smaller than the lowest.
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst])
         func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -216,7 +233,7 @@ extension AllCoreTests {
                 #expect(try tarEntries(archive) == ["text.txt"])
                 sizes[level] = try FileManager.default.attributesOfItem(atPath: archive.path)[.size] as? Int
             }
-            #expect(sizes[9]! <= sizes[1]!, "\(sizes)")
+            #expect(sizes[9]! < sizes[1]!, "\(sizes)")
         }
 
         /// A password is refused, not dropped: 7-Zip would write the archive
@@ -264,6 +281,7 @@ extension AllCoreTests {
         @Test(arguments: [
             ("x.tar.gz", CompressionOptions.Format.tarGz), ("X.TGZ", .tarGz), ("x.tar.bz2", .tarBz2),
             ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
+            ("x.tar.zst", .tarZst), ("x.tzst", .tarZst),
             ("x.tar", .tar), ("x.wim", .wim),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])
@@ -273,7 +291,7 @@ extension AllCoreTests {
 
         /// A name the writer has no format for says none: a plain gz is one
         /// compressed file, not a tarball.
-        @Test(arguments: ["x.gz", "x.lz", "x.rar", "x"])
+        @Test(arguments: ["x.gz", "x.lz", "x.zst", "x.rar", "x"])
         func aNameWithoutAWrittenFormatSaysNone(name: String) {
             #expect(ArchiveTypeCatalog().writtenFormat(forName: name) == nil)
         }
@@ -348,7 +366,7 @@ extension AllCoreTests {
 /// The `._` entries of the tar in `archive`, as stored: macOS's tar lists
 /// them with its Mac extensions turned off.
 private func sidecarsAsStored(_ archive: URL, in dir: URL) throws -> [String] {
-    try run("/usr/bin/tar", ["--options", "!mac-ext", "-tf", archive.path])
+    try tar(["--options", "!mac-ext", "-t"], archive)
         .split(separator: "\n").map(String.init).filter { $0.split(separator: "/").last?.hasPrefix("._") == true }
 }
 

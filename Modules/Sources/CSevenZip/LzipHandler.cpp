@@ -24,6 +24,8 @@
 #include "7zip/Archive/Common/InStreamWithCRC.h"
 #include "7zip/Archive/Common/OutStreamWithCRC.h"
 
+#include "StreamHandlerOut.h"
+
 using namespace NWindows;
 
 namespace NArchive {
@@ -259,40 +261,14 @@ Z7_COM7F_IMF(CHandler::GetFileTimeType(UInt32 *timeType))
     return S_OK;
 }
 
-/// Writes the one item as a one-member lzip file. Only new data: MacPacker
-/// writes a tarball whole each time.
+/// Writes the one item as a one-member lzip file.
 Z7_COM7F_IMF(CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numItems,
     IArchiveUpdateCallback *updateCallback))
 {
     COM_TRY_BEGIN
-    if (numItems != 1 || !updateCallback)
-        return E_INVALIDARG;
-
-    Int32 newData, newProps;
-    UInt32 indexInArchive;
-    RINOK(updateCallback->GetUpdateItemInfo(0, &newData, &newProps, &indexInArchive))
-    if (!IntToBool(newData))
-        return E_NOTIMPL;
-    {
-        NCOM::CPropVariant prop;
-        RINOK(updateCallback->GetProperty(0, kpidIsDir, &prop))
-        if (prop.vt == VT_BOOL && prop.boolVal != VARIANT_FALSE)
-            return E_INVALIDARG;
-    }
-    UInt64 size;
-    {
-        NCOM::CPropVariant prop;
-        RINOK(updateCallback->GetProperty(0, kpidSize, &prop))
-        if (prop.vt != VT_UI8)
-            return E_INVALIDARG;
-        size = prop.uhVal.QuadPart;
-    }
-    RINOK(updateCallback->SetTotal(size))
-
     CMyComPtr<ISequentialInStream> fileInStream;
-    RINOK(updateCallback->GetStream(0, &fileInStream))
-    if (!fileInStream)
-        return S_FALSE;
+    UInt64 size;
+    RINOK(GetStreamItem(numItems, updateCallback, fileInStream, size))
 
     CMyComPtr2_Create<ICompressCoder, NCompress::NLzma::CEncoder> encoder;
     CMethodProps props = _props;

@@ -578,6 +578,20 @@ let xadMasterMacSources: [String] = [
     "XADMaster/wavpack/unpack_utils.c",
 ]
 
+// libzstd's compressor, from the zstd submodule: 7-Zip reads zstd but writes
+// none. Listed in Sources/CSevenZip/SOURCES.md too.
+let zstdSources: [String] = [
+    "vendor/zstd/lib/common/debug.c",
+    "vendor/zstd/lib/common/entropy_common.c",
+    "vendor/zstd/lib/common/error_private.c",
+    "vendor/zstd/lib/common/fse_decompress.c",
+    "vendor/zstd/lib/common/pool.c",
+    "vendor/zstd/lib/common/threading.c",
+    "vendor/zstd/lib/common/xxhash.c",
+    "vendor/zstd/lib/common/zstd_common.c",
+    "vendor/zstd/lib/compress",
+]
+
 let package = Package(
     name: "Modules",
     defaultLocalization: "en",
@@ -669,10 +683,11 @@ let package = Package(
         .target(
             name: "CSevenZip",
             path: "Sources/CSevenZip",
-            sources: cSevenZipSources + [
+            sources: cSevenZipSources + zstdSources + [
                 "sevenzip_bridge.cpp",
                 "sevenzip_bridge_write.cpp",
                 "LzipHandler.cpp",
+                "ZstdWriteHandler.cpp",
             ],
             publicHeadersPath: "include",
             cSettings: [
