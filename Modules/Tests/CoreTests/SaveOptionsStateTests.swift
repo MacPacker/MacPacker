@@ -277,6 +277,29 @@ extension AllCoreTests {
             #expect(options.passwordProblem == nil, "ZipCrypto has no length limit")
         }
 
+        /// The note under the password: a problem first, then a word on what the
+        /// cipher means. An encrypted 7z gets one because Archive Utility and
+        /// Windows Explorer open none, whoever wrote it (#463).
+        @Test func thePasswordNoteFitsTheFormat() {
+            let options = ArchiveSaveOptions(defaults: isolatedDefaults())
+            options.format = .zip
+            #expect(options.passwordNote == nil, "nothing is encrypted")
+            options.password = "secret"
+            #expect(options.passwordNote == .problem(.mismatch))
+            options.passwordConfirmation = "secret"
+            #expect(options.passwordNote == .zipNamesStayReadable)
+            options.encryption = .zipCrypto
+            #expect(options.passwordNote == .zipCryptoIsWeak)
+
+            options.format = .sevenZ
+            #expect(options.passwordNote == .builtInToolsCannotOpen)
+            options.passwordConfirmation = "secreT"
+            #expect(options.passwordNote == .problem(.mismatch), "the problem comes first")
+            options.password = ""
+            options.passwordConfirmation = ""
+            #expect(options.passwordNote == nil, "nothing is encrypted")
+        }
+
         /// A password with a problem hands the writer nothing, so no archive is
         /// ever locked behind a password nobody confirmed. Quick Compress has no
         /// Save button to hold it back: this is what does.

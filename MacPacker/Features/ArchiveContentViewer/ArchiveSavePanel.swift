@@ -198,15 +198,18 @@ struct SaveOptionsRows: View {
     }
 
     @ViewBuilder private var encryptionNote: some View {
-        if let problem = options.passwordProblem {
+        switch options.passwordNote {
+        case .problem(let problem):
             note(Text(verbatim: problem.message), red: true)
                 .accessibilityIdentifier("saveOptions.problem")
-        } else if !options.password.isEmpty && options.format == .zip {
-            if options.encryption == .zipCrypto {
-                note(Text(.archivePasswordZipCryptoWarning))
-            } else {
-                note(Text(.archiveSaveEncryptFileNamesHint))
-            }
+        case .zipCryptoIsWeak:
+            note(Text(.archivePasswordZipCryptoWarning))
+        case .zipNamesStayReadable:
+            note(Text(.archiveSaveEncryptFileNamesHint))
+        case .builtInToolsCannotOpen:
+            note(Text(.archivePasswordSevenZipBuiltInToolsHint))
+        case nil:
+            EmptyView()
         }
     }
 
