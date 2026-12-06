@@ -681,6 +681,50 @@ let libarchiveSources: [String] = [
     "vendor/libarchive/libarchive/archive_write_set_options.c",
 ]
 
+// lrzip's own program, with lzo, lz4 and the LZMA SDK it compresses with:
+// lrzip has no library, and its code ends the process on any error, so it
+// runs as a program of its own. NOJIT: libzpaq's JIT writes x86 code to run,
+// which the hardened runtime forbids. Listed in Sources/CLrzip/SOURCES.md too.
+let lrzipSources: [String] = [
+    "lrzip_main.c",
+    "vendor/lrzip/aes.c",
+    "vendor/lrzip/filters.c",
+    "vendor/lrzip/gcm.c",
+    "vendor/lrzip/libzpaq/libzpaq.cpp",
+    "vendor/lrzip/libzpaq/zpaq_lrzip.cpp",
+    "vendor/lrzip/lrzip.c",
+    "vendor/lrzip/lzma/C/7zCrc.c",
+    "vendor/lrzip/lzma/C/7zCrcOpt.c",
+    "vendor/lrzip/lzma/C/Alloc.c",
+    "vendor/lrzip/lzma/C/Bra.c",
+    "vendor/lrzip/lzma/C/Bra86.c",
+    "vendor/lrzip/lzma/C/CpuArch.c",
+    "vendor/lrzip/lzma/C/Delta.c",
+    "vendor/lrzip/lzma/C/LzFind.c",
+    "vendor/lrzip/lzma/C/LzFindMt.c",
+    "vendor/lrzip/lzma/C/LzFindOpt.c",
+    "vendor/lrzip/lzma/C/LzmaDec.c",
+    "vendor/lrzip/lzma/C/LzmaEnc.c",
+    "vendor/lrzip/lzma/C/LzmaLib.c",
+    "vendor/lrzip/lzma/C/Threads.c",
+    "vendor/lrzip/md5.c",
+    "vendor/lrzip/runzip.c",
+    "vendor/lrzip/rzip.c",
+    "vendor/lrzip/sha4.c",
+    "vendor/lrzip/stream.c",
+    "vendor/lrzip/util.c",
+    "vendor/lz4/lib/lz4.c",
+    "vendor/lzo/src/lzo1x_1.c",
+    "vendor/lzo/src/lzo1x_d2.c",
+    "vendor/lzo/src/lzo_init.c",
+]
+
+// configure's defines for Darwin, and the headers' folders
+let lrzipSettings: [String] = ["HAVE_CONFIG_H", "NDEBUG", "NOJIT", "unix", "_REENTRANT", "_LARGEFILE_SOURCE"]
+let lrzipHeaderPaths: [String] = [
+    "config", "vendor/lrzip", "vendor/lrzip/lzma/C", "vendor/lzo/include", "vendor/lz4/lib",
+]
+
 // lzlib, the lzip format's own library: the lzlib engine. lzlib.c includes
 // the rest. Listed in Sources/CLzlib/SOURCES.md too.
 let lzlibSources: [String] = [
@@ -697,6 +741,8 @@ let package = Package(
         .library(name: "FinderMenu", targets: ["FinderMenu"]),
         // The command-line tool: the same Core the app runs, without a window.
         .executable(name: "macpacker", targets: ["MacPackerCommandLine"]),
+        // linked into the app's lrzip program
+        .library(name: "CLrzip", targets: ["CLrzip"]),
         //.library(name: "SevenZipBridge", targets: ["SevenZipBridge"])
     ],
     dependencies: [
@@ -853,6 +899,20 @@ let package = Package(
                 .unsafeFlags(["-w", "-fno-modules"]),
             ]
         ),
+        // lrzip's program, its `main` renamed `lrzip_main`: lrzip ends the
+        // process on any error, so it runs as a process of its own (`LrzipCodec`)
+        .target(
+            name: "CLrzip",
+            path: "Sources/CLrzip",
+            sources: lrzipSources,
+            cSettings: lrzipSettings.map { .define($0) } + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
+                + lrzipHeaderPaths.map { .headerSearchPath($0) } + [.unsafeFlags(["-w", "-fno-modules"])],
+            cxxSettings: lrzipSettings.map { .define($0) } + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
+                + lrzipHeaderPaths.map { .headerSearchPath($0) } + [.unsafeFlags(["-w", "-fno-modules"])],
+            linkerSettings: [.linkedLibrary("z"), .linkedLibrary("bz2")]
+        ),
+        // the program the tests run; the app builds its own from CLrzip
+        .executableTarget(name: "lrzip", dependencies: ["CLrzip"], path: "Sources/lrzip"),
         .target(
             name: "CLzlib",
             path: "Sources/CLzlib",

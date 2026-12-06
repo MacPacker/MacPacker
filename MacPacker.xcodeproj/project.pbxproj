@@ -20,6 +20,9 @@
 		2540FE020000000000000001 /* FinderMenu in Frameworks */ = {isa = PBXBuildFile; productRef = 2540FE010000000000000001 /* FinderMenu */; };
 		2540FE020000000000000002 /* FinderMenu in Frameworks */ = {isa = PBXBuildFile; productRef = 2540FE010000000000000002 /* FinderMenu */; };
 		2540FE020000000000000003 /* FinderMenu in Frameworks */ = {isa = PBXBuildFile; productRef = 2540FE010000000000000003 /* FinderMenu */; };
+		2541A200000000000000000B /* CLrzip in Frameworks */ = {isa = PBXBuildFile; productRef = 2541A200000000000000000A /* CLrzip */; };
+		2541A200000000000000000C /* lrzip in Embed lrzip */ = {isa = PBXBuildFile; fileRef = 2541A2000000000000000002 /* lrzip */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		2541A200000000000000000D /* lrzip in Embed lrzip */ = {isa = PBXBuildFile; fileRef = 2541A2000000000000000002 /* lrzip */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		254BB55D2ABBE8F50059A1D5 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 254BB55C2ABBE8F50059A1D5 /* Sparkle */; };
 		2567C8312E8FB75F008E1BD8 /* Quartz.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2567C8302E8FB75F008E1BD8 /* Quartz.framework */; };
 		2567C83D2E8FB75F008E1BD8 /* QuickLookExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2567C82F2E8FB75F008E1BD8 /* QuickLookExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -46,6 +49,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = 252F12012E7ABDD9004CCEBE;
 			remoteInfo = FinderExtension;
+		};
+		2541A2000000000000000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 25C0A89C2A78DE5F002C1C2A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2541A2000000000000000001;
+			remoteInfo = lrzip;
+		};
+		2541A2000000000000000011 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 25C0A89C2A78DE5F002C1C2A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2541A2000000000000000001;
+			remoteInfo = lrzip;
 		};
 		2567C83B2E8FB75F008E1BD8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -95,12 +112,35 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2541A200000000000000000E /* Embed lrzip */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				2541A200000000000000000C /* lrzip in Embed lrzip */,
+			);
+			name = "Embed lrzip";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2541A200000000000000000F /* Embed lrzip */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				2541A200000000000000000D /* lrzip in Embed lrzip */,
+			);
+			name = "Embed lrzip";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2506FEBE2EE8537600C2F03F /* CoreTests.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; name = CoreTests.xctestplan; path = Modules/Tests/CoreTests/CoreTests.xctestplan; sourceTree = "<group>"; };
 		252F12022E7ABDD9004CCEBE /* FinderExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FinderExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		254045152ECB4EBE004A4380 /* Modules */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Modules; sourceTree = "<group>"; };
+		2541A2000000000000000002 /* lrzip */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = lrzip; sourceTree = BUILT_PRODUCTS_DIR; };
 		254BB5592ABBE8430059A1D5 /* MacPackerStore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacPackerStore.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2567C82F2E8FB75F008E1BD8 /* QuickLookExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuickLookExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2567C8302E8FB75F008E1BD8 /* Quartz.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Quartz.framework; path = System/Library/Frameworks/Quartz.framework; sourceTree = SDKROOT; };
@@ -165,6 +205,7 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		251114B22DC6D3AA0056D272 /* MacPacker */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (251114F72DC6D3AA0056D272 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 251114F82DC6D3AA0056D272 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 257A675B2E829CF100532C84 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 25B7C0DE2F0000000000A010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = MacPacker; sourceTree = "<group>"; };
 		252F12032E7ABDD9004CCEBE /* FinderExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (252F120E2E7ABDD9004CCEBE /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = FinderExtension; sourceTree = "<group>"; };
+		2541A2000000000000000003 /* lrzip */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = lrzip; path = Modules/Sources/lrzip; sourceTree = "<group>"; };
 		2567C8322E8FB75F008E1BD8 /* QuickLookExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (2567C8412E8FB75F008E1BD8 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = QuickLookExtension; sourceTree = "<group>"; };
 		25B7C0DE2F0000000000A002 /* MacPackerUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MacPackerUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -176,6 +217,14 @@
 			files = (
 				25404BB82ED71F86004A4380 /* tb in Frameworks */,
 				2540FE020000000000000001 /* FinderMenu in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2541A2000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2541A200000000000000000B /* CLrzip in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -248,6 +297,7 @@
 				252F12032E7ABDD9004CCEBE /* FinderExtension */,
 				2567C8322E8FB75F008E1BD8 /* QuickLookExtension */,
 				25B7C0DE2F0000000000A002 /* MacPackerUITests */,
+				2541A2000000000000000003 /* lrzip */,
 				25C0A8A52A78DE5F002C1C2A /* Products */,
 				25C0A8DF2A7B5569002C1C2A /* Frameworks */,
 			);
@@ -261,6 +311,7 @@
 				252F12022E7ABDD9004CCEBE /* FinderExtension.appex */,
 				2567C82F2E8FB75F008E1BD8 /* QuickLookExtension.appex */,
 				25B7C0DE2F0000000000A006 /* MacPackerUITests.xctest */,
+				2541A2000000000000000002 /* lrzip */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -300,6 +351,28 @@
 			productReference = 252F12022E7ABDD9004CCEBE /* FinderExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		2541A2000000000000000001 /* lrzip */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2541A2000000000000000006 /* Build configuration list for PBXNativeTarget "lrzip" */;
+			buildPhases = (
+				2541A2000000000000000004 /* Sources */,
+				2541A2000000000000000005 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				2541A2000000000000000003 /* lrzip */,
+			);
+			name = lrzip;
+			packageProductDependencies = (
+				2541A200000000000000000A /* CLrzip */,
+			);
+			productName = lrzip;
+			productReference = 2541A2000000000000000002 /* lrzip */;
+			productType = "com.apple.product-type.tool";
+		};
 		254BB53C2ABBE8430059A1D5 /* MacPacker Store */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 254BB5562ABBE8430059A1D5 /* Build configuration list for PBXNativeTarget "MacPacker Store" */;
@@ -308,12 +381,14 @@
 				254BB5502ABBE8430059A1D5 /* Frameworks */,
 				254BB5532ABBE8430059A1D5 /* Resources */,
 				252F12132E7BAC5D004CCEBE /* Embed Foundation Extensions */,
+				2541A200000000000000000F /* Embed lrzip */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				252F12122E7BAC5D004CCEBE /* PBXTargetDependency */,
 				25A28EED2EA7799200271329 /* PBXTargetDependency */,
+				2541A2000000000000000013 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				251114B22DC6D3AA0056D272 /* MacPacker */,
@@ -386,12 +461,14 @@
 				25C0A8A12A78DE5F002C1C2A /* Frameworks */,
 				25C0A8A22A78DE5F002C1C2A /* Resources */,
 				252F13D02E801C4C004CCEBE /* Embed Foundation Extensions */,
+				2541A200000000000000000E /* Embed lrzip */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				252F13CF2E801C4C004CCEBE /* PBXTargetDependency */,
 				2567C83C2E8FB75F008E1BD8 /* PBXTargetDependency */,
+				2541A2000000000000000012 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				251114B22DC6D3AA0056D272 /* MacPacker */,
@@ -479,6 +556,7 @@
 				252F12012E7ABDD9004CCEBE /* FinderExtension */,
 				2567C82E2E8FB75F008E1BD8 /* QuickLookExtension */,
 				25B7C0DE2F0000000000A001 /* MacPackerUITests */,
+				2541A2000000000000000001 /* lrzip */,
 			);
 		};
 /* End PBXProject section */
@@ -531,6 +609,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2541A2000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		254BB5412ABBE8430059A1D5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -571,6 +656,16 @@
 			isa = PBXTargetDependency;
 			target = 252F12012E7ABDD9004CCEBE /* FinderExtension */;
 			targetProxy = 252F13CE2E801C4C004CCEBE /* PBXContainerItemProxy */;
+		};
+		2541A2000000000000000012 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2541A2000000000000000001 /* lrzip */;
+			targetProxy = 2541A2000000000000000010 /* PBXContainerItemProxy */;
+		};
+		2541A2000000000000000013 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2541A2000000000000000001 /* lrzip */;
+			targetProxy = 2541A2000000000000000011 /* PBXContainerItemProxy */;
 		};
 		2567C83C2E8FB75F008E1BD8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -650,6 +745,52 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
+		};
+		2541A2000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacPacker/lrzip.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sarensx.MacPacker$(BUNDLE_ID_SUFFIX).lrzip";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		2541A2000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 25CFF88E2F98BF5B003F064E /* Release.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacPacker/lrzip.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = ZJ2TSMMJWF;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sarensx.MacPacker$(BUNDLE_ID_SUFFIX).lrzip";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		2541A2000000000000000009 /* Release Store */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 25D7B5BC2FBFCCF000021B10 /* Release_Store.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacPacker/lrzip.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = ZJ2TSMMJWF;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sarensx.MacPacker$(BUNDLE_ID_SUFFIX).lrzip";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = "Release Store";
 		};
 		254BB5572ABBE8430059A1D5 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1317,6 +1458,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		2541A2000000000000000006 /* Build configuration list for PBXNativeTarget "lrzip" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2541A2000000000000000007 /* Debug */,
+				2541A2000000000000000008 /* Release */,
+				2541A2000000000000000009 /* Release Store */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		254BB5562ABBE8430059A1D5 /* Build configuration list for PBXNativeTarget "MacPacker Store" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1448,6 +1599,10 @@
 		2540FE010000000000000003 /* FinderMenu */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FinderMenu;
+		};
+		2541A200000000000000000A /* CLrzip */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CLrzip;
 		};
 		254BB55C2ABBE8F50059A1D5 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;

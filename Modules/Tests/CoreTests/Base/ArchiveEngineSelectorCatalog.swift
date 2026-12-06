@@ -10,6 +10,7 @@ import Foundation
 @testable import Core
 
 func catalogEngines(_ label: String = #function) -> ArchiveEngineSelector {
+    _ = builtLrzip
     let catalog = ArchiveTypeCatalog()
     return ArchiveEngineSelector(
         catalog: catalog, configStore: ArchiveEngineConfigStore(catalog: catalog, defaults: isolatedDefaults(label)))

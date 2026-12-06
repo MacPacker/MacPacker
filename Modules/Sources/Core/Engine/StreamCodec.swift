@@ -20,16 +20,29 @@ enum StreamCodecError: Error {
     /// that make no sense to the library.
     case damaged(ArchiveDamage)
     case cancelled
+    /// The stream is encrypted, and MacPacker takes no password for its format.
+    case locked
     /// The library refused, for a reason of its own (memory, a parameter).
     case library(String)
 }
 
-/// A compressed stream format, read and written by one library.
-protocol StreamCodec: Sendable {
+/// A compressed file format, one file in it, read and written by one library:
+/// what `ArchiveStreamEngine` runs and a tarball's tar is compressed with.
+protocol FileCodec: Sendable {
     /// The library's version, as the engine info popover shows it.
     static var version: String { get }
     /// Short names that stand for a tar compressed this way: `tbr` is `.tar.br`.
     static var tarAliases: Set<String> { get }
+    /// Decodes the file at `source` into `destination`, or into nothing, as a
+    /// test does. What was written of a file that fails is removed again.
+    static func decode(_ source: URL, to destination: URL?, progress: StreamProgress?) throws
+    /// Encodes the file at `source` into `destination` at `level`, on 7-Zip's
+    /// scale of 0 to 9 the save options use. Removed again when that fails.
+    static func encode(_ source: URL, to destination: URL, level: Int, progress: StreamProgress?) throws
+}
+
+/// A compressed stream format whose library runs in MacPacker's process.
+protocol StreamCodec: FileCodec {
     /// Decodes `input` to its end into `output`; `nil` keeps nothing, as a test does.
     static func decode(_ input: inout StreamInput, into output: StreamOutput?, progress: StreamProgress) throws
     /// Encodes `input` to its end into `output` at `level`, on 7-Zip's scale of

@@ -43,7 +43,8 @@ private func makeProject(in dir: URL) throws -> URL {
 
 /// Runs macOS's tar on `archive`, which tells a tarball's compression by its
 /// bytes. Where it reads none, another reader takes it off first: 7-Zip's
-/// command line a zstd, Apple's Compression framework a brotli.
+/// command line a zstd, Apple's Compression framework a brotli, lrzip's own
+/// program — there is no other — an lrzip.
 @discardableResult
 private func tar(_ args: [String], _ archive: URL) throws -> String {
     var tar = archive
@@ -55,6 +56,9 @@ private func tar(_ args: [String], _ archive: URL) throws -> String {
     case .tarBr?:
         tar = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString).tar")
         try appleBrotli(decode: Data(contentsOf: archive)).write(to: tar)
+    case .tarLrz?:
+        tar = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString).tar")
+        try lrzip(["-d", "-f", "-o", tar.path, archive.path])
     default:
         break
     }
@@ -247,7 +251,7 @@ extension AllCoreTests {
 
         /// The tarball is the tar, compressed by the codec its name says: each
         /// codec's own tool checks the outer layer, checksum included.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr, .tarLrz])
         func theCodecsOwnToolChecksTheTarball(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -258,13 +262,15 @@ extension AllCoreTests {
             case .tarBz2: try run("/usr/bin/bzip2", ["-t", archive.path])
             // a brotli stream has no checksum: that it decodes is all there is
             case .tarBr: _ = try appleBrotli(decode: Data(contentsOf: archive))
+            // its MD5 of what it holds
+            case .tarLrz: try lrzip(["-t", archive.path])
             default: #expect(try sevenZip(sevenZipTool(), ["t", archive.path]).contains("Everything is Ok"))
             }
         }
 
         /// Every level the options offer for a format is one its codec takes,
         /// and the highest packs smaller than the lowest.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .dmg])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLrz, .dmg])
         func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -381,7 +387,7 @@ extension AllCoreTests {
             ("x.tar.gz", CompressionOptions.Format.tarGz), ("X.TGZ", .tarGz), ("x.tar.bz2", .tarBz2),
             ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
             ("x.tar.zst", .tarZst), ("x.tzst", .tarZst),
-            ("x.tar.br", .tarBr), ("x.tbr", .tarBr),
+            ("x.tar.br", .tarBr), ("x.tbr", .tarBr), ("x.tar.lrz", .tarLrz),
             ("x.tar", .tar), ("x.wim", .wim), ("x.dmg", .dmg), ("X.ISO", .iso),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])
@@ -391,7 +397,7 @@ extension AllCoreTests {
 
         /// A name the writer has no format for says none: a plain gz is one
         /// compressed file, not a tarball.
-        @Test(arguments: ["x.gz", "x.lz", "x.zst", "x.br", "x.rar", "x"])
+        @Test(arguments: ["x.gz", "x.lz", "x.zst", "x.br", "x.lrz", "x.rar", "x"])
         func aNameWithoutAWrittenFormatSaysNone(name: String) {
             #expect(ArchiveTypeCatalog().writtenFormat(forName: name) == nil)
         }
@@ -507,6 +513,152 @@ extension AllCoreTests {
             #expect(try await !isWhole(archive))
         }
 
+        /// A tarball lrzip's own program wrote, with its own settings, opens and
+        /// holds what went in: lrzip has no other implementation to check with.
+        @Test func lrzipFromItsOwnProgramOpens() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let project = try makeProject(in: dir)
+            let plain = dir.appendingPathComponent("project.tar")
+            try run("/usr/bin/tar", ["-cf", plain.path, "-C", dir.path, project.lastPathComponent])
+            let archive = dir.appendingPathComponent("project.tar.lrz")
+            try lrzip(["-q", "-o", archive.path, plain.path])
+
+            #expect(try Data(contentsOf: decompressed(archive, in: dir)) == Data(contentsOf: plain))
+            #expect(try await isWhole(archive))
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.childItems?.map(\.name) == ["project"])
+        }
+
+        /// One file compressed with lrzip, not a tar, opens as that file and
+        /// extracts as it went in; the engine's own file reads in lrzip's program.
+        @Test func anLrzipFileHoldsOneFile() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let plain = dir.appendingPathComponent("notes.txt")
+            try (sampleText(bytes: 300_000) + noise(bytes: 40_000)).write(to: plain)
+            let archive = dir.appendingPathComponent("notes.txt.lrz")
+            _ = try #require(builtLrzip)
+            try LrzipCodec.encode(plain, to: archive, level: 7)
+            let back = dir.appendingPathComponent("back.txt")
+            try lrzip(["-q", "-d", "-o", back.path, archive.path])
+            #expect(try Data(contentsOf: back) == Data(contentsOf: plain))
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.activeEngine == .lrzip)
+            #expect(state.childItems?.map(\.name) == ["notes.txt"])
+            #expect(try Data(contentsOf: decompressed(archive, in: dir)) == Data(contentsOf: plain))
+        }
+
+        /// A damaged lrzip file says how: the MD5 it ends with no longer
+        /// matches, or the end is cut off. A byte changed inside is damage
+        /// either way.
+        @Test(arguments: [("checksum", ArchiveDamage.checksum), ("cut", .endsEarly), ("changed", nil)])
+        func aDamagedLrzipFileSaysSo(_ damage: String, as expected: ArchiveDamage?) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let plain = dir.appendingPathComponent("x.txt")
+            try (sampleText(bytes: 200_000) + noise(bytes: 200_000)).write(to: plain)
+            let archive = dir.appendingPathComponent("x.lrz")
+            try lrzip(["-q", "-o", archive.path, plain.path])
+            var bytes = try Data(contentsOf: archive)
+            switch damage {
+            // the MD5 is the file's last 16 bytes
+            case "checksum": bytes[bytes.count - 5] ^= 0xFF
+            case "cut": bytes.removeLast(bytes.count / 3)
+            default: bytes[bytes.count / 2] ^= 0xFF
+            }
+            try bytes.write(to: archive)
+            let result = try await engineTest(archive)
+            #expect(result.damagedEntries == ["x"])
+            if let expected { #expect(result.archiveDamage == expected) }
+        }
+
+        /// An lrzip file locked with a password says so, rather than that it is
+        /// damaged: MacPacker asks for no password for lrzip.
+        @Test func aLockedLrzipFileSaysSo() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let plain = dir.appendingPathComponent("x.txt")
+            try sampleText(bytes: 50_000).write(to: plain)
+            let archive = dir.appendingPathComponent("x.lrz")
+            try lrzip(["-q", "--encrypt=secret", "-o", archive.path, plain.path])
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try? await state.openTask?.value
+            #expect(state.error?.contains("locked with a password") == true, "\(state.error ?? "opened")")
+        }
+
+        /// Stopping lrzip as it writes stops its program, and leaves no file.
+        @Test func stoppingLrzipLeavesNoFile() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let plain = dir.appendingPathComponent("x.bin")
+            try (sampleText(bytes: 6_000_000) + noise(bytes: 3_000_000)).write(to: plain)
+            let archive = dir.appendingPathComponent("x.lrz")
+            _ = try #require(builtLrzip)
+            #expect(throws: StreamCodecError.self) {
+                try LrzipCodec.encode(plain, to: archive, level: 7, progress: { _, _ in false })
+            }
+            #expect(!FileManager.default.fileExists(atPath: archive.path))
+        }
+
+        /// A file named `.lrz` that isn't one doesn't open as one.
+        @Test func noiseNamedLrzDoesNotOpen() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("x.lrz")
+            try noise(bytes: 20_000).write(to: file)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: file)
+            try? await state.openTask?.value
+            #expect(state.error != nil)
+        }
+
+        /// An lrzip file of one file, as lrzip 0.6 wrote it, opens as that file,
+        /// named after the archive (lrzip stores no name), and extracts as it
+        /// went in.
+        @Test(.enabled(if: testArchivesAvailable))
+        func anLrzipFileFromLrzip06Opens() async throws {
+            let archive = Bundle.module.url(forResource: "compressed", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("hello world.txt.lrz")
+            let original = Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("hello world.txt")
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.activeEngine == .lrzip)
+            #expect(state.childItems?.map(\.name) == ["hello world.txt"])
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            #expect(try Data(contentsOf: decompressed(archive, in: dir)) == Data(contentsOf: original))
+        }
+
+        /// A tarball lrzip 0.6 locked with a password says so, as one locked
+        /// by MacPacker's own lrzip does.
+        @Test(.enabled(if: testArchivesAvailable))
+        func aLockedLrzipFileFromLrzip06SaysSo() async throws {
+            let archive = Bundle.module.url(forResource: "lrzip", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("password.tar.lrz")
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try? await state.openTask?.value
+            #expect(state.error?.contains("locked with a password") == true, "\(state.error ?? "opened")")
+        }
+
         /// A password typed for a zip does not reach a tar, and does not keep it
         /// from being saved; back on the zip, it is there again.
         @Test func aPasswordTypedForAZipStaysWithTheZip() throws {
@@ -534,6 +686,9 @@ private func sidecarsAsStored(_ archive: URL, in dir: URL) throws -> [String] {
 private func decompressed(_ file: URL, in dir: URL) throws -> URL {
     let out = dir.appendingPathComponent("decompressed-\(UUID().uuidString)")
     switch file.pathExtension {
+    case "lrz":
+        _ = try #require(builtLrzip)
+        try LrzipCodec.decode(file, to: out)
     case "lz": try LzipCodec.decode(file, to: out)
     case "br": try BrotliCodec.decode(file, to: out)
     case "zst": try ZstdCodec.decode(file, to: out)
@@ -544,10 +699,16 @@ private func decompressed(_ file: URL, in dir: URL) throws -> URL {
 
 /// Whether the engine MacPacker opens `file` with finds it whole.
 private func isWhole(_ file: URL) async throws -> Bool {
-    let format = ["lz": "lzip", "br": "brotli", "zst": "zstd"][file.pathExtension] ?? file.pathExtension
-    let engine = try #require(ArchiveTypeCatalog().defaultEngine(for: format)).makeEngine()
-    let result = try await engine.test(file, passwordResolver: { _ in nil }, onProgress: nil)
+    let result = try await engineTest(file)
     return result.damagedEntries.isEmpty && result.archiveDamage == nil
+}
+
+/// What the engine MacPacker opens `file` with finds testing it.
+private func engineTest(_ file: URL) async throws -> ArchiveTestResult {
+    _ = builtLrzip
+    let format = ["lz": "lzip", "br": "brotli", "zst": "zstd", "lrz": "lrzip"][file.pathExtension] ?? file.pathExtension
+    let engine = try #require(ArchiveTypeCatalog().defaultEngine(for: format)).makeEngine()
+    return try await engine.test(file, passwordResolver: { _ in nil }, onProgress: nil)
 }
 
 /// A window on a zip of `a.txt` and `dir/b.txt`, written by 7-Zip.

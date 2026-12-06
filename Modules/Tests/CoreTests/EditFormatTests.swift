@@ -61,10 +61,13 @@ private func extractWithAnotherTool(_ archive: URL, to out: URL) throws {
     switch CompressionOptions.Format(fileName: archive.lastPathComponent) {
     case .wim?:
         try sevenZip(sevenZipTool(), ["x", "-y", "-o\(out.path)", archive.path])
-    case .tarZst?, .tarBr?:
-        // 7-Zip reads zstd; macOS's Compression framework reads brotli
+    case .tarZst?, .tarBr?, .tarLrz?:
+        // 7-Zip reads zstd; macOS's Compression framework reads brotli; lrzip's
+        // own program, as there is no other, lrzip
         let tar = out.deletingLastPathComponent().appendingPathComponent("unpacked-\(UUID().uuidString).tar")
-        if archive.pathExtension == "zst" {
+        if archive.pathExtension == "lrz" {
+            try lrzip(["-d", "-f", "-o", tar.path, archive.path])
+        } else if archive.pathExtension == "zst" {
             let folder = out.deletingLastPathComponent().appendingPathComponent("zst-\(UUID().uuidString)")
             try sevenZip(sevenZipTool(), ["e", "-y", "-o\(folder.path)", archive.path])
             let inner = try #require(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)

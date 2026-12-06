@@ -202,6 +202,20 @@
       ]
     },
     {
+      "id": "lrzip",
+      "name": "Lrzip File",
+      "kind": "compression",
+      "uti": ["public.lrzip-archive"],
+      "extensions": ["lrz"],
+      "mime": ["application/x-lrzip"],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "4C 52 5A 49", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "lrzip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "lz4",
       "name": "LZ4 File",
       "kind": "compression",
@@ -608,6 +622,13 @@
       "uti": ["org.gnu.gnu-zip-tar-archive"],
       "extensions": ["tgz","tgzip","tar.gz"],
       "components": ["tar","gzip"]
+    },
+    {
+      "id": "tar.lrz",
+      "name": "Lrzip Tar Archive",
+      "uti": ["public.lrzip-tar-archive"],
+      "extensions": ["tlrz", "tar.lrz"],
+      "components": ["tar","lrzip"]
     },
     {
       "id": "tar.lz",

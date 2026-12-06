@@ -229,8 +229,8 @@ extension AllCoreTests {
         /// engines MacPacker starts with list them as 7-Zip does, and extract
         /// what another tool does, byte for byte.
         @Test(arguments: ["tar", "gtar", "tar.gz", "tgz", "tar.bz2", "tbz", "tbz2", "tar.xz", "txz",
-                          "tar.lz", "tlz", "tar.zst", "tzst", "tar.br", "tbr", "tar.lzma", "tlzma",
-                          "tar.Z", "taz", "tar.lz4", "tlz4", "iso"])
+                          "tar.lz", "tlz", "tar.zst", "tzst", "tar.br", "tbr", "tar.lrz", "tlrz",
+                          "tar.lzma", "tlzma", "tar.Z", "taz", "tar.lz4", "tlz4", "iso"])
         func opensAndExtractsWhatTheFixtureHolds(_ ending: String) async throws {
             let archive = Self.folder.appendingPathComponent("defaultArchive.\(ending)")
             let state = try await window(on: archive)
@@ -247,6 +247,24 @@ extension AllCoreTests {
             #expect(try files(in: out) == Self.reference(for: ending, in: dir))
         }
 
+        /// A tarball lrzip 0.6 wrote with each of its other compressors, and
+        /// with none, opens and extracts what the plain tar holds: lrzip picks
+        /// one per file, and MacPacker's lrzip, a newer one, reads them all.
+        @Test(arguments: ["bzip2", "gzip", "lzo", "none", "zpaq"])
+        func anLrzipTarballOfEveryMethodOpens(_ method: String) async throws {
+            let archive = Bundle.module.url(forResource: "lrzip", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("method_\(method).tar.lrz")
+            let state = try await window(on: archive)
+            #expect(state.entries.count == 5, "\(paths(in: state))")
+
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let out = dir.appendingPathComponent("out")
+            let top = (state.root?.children ?? []).compactMap { state.entries[$0] }
+            try await extract(top, from: state, to: out)
+            #expect(try files(in: out) == Self.reference(for: "tar.lrz", in: dir))
+        }
+
         /// A tar whose paths start with `./`, as GNU tar writes them from `.`,
         /// lists as the one without.
         @Test func aDotSlashTarListsAsThePlainOne() async throws {
@@ -258,7 +276,7 @@ extension AllCoreTests {
         /// A GNU tar and a tarball of every compression MacPacker writes, as
         /// other tools made them, are changed in place: macOS's tar finds the
         /// change and the rest.
-        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br"])
+        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br", "tar.lrz"])
         func aFixtureIsChanged(_ ending: String) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }

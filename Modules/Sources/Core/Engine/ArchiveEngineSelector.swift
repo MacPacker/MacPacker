@@ -20,6 +20,7 @@ public enum ArchiveEngineType: String, CaseIterable, Identifiable, Sendable, Cod
     case zstd = "Zstandard"
     case lzlib = "lzlib"
     case libarchive = "libarchive"
+    case lrzip = "lrzip"
     
     public var id: Self { self }
 }
@@ -34,6 +35,7 @@ extension ArchiveEngineType {
         case "zstd": self = .zstd
         case "lzlib": self = .lzlib
         case "libarchive": self = .libarchive
+        case "lrzip": self = .lrzip
         default:     return nil
         }
     }
@@ -48,6 +50,7 @@ extension ArchiveEngineType {
         case .zstd: "zstd"
         case .lzlib: "lzlib"
         case .libarchive: "libarchive"
+        case .lrzip: "lrzip"
         }
     }
 
@@ -79,6 +82,9 @@ extension ArchiveEngineType {
             LzipCodec.version
         case .libarchive:
             Libarchive.version
+        case .lrzip:
+            // the vendored lrzip's, which its helper program is built from
+            LrzipCodec.version
         }
     }
 }
@@ -94,6 +100,7 @@ extension ArchiveEngineType {
         case .zstd:     ArchiveStreamEngine<ZstdCodec>()
         case .lzlib:    ArchiveStreamEngine<LzipCodec>()
         case .libarchive: ArchiveLibarchiveEngine()
+        case .lrzip:    ArchiveStreamEngine<LrzipCodec>()
         }
     }
 }

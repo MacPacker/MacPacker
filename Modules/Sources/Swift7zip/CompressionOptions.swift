@@ -19,15 +19,16 @@ public struct CompressionOptions: Sendable {
         case tarLz = "tar.lz"
         case tarZst = "tar.zst"
         case tarBr = "tar.br"
+        case tarLrz = "tar.lrz"
         /// Windows Imaging, uncompressed: 7-Zip writes no other kind.
         case wim = "wim"
         /// A Mac disk image, HFS+ compressed with zlib: macOS's hdiutil makes it.
         case dmg = "dmg"
-        /// A disc image, ISO 9660 with Joliet's names: hdiutil makes it too.
+        /// A disc image, ISO 9660 with Rock Ridge and Joliet: libarchive makes it.
         case iso = "iso"
 
-        /// What compresses the tar of a tarball, by 7-Zip's name for its
-        /// handler; `nil` for every other format.
+        /// What compresses the tar of a tarball, by its format's name; `nil`
+        /// for every other format.
         public var tarCompressor: String? {
             switch self {
             case .tarGz: "gzip"
@@ -36,12 +37,10 @@ public struct CompressionOptions: Sendable {
             case .tarLz: "lzip"
             case .tarZst: "zstd"
             case .tarBr: "brotli"
+            case .tarLrz: "lrzip"
             case .sevenZ, .zip, .tar, .wim, .dmg, .iso: nil
             }
         }
-
-        /// Whether hdiutil writes the format, not 7-Zip.
-        public var isDiskImage: Bool { self == .dmg || self == .iso }
 
         /// Whether the format is a tar, compressed or not.
         public var isTar: Bool { self == .tar || tarCompressor != nil }
@@ -96,7 +95,7 @@ public struct CompressionOptions: Sendable {
         switch format {
         case .sevenZ, .zip: [0, 1, 3, 5, 7, 9]
         case .tar, .wim, .iso: [0]
-        case .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .dmg: [1, 3, 5, 7, 9]
+        case .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLrz, .dmg: [1, 3, 5, 7, 9]
         }
     }
 
@@ -183,7 +182,7 @@ public struct CompressionOptions: Sendable {
         switch format {
         case .zip:    return [.deflate, .bzip2, .lzma, .ppmd]
         case .sevenZ: return [.lzma2, .lzma, .ppmd, .bzip2, .copy]
-        case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .wim, .dmg, .iso: return []
+        case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLrz, .wim, .dmg, .iso: return []
         }
     }
 

@@ -2,8 +2,8 @@
 //  ArchiveStreamEngine.swift
 //  Modules
 //
-//  The engine for a file that is one compressed stream — .br, .zst, .lz —
-//  run by that stream's own library (`StreamCodec`). It lists the one file
+//  The engine for a file that is one compressed stream — .br, .zst, .lz, .lrz
+//  — run by that format's own library (`FileCodec`). It lists the one file
 //  inside, named after the archive, as 7-Zip names it.
 //
 
@@ -12,7 +12,7 @@ import tb
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "engine")
 
-final actor ArchiveStreamEngine<Codec: StreamCodec>: ArchiveEngine {
+final actor ArchiveStreamEngine<Codec: FileCodec>: ArchiveEngine {
     private var statusContinuation: AsyncStream<EngineStatus>.Continuation?
 
     func statusStream() -> AsyncStream<EngineStatus> {
@@ -47,6 +47,8 @@ final actor ArchiveStreamEngine<Codec: StreamCodec>: ArchiveEngine {
             // decodes as far as it was asked to
         } catch StreamCodecError.damaged(let damage) where damage != .other {
             log.notice("Stream opens damaged", context: ["file": url.lastPathComponent, "damage": damage.rawValue])
+        } catch StreamCodecError.locked {
+            throw Self.locked(url)
         } catch {
             log.notice("Stream does not decode from its start", context: ["file": url.lastPathComponent])
             throw ArchiveError.loadFailed("\(url.lastPathComponent) is damaged or isn't the format its name says.")
@@ -111,7 +113,15 @@ final actor ArchiveStreamEngine<Codec: StreamCodec>: ArchiveEngine {
             return ArchiveTestResult(damagedEntries: [Self.innerName(of: url)], archiveDamage: damage)
         } catch StreamCodecError.cancelled {
             throw CancellationError()
+        } catch StreamCodecError.locked {
+            throw Self.locked(url)
         }
+    }
+
+    /// For a stream locked with a password: MacPacker asks for none.
+    private static func locked(_ url: URL) -> ArchiveError {
+        log.notice("Stream is locked", context: ["file": url.lastPathComponent])
+        return .loadFailed("\(url.lastPathComponent) is locked with a password, which MacPacker can't unlock for this kind of file.")
     }
 
     /// Decodes `url` into `folder`, as the one file it holds. A stream that
@@ -129,6 +139,8 @@ final actor ArchiveStreamEngine<Codec: StreamCodec>: ArchiveEngine {
         } catch StreamCodecError.library(let reason) {
             log.error("Stream codec failed", context: ["file": url.lastPathComponent, "reason": reason])
             throw ArchiveError.extractionFailed("\(url.lastPathComponent) could not be extracted.")
+        } catch StreamCodecError.locked {
+            throw Self.locked(url)
         }
     }
 

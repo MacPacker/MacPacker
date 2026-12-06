@@ -80,7 +80,7 @@ final actor ArchiveSaver {
             switch format {
             case .zip, .sevenZ, .wim: self = .sevenZip
             case .dmg: self = .diskImage
-            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .iso: self = .libarchive
+            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLrz, .iso: self = .libarchive
             }
         }
 
@@ -530,6 +530,7 @@ final actor ArchiveSaver {
         case .tarLz: try LzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarZst: try ZstdCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarBr: try BrotliCodec.encode(tar, to: output, level: Int(level), progress: progress)
+        case .tarLrz: try LrzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
         default: try SevenZipArchive.compress(tar, to: output, as: format, level: level, progress: progress)
         }
     }
