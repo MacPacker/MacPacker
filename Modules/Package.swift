@@ -681,10 +681,11 @@ let libarchiveSources: [String] = [
     "vendor/libarchive/libarchive/archive_write_set_options.c",
 ]
 
-// lrzip's own program, with lzo, lz4 and the LZMA SDK it compresses with:
-// lrzip has no library, and its code ends the process on any error, so it
-// runs as a program of its own. NOJIT: libzpaq's JIT writes x86 code to run,
-// which the hardened runtime forbids. Listed in Sources/CLrzip/SOURCES.md too.
+// lrzip's own program, with lzo and the LZMA SDK it compresses with, and lz4
+// from CLz4: lrzip has no library, and its code ends the process on any error,
+// so it runs as a program of its own. NOJIT: libzpaq's JIT writes x86 code to
+// run, which the hardened runtime forbids. Listed in Sources/CLrzip/SOURCES.md
+// too.
 let lrzipSources: [String] = [
     "lrzip_main.c",
     "vendor/lrzip/aes.c",
@@ -713,7 +714,6 @@ let lrzipSources: [String] = [
     "vendor/lrzip/sha4.c",
     "vendor/lrzip/stream.c",
     "vendor/lrzip/util.c",
-    "vendor/lz4/lib/lz4.c",
     "vendor/lzo/src/lzo1x_1.c",
     "vendor/lzo/src/lzo1x_d2.c",
     "vendor/lzo/src/lzo_init.c",
@@ -722,7 +722,17 @@ let lrzipSources: [String] = [
 // configure's defines for Darwin, and the headers' folders
 let lrzipSettings: [String] = ["HAVE_CONFIG_H", "NDEBUG", "NOJIT", "unix", "_REENTRANT", "_LARGEFILE_SOURCE"]
 let lrzipHeaderPaths: [String] = [
-    "config", "vendor/lrzip", "vendor/lrzip/lzma/C", "vendor/lzo/include", "vendor/lz4/lib",
+    "config", "vendor/lrzip", "vendor/lrzip/lzma/C", "vendor/lzo/include", "../CLz4/vendor/lz4/lib",
+]
+
+// LZ4's own library, from the lz4 submodule: the LZ4 engine reads .lz4 files
+// with its frame API, lrzip compresses with its block API. Listed in
+// Sources/CLz4/SOURCES.md too.
+let lz4Sources: [String] = [
+    "vendor/lz4/lib/lz4.c",
+    "vendor/lz4/lib/lz4frame.c",
+    "vendor/lz4/lib/lz4hc.c",
+    "vendor/lz4/lib/xxhash.c",
 ]
 
 // lzlib, the lzip format's own library: the lzlib engine. lzlib.c includes
@@ -762,6 +772,7 @@ let package = Package(
                 "Swift7zip",
                 "CArchive",
                 "CBrotli",
+                "CLz4",
                 "CLzlib",
                 "CZstd",
             ],
@@ -903,6 +914,7 @@ let package = Package(
         // process on any error, so it runs as a process of its own (`LrzipCodec`)
         .target(
             name: "CLrzip",
+            dependencies: ["CLz4"],
             path: "Sources/CLrzip",
             sources: lrzipSources,
             cSettings: lrzipSettings.map { .define($0) } + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
@@ -913,6 +925,15 @@ let package = Package(
         ),
         // the program the tests run; the app builds its own from CLrzip
         .executableTarget(name: "lrzip", dependencies: ["CLrzip"], path: "Sources/lrzip"),
+        .target(
+            name: "CLz4",
+            path: "Sources/CLz4",
+            sources: lz4Sources,
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
         .target(
             name: "CLzlib",
             path: "Sources/CLzlib",

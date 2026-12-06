@@ -20,9 +20,9 @@
 [submodule "Modules/Sources/CArchive/vendor/libarchive"]
 	path = Modules/Sources/CArchive/vendor/libarchive
 	url = https://github.com/libarchive/libarchive.git
-[submodule "Modules/Sources/CLrzip/vendor/lz4"]
-	path = Modules/Sources/CLrzip/vendor/lz4
-	url = https://github.com/lz4/lz4.git
 [submodule "Modules/Sources/CLrzip/vendor/lrzip"]
 	path = Modules/Sources/CLrzip/vendor/lrzip
 	url = https://github.com/ckolivas/lrzip.git
+[submodule "Modules/Sources/CLz4/vendor/lz4"]
+	path = Modules/Sources/CLz4/vendor/lz4
+	url = https://github.com/lz4/lz4.git

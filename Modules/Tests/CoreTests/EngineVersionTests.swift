@@ -5,7 +5,7 @@
 //  Created by Stephan Arenswald on 27.07.26.
 //
 //  Guard rails for the engine versions shown in the "Info on Engines" popover.
-//  7-Zip, XAD, libarchive, brotli, zstd and lzlib report their own version at
+//  7-Zip, XAD, libarchive, brotli, zstd, LZ4 and lzlib report their own version at
 //  runtime -- these tests catch those lookups silently breaking, each checked
 //  against the vendored copy's own header. lrzip runs as a program of its own:
 //  its version is written down, and checked against its source and the program. SWCompression reports nothing, so
@@ -74,6 +74,15 @@ extension AllCoreTests {
                 /#define\s+ZSTD_VERSION_(?:MAJOR|MINOR|RELEASE)\s+(\d+)/)
             #expect(parts.count == 3)
             #expect(ArchiveEngineType.zstd.libraryVersion == parts.joined(separator: "."))
+        }
+
+        @Test("LZ4's version comes from the vendored submodule")
+        func lz4VersionMatchesVendoredSource() throws {
+            let parts = try Self.numbers(
+                in: "Modules/Sources/CLz4/vendor/lz4/lib/lz4.h",
+                /#define\s+LZ4_VERSION_(?:MAJOR|MINOR|RELEASE)\s+(\d+)/)
+            #expect(parts.count == 3)
+            #expect(ArchiveEngineType.lz4.libraryVersion == parts.joined(separator: "."))
         }
 
         @Test("lzlib's version comes from the vendored release")

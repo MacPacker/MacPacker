@@ -226,7 +226,8 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "04 22 4D 18", "offset": 0}] }
       ],
       "engines": [
-        { "id": "swc", "capabilities": ["listContents", "extractFiles"], "default": true }
+        { "id": "swc", "capabilities": ["listContents", "extractFiles"], "default": true },
+        { "id": "lz4", "capabilities": ["listContents", "extractFiles", "test"] }
       ]
     },
     {

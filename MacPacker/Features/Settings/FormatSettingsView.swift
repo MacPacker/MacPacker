@@ -123,6 +123,7 @@ struct FormatSettingsView: View {
                 }
             }
             .toggleStyle(.switch)
+            .accessibilityIdentifier("settings.automaticEngineSelection")
             .padding(.bottom, 4)
 
             Divider()
@@ -287,6 +288,7 @@ struct FormatSettingsView: View {
         .labelsHidden()
         .pickerStyle(.menu)
         .controlSize(.small)
+        .accessibilityIdentifier("settings.engine.\(identifier)")
         // In automatic mode the column shows what MacPacker picked; editing it
         // would imply a choice that is not being honoured.
         .disabled(isAutomatic)

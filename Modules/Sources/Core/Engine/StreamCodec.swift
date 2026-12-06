@@ -2,12 +2,14 @@
 //  StreamCodec.swift
 //  Modules
 //
-//  One compressed stream, from one library: what a .br, .zst or .lz file is.
-//  Each codec is the door to its library — Google's brotli, Meta's zstd, the
-//  lzip format's own lzlib — and an engine of its own (`ArchiveStreamEngine`).
+//  One compressed stream, from one library: what a .br, .zst, .lz4 or .lz file
+//  is. Each codec is the door to its library — Google's brotli, Meta's zstd,
+//  LZ4's own, the lzip format's own lzlib — and an engine of its own
+//  (`ArchiveStreamEngine`).
 //
 
 import CBrotli
+import CLz4
 import CLzlib
 import CZstd
 import Foundation
@@ -326,6 +328,66 @@ enum ZstdCodec: StreamCodec {
                 guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
             }
         }
+    }
+}
+
+// MARK: - LZ4
+
+/// LZ4's own library, by Yann Collet. An .lz4 file is one LZ4 frame or several
+/// one after another, each with the checksums its writer chose.
+enum Lz4Codec: StreamCodec {
+    static var version: String { String(cString: LZ4_versionString()) }
+
+    static let tarAliases: Set<String> = ["tlz4"]
+
+    static func decode(_ input: inout StreamInput, into output: StreamOutput?, progress: StreamProgress) throws {
+        var context: OpaquePointer?
+        guard LZ4F_isError(LZ4F_createDecompressionContext(&context, UInt32(LZ4F_VERSION))) == 0, let context else {
+            throw StreamCodecError.library("lz4 could not start")
+        }
+        defer { LZ4F_freeDecompressionContext(context) }
+
+        // room for a whole block, 4 MiB at most, so that every call gets on
+        try withBuffers(chunkSize, 4 << 20) { inBuffer, outBuffer in
+            // what the last call said is still to come: 0 once a frame is complete
+            var pending = 1
+            var sawAny = false
+            func decodeStep(_ source: UnsafeRawPointer?, _ available: Int) throws -> (read: Int, written: Int) {
+                var read = available
+                var written = outBuffer.count
+                let result = LZ4F_decompress(context, outBuffer.baseAddress, &written, source, &read, nil)
+                if LZ4F_isError(result) != 0 {
+                    let code = LZ4F_getErrorCode(result)
+                    throw StreamCodecError.damaged(
+                        code == LZ4F_ERROR_contentChecksum_invalid || code == LZ4F_ERROR_blockChecksum_invalid
+                            ? .checksum : .other)
+                }
+                try output?.write(outBuffer.prefix(written))
+                pending = result
+                return (read, written)
+            }
+            while true {
+                let read = try input.read(into: inBuffer)
+                guard read > 0 else { break }
+                sawAny = true
+                var offset = 0
+                while offset < read {
+                    let step = try decodeStep(inBuffer.baseAddress! + offset, read - offset)
+                    guard step.read > 0 || step.written > 0 else { throw StreamCodecError.damaged(.other) }
+                    offset += step.read
+                }
+                guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
+            }
+            // what the decoder still holds once the file is read
+            while pending != 0, try decodeStep(nil, 0).written > 0 {}
+            if !sawAny || pending != 0 { throw StreamCodecError.damaged(.endsEarly) }
+        }
+    }
+
+    // ponytail: reading only, as MacPacker writes no lz4 (nor does Keka).
+    // LZ4F_compressBegin/Update/End, when it should.
+    static func encode(_ input: inout StreamInput, into output: StreamOutput, level: Int, progress: StreamProgress) throws {
+        throw StreamCodecError.library("MacPacker writes no lz4")
     }
 }
 
