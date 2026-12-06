@@ -618,6 +618,76 @@ extension AllCoreTests {
             #expect(!FileManager.default.fileExists(atPath: archive.path))
         }
 
+        /// A tar.lrz is written by lrzip 0.660 unless 0.7 is picked: what lrzip
+        /// 0.7 writes, lrzip 0.6 can't open. Its header says which wrote it;
+        /// either comes out whole, and opens in MacPacker.
+        @Test(arguments: [(CompressionOptions.LrzipVersion?.none, "0.6"), (.v06, "0.6"), (.v07, "0.7")])
+        func aTarLrzIsWrittenByTheLrzipPicked(_ picked: CompressionOptions.LrzipVersion?, header: String) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent("project.tar.lrz")
+            _ = try await compress([makeProject(in: dir)], to: archive,
+                                   options: picked.map { .init(format: .tarLrz, lrzipVersion: $0) })
+            #expect(try lrzipVersion(of: archive) == header)
+            #expect(try tarEntries(archive).contains("project/sub/deep.txt"))
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.childItems?.map(\.name) == ["project"])
+        }
+
+        /// What lrzip 0.660 writes, lrzip 0.660 reads — the lrzip version of
+        /// Keka and of most Linux distributions — and what lrzip 0.7 writes, it
+        /// refuses. lrzip 0.660 can't decompress on macOS (upstream 0a20786),
+        /// so its `-i` reads each file's structure through to the MD5 of what
+        /// it holds.
+        @Test func onlyWhatLrzip06WritesOpensInLrzip06() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let plain = dir.appendingPathComponent("notes.txt")
+            try sampleText(bytes: 200_000).write(to: plain)
+            let md5 = try run("/sbin/md5", ["-q", plain.path]).trimmingCharacters(in: .whitespacesAndNewlines)
+            _ = try #require(builtLrzip06)
+            for version in CompressionOptions.LrzipVersion.allCases {
+                let archive = dir.appendingPathComponent("notes-\(version.rawValue).lrz")
+                try LrzipCodec.encode(plain, to: archive, level: 7, version: version)
+                #expect(try lrzipVersion(of: archive) == version.rawValue)
+                let info = try lrzip(["-i", archive.path], version: .v06, fails: version == .v07)
+                if version == .v06 {
+                    #expect(info.contains("MD5 Checksum: \(md5)"), "\(info)")
+                    let size = try #require(try FileManager.default.attributesOfItem(atPath: plain.path)[.size] as? Int)
+                    #expect(info.contains("Decompressed file size:") && info.contains(" \(size)\n"), "\(info)")
+                } else {
+                    #expect(info.contains("newer lrzip version"), "\(info)")
+                }
+            }
+        }
+
+        /// A tar.lrz lrzip 0.7 wrote is saved by lrzip 0.660 once changed, as
+        /// every save without options is: what it holds opens in more apps, and
+        /// in none fewer.
+        @Test func aChangedTarLrzIsSavedAsLrzip06() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent("project.tar.lrz")
+            _ = try await compress([makeProject(in: dir)], to: archive, options: .init(format: .tarLrz, lrzipVersion: .v07))
+            #expect(try lrzipVersion(of: archive) == "0.7")
+            let added = dir.appendingPathComponent("added.txt")
+            try "added\n".write(to: added, atomically: true, encoding: .utf8)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.canBeEdited)
+            #expect(await state.add(urls: [added]).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            #expect(try lrzipVersion(of: archive) == "0.6")
+            #expect(try tarEntries(archive).contains("added.txt"))
+        }
+
         /// A file named `.lrz` that isn't one doesn't open as one.
         @Test func noiseNamedLrzDoesNotOpen() async throws {
             let dir = try makeTempDir()
@@ -663,6 +733,28 @@ extension AllCoreTests {
             state.open(url: archive)
             try? await state.openTask?.value
             #expect(state.error?.contains("locked with a password") == true, "\(state.error ?? "opened")")
+        }
+
+        /// The lrzip version is offered for tar.lrz alone, starts at 0.6,
+        /// reaches the writer, and Quick Compress keeps it for the next time.
+        @Test func theLrzipVersionIsATarLrzOption() throws {
+            let defaults = isolatedDefaults()
+            let options = ArchiveSaveOptions(defaults: defaults, storage: .quickCompress)
+            options.format = .tarGz
+            #expect(options.lrzipVersions.isEmpty)
+            options.format = .tarLrz
+            #expect(options.lrzipVersions == [.v06, .v07])
+            #expect(options.lrzipVersion == .v06)
+            #expect(try #require(options.compressionOptions).lrzipVersion == .v06)
+            options.lrzipVersion = .v07
+            #expect(try #require(options.compressionOptions).lrzipVersion == .v07)
+            let next = ArchiveSaveOptions(defaults: defaults, storage: .quickCompress)
+            #expect(next.format == .tarLrz)
+            #expect(next.lrzipVersion == .v07)
+            // another format's settings don't carry it
+            next.format = .tarGz
+            next.format = .tarLrz
+            #expect(next.lrzipVersion == .v07)
         }
 
         /// A password typed for a zip does not reach a tar, and does not keep it

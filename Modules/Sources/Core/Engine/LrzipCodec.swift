@@ -4,12 +4,15 @@
 //
 //  lrzip, Con Kolivas's long-range compressor: what a .lrz file is. lrzip has
 //  no library, and its code ends the process on any error, so MacPacker runs
-//  lrzip's own program — built from the vendored source, shipped inside the
-//  app — as a process of its own: a damaged file ends that process, never
-//  MacPacker's. The app sandbox it runs in is the app's.
+//  lrzip's own programs — built from the vendored sources, shipped inside the
+//  app — as processes of their own: a damaged file ends that process, never
+//  MacPacker's. lrzip 0.7.3 reads every lrzip file and writes 0.7 ones; lrzip
+//  0.660 writes the 0.6 files older lrzip versions read. The app sandbox they
+//  run in is the app's.
 //
 
 import Foundation
+import Swift7zip
 import tb
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "engine")
@@ -23,49 +26,55 @@ enum LrzipCodec: FileCodec {
     /// and Quick Look extensions have none. Tests point it at the one
     /// `swift build` made.
     nonisolated(unsafe) static var helper: URL? = Bundle.main.url(forAuxiliaryExecutable: "lrzip")
+    /// lrzip 0.660's program, beside it: it writes the files older lrzip
+    /// versions read, and only writes, as it can't decompress on macOS
+    /// (upstream 0a20786, first released in 0.7.2).
+    nonisolated(unsafe) static var helper06: URL? = Bundle.main.url(forAuxiliaryExecutable: "lrzip06")
+    /// lrzip 0.660's, which a test checks against its source.
+    static let version06 = "0.660"
 
     static func decode(_ source: URL, to destination: URL?, progress: StreamProgress? = nil) throws {
         if let destination {
-            try run(["-d", "-f", "-o", destination.path, source.path], decoding: source, writing: destination, progress)
+            try run(helper, ["-d", "-f", "-o", destination.path, source.path],
+                    reading: source, decoding: true, writing: destination, progress)
         } else {
             // lrzip keeps what it decodes in a file of its own, in TMPDIR, to
             // look back into: testing needs the space unpacking does
-            try run(["-t", source.path], decoding: source, writing: nil, progress)
+            try run(helper, ["-t", source.path], reading: source, decoding: true, writing: nil, progress)
         }
     }
 
+    /// Writes an lrzip 0.6 file, the default.
     static func encode(_ source: URL, to destination: URL, level: Int, progress: StreamProgress? = nil) throws {
+        try encode(source, to: destination, level: level, version: .v06, progress: progress)
+    }
+
+    /// Writes the file with the lrzip `version` names.
+    static func encode(
+        _ source: URL, to destination: URL, level: Int, version: CompressionOptions.LrzipVersion,
+        progress: StreamProgress? = nil
+    ) throws {
         // lrzip's levels are 1 to 9, as the save options' are
         let level = min(max(level, 1), 9)
-        try run(["-f", "-L", "\(level)", "-o", destination.path, source.path], encoding: source, writing: destination, progress)
+        try run(version == .v06 ? helper06 : helper, ["-f", "-L", "\(level)", "-o", destination.path, source.path],
+                reading: source, decoding: false, writing: destination, progress)
     }
 
-    private static func run(
-        _ arguments: [String], decoding input: URL, writing output: URL?, _ progress: StreamProgress?
-    ) throws {
-        try run(arguments, reading: input, decoding: true, writing: output, progress)
-    }
-
-    private static func run(
-        _ arguments: [String], encoding input: URL, writing output: URL?, _ progress: StreamProgress?
-    ) throws {
-        try run(arguments, reading: input, decoding: false, writing: output, progress)
-    }
-
-    /// Runs lrzip with `arguments` to its end. Its progress, the percentage it
+    /// Runs the lrzip `program` with `arguments` to its end. Its progress, the percentage it
     /// prints as it goes, is reported as bytes of `input`; `progress` returning
     /// `false` ends it, and lrzip removes what it wrote. What it wrote to
     /// `output` is removed when it fails.
     private static func run(
-        _ arguments: [String], reading input: URL, decoding: Bool, writing output: URL?, _ progress: StreamProgress?
+        _ program: URL?, _ arguments: [String], reading input: URL, decoding: Bool, writing output: URL?,
+        _ progress: StreamProgress?
     ) throws {
-        guard let helper else {
-            log.error("The lrzip helper is missing")
-            throw StreamCodecError.library("the lrzip helper is missing")
+        guard let program else {
+            log.error("An lrzip program is missing", context: ["decoding": "\(decoding)"])
+            throw StreamCodecError.library("the lrzip program is missing")
         }
         let size = UInt64((try? input.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         let process = Process()
-        process.executableURL = helper
+        process.executableURL = program
         process.arguments = arguments
         // its defaults, not a lrzip.conf it finds in a home folder
         process.environment = ["LRZIP": "NOCONFIG", "TMPDIR": FileManager.default.temporaryDirectory.path]

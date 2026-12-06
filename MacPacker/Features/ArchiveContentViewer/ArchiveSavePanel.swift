@@ -113,6 +113,24 @@ struct SaveOptionsRows: View {
                         .accessibilityIdentifier("saveOptions.level")
                 }
             }
+            if !options.lrzipVersions.isEmpty {
+                row(Text(.archiveSaveLrzipVersion)) {
+                    Picker(selection: $options.lrzipVersion) {
+                        ForEach(options.lrzipVersions, id: \.self) { version in
+                            Text(verbatim: version.rawValue).tag(version)
+                        }
+                    } label: {
+                        EmptyView()
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("saveOptions.lrzipVersion")
+                }
+                if options.lrzipVersion == .v07 {
+                    note(Text(.archiveSaveLrzipVersionNote))
+                        .accessibilityIdentifier("saveOptions.lrzipVersionNote")
+                }
+            }
             if !options.volumeSizes.isEmpty {
                 row(Text(.archiveSaveSplitIntoVolumes)) {
                     VolumeControl(options: options)

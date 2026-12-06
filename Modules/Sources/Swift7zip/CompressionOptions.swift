@@ -232,6 +232,22 @@ public struct CompressionOptions: Sendable {
     /// stay, with their sidecars.
     public var excludeMacData: Bool
 
+    /// tar.lrz only: which lrzip writes it. Default: 0.6.
+    public var lrzipVersion: LrzipVersion
+
+    /// The lrzip that writes a tar.lrz. lrzip 0.7 changed the format: what it
+    /// writes, lrzip 0.6 can't read — the lrzip of Keka and of most Linux
+    /// distributions. lrzip 0.7 reads both.
+    public enum LrzipVersion: String, CaseIterable, Codable, Sendable {
+        case v06 = "0.6"
+        case v07 = "0.7"
+    }
+
+    /// The lrzip versions to pick from: tar.lrz's, none for any other format.
+    public static func lrzipVersions(for format: Format) -> [LrzipVersion] {
+        format == .tarLrz ? LrzipVersion.allCases : []
+    }
+
     /// Whether this writes an encrypted archive.
     public var encrypts: Bool { !(password ?? "").isEmpty }
 
@@ -248,7 +264,8 @@ public struct CompressionOptions: Sendable {
         wordSize: UInt32? = nil,
         solidBlockSize: UInt64? = nil,
         volumeSize: UInt64? = nil,
-        excludeMacData: Bool = false
+        excludeMacData: Bool = false,
+        lrzipVersion: LrzipVersion = .v06
     ) {
         self.format = format
         self.level = level
@@ -262,5 +279,6 @@ public struct CompressionOptions: Sendable {
         self.solidBlockSize = solidBlockSize
         self.volumeSize = volumeSize
         self.excludeMacData = excludeMacData
+        self.lrzipVersion = lrzipVersion
     }
 }

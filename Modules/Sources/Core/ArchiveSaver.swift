@@ -370,14 +370,15 @@ final actor ArchiveSaver {
         let compressing = compressed ? nextStep() : nil
         // left out of what is added, not of what the source keeps
         let bare = options.excludeMacData ? Set(items.compactMap(\.addedPath)) : []
-        let (level, changesToWrite) = (options.level, changes)
+        let (level, lrzipVersion, changesToWrite) = (options.level, options.lrzipVersion, changes)
         do {
             try await runBlocking { [source] in
                 try Libarchive.write(
                     libarchiveFormat, to: written, source: source, changes: changesToWrite,
                     bare: bare, scratch: scratch, progress: writing)
                 if let compressing {
-                    try Self.compress(written, to: output, as: format, level: level, progress: compressing)
+                    try Self.compress(
+                        written, to: output, as: format, level: level, lrzipVersion: lrzipVersion, progress: compressing)
                 }
             }
             if inPlace { _ = try FileManager.default.replaceItemAt(target, withItemAt: output) }
@@ -523,16 +524,17 @@ final actor ArchiveSaver {
 
     /// Compresses `tar` to `output` as `format`'s stream, by that stream's
     /// library: 7-Zip a gzip, bzip2 or xz, lzlib an lzip, zstd, brotli and LZ4
-    /// their own, lrzip its program.
+    /// their own, lrzip the program of the version picked.
     private static func compress(
-        _ tar: URL, to output: URL, as format: CompressionOptions.Format, level: UInt32, progress: @escaping StreamProgress
+        _ tar: URL, to output: URL, as format: CompressionOptions.Format, level: UInt32,
+        lrzipVersion: CompressionOptions.LrzipVersion, progress: @escaping StreamProgress
     ) throws {
         switch format {
         case .tarLz: try LzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarZst: try ZstdCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarBr: try BrotliCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarLz4: try Lz4Codec.encode(tar, to: output, level: Int(level), progress: progress)
-        case .tarLrz: try LrzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
+        case .tarLrz: try LrzipCodec.encode(tar, to: output, level: Int(level), version: lrzipVersion, progress: progress)
         default: try SevenZipArchive.compress(tar, to: output, as: format, level: level, progress: progress)
         }
     }

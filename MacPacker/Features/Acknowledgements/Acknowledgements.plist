@@ -923,7 +923,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 		<key>license</key>
 		<string>GPL-2.0-or-later</string>
 		<key>licenseText</key>
-		<string>lrzip includes libzpaq by Matt Mahoney and the LZMA SDK by Igor Pavlov, both released into the public domain.
+		<string>MacPacker carries two lrzip programs: lrzip 0.7.3, which opens every lrzip file, and lrzip 0.660, which writes the files older lrzip versions read. lrzip includes libzpaq by Matt Mahoney and the LZMA SDK by Igor Pavlov, both released into the public domain.
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 2, June 1991

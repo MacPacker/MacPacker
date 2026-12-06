@@ -103,6 +103,17 @@ extension AllCoreTests {
             #expect(try lrzip(["-V"]).contains("lrzip version \(ArchiveEngineType.lrzip.libraryVersion)"))
         }
 
+        @Test("lrzip 0.660's version comes from its submodule, and its program says it")
+        func lrzip06VersionMatchesVendoredSource() throws {
+            let parts = try Self.numbers(
+                in: "Modules/Sources/CLrzip06/vendor/lrzip/configure.ac",
+                /m4_define\(\[v_(?:maj|min|mic)\],\s*\[(\d+)\]\)/)
+            #expect(parts.count == 3)
+            // lrzip 0.6 joins minor and micro: 0.660
+            #expect(LrzipCodec.version06 == "\(parts[0]).\(parts[1])\(parts[2])")
+            #expect(try lrzip(["-V"], version: .v06).contains("lrzip version \(LrzipCodec.version06)"))
+        }
+
         @Test("XAD version matches the XADMaster submodule")
         func xadVersionMatchesSubmodule() throws {
             let plist = Self.repoRoot.appending(path: "Modules/Sources/XADMaster/XADMaster/Info.plist")

@@ -6623,6 +6623,30 @@
         }
       }
     },
+    "archiveSaveLrzipVersion": {
+      "comment": "Label of the picker that chooses which lrzip version writes a tar.lrz archive: 0.6 or 0.7. lrzip is a format name: keep it untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lrzip version"
+          }
+        }
+      }
+    },
+    "archiveSaveLrzipVersionNote": {
+      "comment": "Footer under the lrzip version when 0.7 is picked: lrzip 0.6, which many apps and Linux distributions still use, cannot open what lrzip 0.7 writes. lrzip is a format name: keep it untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Older lrzip versions cannot open it."
+          }
+        }
+      }
+    },
     "archiveSaveMacDataCustomIcons": {
       "comment": "One line of the list behind the info button beside “Leave out Mac-specific data”, which names what that switch leaves out of new archives. The looks a user gives files and folders in Finder: pasted pictures, folder colors, symbols and emoji. The files and folders themselves stay.",
       "extractionState": "manual",
