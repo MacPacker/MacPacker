@@ -276,7 +276,7 @@ extension AllCoreTests {
         /// A GNU tar and a tarball of every compression MacPacker writes, as
         /// other tools made them, are changed in place: macOS's tar finds the
         /// change and the rest.
-        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br", "tar.lrz"])
+        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br", "tar.lz4", "tar.lrz"])
         func aFixtureIsChanged(_ ending: String) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -353,7 +353,7 @@ extension AllCoreTests {
 
         /// A save that fails — a file added was gone by then — leaves the
         /// archive as it was, byte for byte.
-        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .tarBr, .tarLz, .tarZst, .iso, .wim])
+        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .tarBr, .tarLz, .tarZst, .tarLz4, .iso, .wim])
         func aFailedSaveLeavesTheArchiveAlone(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -415,7 +415,7 @@ extension AllCoreTests {
         /// holds the same files.
         @Test(arguments: [
             (CompressionOptions.Format.tarGz, CompressionOptions.Format.zip), (.tar, .iso), (.iso, .tarZst),
-            (.tarBr, .sevenZ), (.tarLz, .dmg), (.zip, .tarBr), (.wim, .tarXz), (.sevenZ, .iso),
+            (.tarBr, .sevenZ), (.tarLz, .dmg), (.zip, .tarBr), (.wim, .tarXz), (.sevenZ, .iso), (.zip, .tarLz4),
         ])
         func aSaveAsCopiesTheFiles(_ from: CompressionOptions.Format, _ to: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()

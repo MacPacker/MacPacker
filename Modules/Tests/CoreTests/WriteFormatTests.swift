@@ -251,7 +251,7 @@ extension AllCoreTests {
 
         /// The tarball is the tar, compressed by the codec its name says: each
         /// codec's own tool checks the outer layer, checksum included.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr, .tarLrz])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr, .tarLz4, .tarLrz])
         func theCodecsOwnToolChecksTheTarball(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -264,13 +264,19 @@ extension AllCoreTests {
             case .tarBr: _ = try appleBrotli(decode: Data(contentsOf: archive))
             // its MD5 of what it holds
             case .tarLrz: try lrzip(["-t", archive.path])
+            // no lz4 command line on macOS: SWCompression's LZ4, which shares no
+            // code with LZ4's library, checks the checksum of the content
+            case .tarLz4:
+                let swc = ArchiveEngineType.swc.makeEngine()
+                let items = try await swc.loadArchive(url: archive, passwordResolver: { _ in nil }).items.values
+                _ = try await swc.extract(items: Array(items), from: archive, to: dir, passwordResolver: { _ in nil })
             default: #expect(try sevenZip(sevenZipTool(), ["t", archive.path]).contains("Everything is Ok"))
             }
         }
 
         /// Every level the options offer for a format is one its codec takes,
         /// and the highest packs smaller than the lowest.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLrz, .dmg])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarLrz, .dmg])
         func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -387,7 +393,7 @@ extension AllCoreTests {
             ("x.tar.gz", CompressionOptions.Format.tarGz), ("X.TGZ", .tarGz), ("x.tar.bz2", .tarBz2),
             ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
             ("x.tar.zst", .tarZst), ("x.tzst", .tarZst),
-            ("x.tar.br", .tarBr), ("x.tbr", .tarBr), ("x.tar.lrz", .tarLrz),
+            ("x.tar.br", .tarBr), ("x.tbr", .tarBr), ("x.tar.lz4", .tarLz4), ("x.tlz4", .tarLz4), ("x.tar.lrz", .tarLrz),
             ("x.tar", .tar), ("x.wim", .wim), ("x.dmg", .dmg), ("X.ISO", .iso),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])

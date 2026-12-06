@@ -80,7 +80,7 @@ final actor ArchiveSaver {
             switch format {
             case .zip, .sevenZ, .wim: self = .sevenZip
             case .dmg: self = .diskImage
-            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLrz, .iso: self = .libarchive
+            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarLrz, .iso: self = .libarchive
             }
         }
 
@@ -522,7 +522,8 @@ final actor ArchiveSaver {
     }
 
     /// Compresses `tar` to `output` as `format`'s stream, by that stream's
-    /// library: 7-Zip a gzip, bzip2 or xz, lzlib an lzip, zstd and brotli their own.
+    /// library: 7-Zip a gzip, bzip2 or xz, lzlib an lzip, zstd, brotli and LZ4
+    /// their own, lrzip its program.
     private static func compress(
         _ tar: URL, to output: URL, as format: CompressionOptions.Format, level: UInt32, progress: @escaping StreamProgress
     ) throws {
@@ -530,6 +531,7 @@ final actor ArchiveSaver {
         case .tarLz: try LzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarZst: try ZstdCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarBr: try BrotliCodec.encode(tar, to: output, level: Int(level), progress: progress)
+        case .tarLz4: try Lz4Codec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarLrz: try LrzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
         default: try SevenZipArchive.compress(tar, to: output, as: format, level: level, progress: progress)
         }

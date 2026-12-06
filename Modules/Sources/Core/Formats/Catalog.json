@@ -226,8 +226,8 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "04 22 4D 18", "offset": 0}] }
       ],
       "engines": [
-        { "id": "swc", "capabilities": ["listContents", "extractFiles"], "default": true },
-        { "id": "lz4", "capabilities": ["listContents", "extractFiles", "test"] }
+        { "id": "lz4", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
+        { "id": "swc", "capabilities": ["listContents", "extractFiles"] }
       ]
     },
     {
@@ -597,8 +597,8 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "28 B5 2F FD", "offset": 0}] }
       ],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
-        { "id": "zstd", "capabilities": ["listContents", "extractFiles", "test"] }
+        { "id": "zstd", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] }
       ]
     }
   ],

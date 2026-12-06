@@ -384,10 +384,44 @@ enum Lz4Codec: StreamCodec {
         }
     }
 
-    // ponytail: reading only, as MacPacker writes no lz4 (nor does Keka).
-    // LZ4F_compressBegin/Update/End, when it should.
+    /// One frame, laid out as the lz4 command line writes it: blocks of 4 MiB
+    /// at most, each on its own, and the checksum of the content at the end.
     static func encode(_ input: inout StreamInput, into output: StreamOutput, level: Int, progress: StreamProgress) throws {
-        throw StreamCodecError.library("MacPacker writes no lz4")
+        var context: OpaquePointer?
+        guard LZ4F_isError(LZ4F_createCompressionContext(&context, UInt32(LZ4F_VERSION))) == 0, let context else {
+            throw StreamCodecError.library("lz4 could not start")
+        }
+        defer { LZ4F_freeCompressionContext(context) }
+        // 7-Zip's levels in LZ4's: Normal (5) is the lz4 command line's default,
+        // 1; below it LZ4 trades size for speed (`lz4 --fast`), and Ultra (9) is
+        // its highest, 12
+        let levels: [Int32] = [1, -3, -3, -1, -1, 1, 4, 9, 11, 12]
+        var preferences = LZ4F_preferences_t()
+        preferences.compressionLevel = levels[level]
+        preferences.frameInfo.blockSizeID = LZ4F_max4MB
+        preferences.frameInfo.blockMode = LZ4F_blockIndependent
+        preferences.frameInfo.contentChecksumFlag = LZ4F_contentChecksumEnabled
+
+        let outSize = max(LZ4F_compressBound(chunkSize, &preferences), Int(LZ4F_HEADER_SIZE_MAX))
+        try withBuffers(chunkSize, outSize) { inBuffer, outBuffer in
+            func check(_ result: Int) throws -> Int {
+                guard LZ4F_isError(result) == 0 else {
+                    throw StreamCodecError.library(String(cString: LZ4F_getErrorName(result)))
+                }
+                return result
+            }
+            try output.write(outBuffer.prefix(check(LZ4F_compressBegin(context, outBuffer.baseAddress, outSize, &preferences))))
+            while true {
+                let read = try input.read(into: inBuffer)
+                if read > 0 {
+                    try output.write(outBuffer.prefix(check(LZ4F_compressUpdate(
+                        context, outBuffer.baseAddress, outSize, inBuffer.baseAddress, read, nil))))
+                }
+                guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
+                if read < inBuffer.count { break }
+            }
+            try output.write(outBuffer.prefix(check(LZ4F_compressEnd(context, outBuffer.baseAddress, outSize, nil))))
+        }
     }
 }
 

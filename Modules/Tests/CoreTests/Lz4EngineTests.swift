@@ -2,8 +2,8 @@
 //  Lz4EngineTests.swift
 //  Modules
 //
-//  The LZ4 engine: LZ4's own library, picked in Settings ▸ Formats for LZ4
-//  files beside SWCompression, which stays their default. It reads what
+//  The LZ4 engine: LZ4's own library, the default for LZ4 files, with
+//  SWCompression to pick instead in Settings ▸ Formats. It reads what
 //  SWCompression reads, and tests what SWCompression can't.
 //
 
@@ -42,14 +42,14 @@ extension AllCoreTests {
         private let smoke = Bundle.module.url(forResource: "SmokeArchives", withExtension: nil)!
             .appendingPathComponent("smoke.tar.lz4")
 
-        /// Settings offer the LZ4 engine for LZ4 files; SWCompression stays the
-        /// default. Picked, it is what a window gets for an .lz4, and for the
+        /// LZ4's own library opens LZ4 files unless SWCompression is picked in
+        /// Settings. Picked, it is what a window gets for an .lz4, and for the
         /// stream around a .tar.lz4.
         @Test func lz4FilesOfferTheLz4Engine() {
             let catalog = ArchiveTypeCatalog()
             let store = ArchiveEngineConfigStore(catalog: catalog, defaults: isolatedDefaults())
-            #expect(store.engineOptions(for: "lz4").map(\.id) == ["swc", "lz4"])
-            #expect(catalog.defaultEngine(for: "lz4") == .swc)
+            #expect(store.engineOptions(for: "lz4").map(\.id) == ["lz4", "swc"])
+            #expect(catalog.defaultEngine(for: "lz4") == .lz4)
             store.isAutomatic = false
             store.setSelectedEngine(.lz4, for: "lz4")
             #expect(ArchiveEngineSelector(catalog: catalog, configStore: store).engineType(for: "lz4") == .lz4)
