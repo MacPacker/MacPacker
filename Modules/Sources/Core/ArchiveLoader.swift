@@ -310,16 +310,18 @@ final actor ArchiveLoader {
     
     /// Tests the archive at `url` without listing it: every entry is decoded and
     /// checked against its checksum, and nothing is written. It runs on the
-    /// engine the catalog says can test the format, whichever engine opens it,
-    /// and gets the file as it is, a split as its first volume, and a compound
-    /// as the compressed file around the archive, which holds all of it.
+    /// engine that opens the format, if it can test it, else on the first the
+    /// catalog says can, and gets the file as it is, a split as its first
+    /// volume, and a compound as the compressed file around the archive, which
+    /// holds all of it.
     public func test(url: URL, onProgress: ArchiveExtractionProgress?) async throws -> ArchiveTestResult {
         let detected = try detect(url)
         let type = detected.composition?.components.last.flatMap { archiveTypeDetector.type(for: $0) } ?? detected.type
-        guard let testing = type.engines.first(where: \.canTest),
-              let tester = ArchiveEngineType(configId: testing.id),
-              // the volumes are read by the engine that tests, not the one picked to open the format
-              detected.split == nil || testing.capabilities.contains("splitVolumes") else {
+        // the volumes are read by the engine that tests
+        let testers = type.engines.filter { $0.canTest && (detected.split == nil || $0.capabilities.contains("splitVolumes")) }
+        let opening = archiveEngineSelector.engineType(for: type.id)
+        guard let testing = testers.first(where: { ArchiveEngineType(configId: $0.id) == opening }) ?? testers.first,
+              let tester = ArchiveEngineType(configId: testing.id) else {
             log.notice("No engine can test the format", context: ["file": url.lastPathComponent, "type": type.id])
             throw ArchiveError.testUnsupported
         }
@@ -328,7 +330,8 @@ final actor ArchiveLoader {
             file = try await firstVolume(of: url, split: split)
         }
         let engine = archiveEngineSelector.engine(for: tester)
-        log.info("Testing archive", context: [
+        // which engine checked it, in the logs a user sends us
+        log.notice("Testing archive", context: [
             "file": url.lastPathComponent,
             "type": type.id,
             "engine": tester.configId

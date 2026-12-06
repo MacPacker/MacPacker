@@ -71,10 +71,9 @@ enum Libarchive {
             archive_read_support_format_iso9660(handle)
             if let tarNames { archive_read_set_format_option(handle, "tar", "hdrcharset", tarNames) }
             size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(UInt64.init) ?? 0
+            // every property is set: deinit frees the handle, also when this throws
             guard archive_read_open_filename(handle, url.path, 1 << 16) == ARCHIVE_OK else {
-                let error = LibarchiveError(handle, "\(url.lastPathComponent) could not be opened")
-                archive_read_free(handle)
-                throw error
+                throw LibarchiveError(handle, "\(url.lastPathComponent) could not be opened")
             }
         }
 

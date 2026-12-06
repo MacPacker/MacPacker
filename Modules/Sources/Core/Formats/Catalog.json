@@ -179,7 +179,7 @@
       "engines": [
         { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
         { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
-        { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
+        { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit"], "default": true }
       ]
     },
     {
