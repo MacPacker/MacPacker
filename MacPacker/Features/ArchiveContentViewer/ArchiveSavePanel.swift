@@ -28,11 +28,14 @@ struct ArchiveSavePanelAccessoryView: View {
             .fixedSize()
             .accessibilityIdentifier("saveFormatPicker")
 
-            LevelPicker(options: options) {
-                Text(.commonCompression)
+            // tar and wim store only: nothing to pick
+            if options.levels.count > 1 {
+                LevelPicker(options: options) {
+                    Text(.commonCompression)
+                }
+                .fixedSize()
+                .accessibilityIdentifier("saveLevelPicker")
             }
-            .fixedSize()
-            .accessibilityIdentifier("saveLevelPicker")
 
             Button(action: onOptions) {
                 Text(.commonOptions)
@@ -102,84 +105,30 @@ struct SaveOptionsRows: View {
                         .accessibilityIdentifier("saveOptions.format")
                 }
             }
-            row(Text(.commonCompression)) {
-                LevelPicker(options: options) { EmptyView() }
-                    .labelsHidden()
-                    .fixedSize()
-                    .accessibilityIdentifier("saveOptions.level")
-            }
-            row(Text(.archiveSaveSplitIntoVolumes)) {
-                VolumeControl(options: options)
-                    .fixedSize()
-                    .accessibilityIdentifier("saveOptions.volume")
-            }
-
-            Divider()
-
-            row(Text(.commonPassword)) {
-                HStack(spacing: 6) {
-                    passwordField($options.password, id: "saveOptions.password")
-                    PasswordRevealButton(isRevealed: $showsPassword)
-                        .accessibilityIdentifier("saveOptions.showPassword")
-                }
-            }
-            row(Text(.archiveSavePasswordVerify)) {
-                HStack(spacing: 6) {
-                    passwordField($options.passwordConfirmation, id: "saveOptions.passwordVerify")
-                    // as wide as the eye above, so that the fields line up
-                    PasswordRevealButton(isRevealed: $showsPassword).hidden()
-                }
-            }
-            // zip can still use ZipCrypto for old tools; 7z is AES-256 only
-            if options.encryptions.count > 1 {
-                row(Text(.archiveSaveEncryptionMethod)) {
-                    EncryptionControl(options: options)
-                        .fixedSize()
-                        .accessibilityIdentifier("saveOptions.encryptionMethod")
-                }
-            }
-            // a zip always lists its file names in the clear
-            if options.canEncryptFileNames {
-                row(Text(.archiveSaveEncryptFileNames)) {
-                    Toggle(isOn: $options.encryptFileNames) { EmptyView() }
+            if options.levels.count > 1 {
+                row(Text(.commonCompression)) {
+                    LevelPicker(options: options) { EmptyView() }
                         .labelsHidden()
-                        .accessibilityIdentifier("saveOptions.encryptNames")
-                }
-            }
-            encryptionNote
-
-            Divider()
-
-            Group {
-                row(Text(.archiveSaveMethod)) {
-                    MethodControl(options: options)
                         .fixedSize()
-                        .accessibilityIdentifier("saveOptions.method")
-                }
-                if !options.dictionarySizes.isEmpty {
-                    row(Text(.archiveSaveDictionarySize)) {
-                        DictionaryControl(options: options)
-                            .fixedSize()
-                            .accessibilityIdentifier("saveOptions.dictionary")
-                    }
-                }
-                if !options.wordSizes.isEmpty {
-                    row(Text(.archiveSaveWordSize)) {
-                        WordSizeControl(options: options)
-                            .fixedSize()
-                            .accessibilityIdentifier("saveOptions.wordSize")
-                    }
-                }
-                if options.hasSolidBlocks {
-                    row(Text(.archiveSaveSolidBlockSize)) {
-                        SolidControl(options: options)
-                            .fixedSize()
-                            .accessibilityIdentifier("saveOptions.solid")
-                    }
+                        .accessibilityIdentifier("saveOptions.level")
                 }
             }
-            // at Store nothing is compressed, so these do nothing
-            .disabled(!options.compresses)
+            if !options.volumeSizes.isEmpty {
+                row(Text(.archiveSaveSplitIntoVolumes)) {
+                    VolumeControl(options: options)
+                        .fixedSize()
+                        .accessibilityIdentifier("saveOptions.volume")
+                }
+            }
+
+            if options.canEncrypt {
+                passwordRows
+            }
+
+            if !options.methods.isEmpty {
+                Divider()
+                codecRows
+            }
 
             row(Text(.archiveSaveExcludeMacData)) {
                 HStack(spacing: 6) {
@@ -190,6 +139,78 @@ struct SaveOptionsRows: View {
                 }
             }
         }
+    }
+
+    /// Password, its repetition, and how it locks: zip and 7z only.
+    @ViewBuilder private var passwordRows: some View {
+        Divider()
+
+        row(Text(.commonPassword)) {
+            HStack(spacing: 6) {
+                passwordField($options.password, id: "saveOptions.password")
+                PasswordRevealButton(isRevealed: $showsPassword)
+                    .accessibilityIdentifier("saveOptions.showPassword")
+            }
+        }
+        row(Text(.archiveSavePasswordVerify)) {
+            HStack(spacing: 6) {
+                passwordField($options.passwordConfirmation, id: "saveOptions.passwordVerify")
+                // as wide as the eye above, so that the fields line up
+                PasswordRevealButton(isRevealed: $showsPassword).hidden()
+            }
+        }
+        // zip can still use ZipCrypto for old tools; 7z is AES-256 only
+        if options.encryptions.count > 1 {
+            row(Text(.archiveSaveEncryptionMethod)) {
+                EncryptionControl(options: options)
+                    .fixedSize()
+                    .accessibilityIdentifier("saveOptions.encryptionMethod")
+            }
+        }
+        // a zip always lists its file names in the clear
+        if options.canEncryptFileNames {
+            row(Text(.archiveSaveEncryptFileNames)) {
+                Toggle(isOn: $options.encryptFileNames) { EmptyView() }
+                    .labelsHidden()
+                    .accessibilityIdentifier("saveOptions.encryptNames")
+            }
+        }
+        encryptionNote
+    }
+
+    /// Method, dictionary, word size, solid blocks: for a format with methods to
+    /// choose from.
+    @ViewBuilder private var codecRows: some View {
+        Group {
+            row(Text(.archiveSaveMethod)) {
+                MethodControl(options: options)
+                    .fixedSize()
+                    .accessibilityIdentifier("saveOptions.method")
+            }
+            if !options.dictionarySizes.isEmpty {
+                row(Text(.archiveSaveDictionarySize)) {
+                    DictionaryControl(options: options)
+                        .fixedSize()
+                        .accessibilityIdentifier("saveOptions.dictionary")
+                }
+            }
+            if !options.wordSizes.isEmpty {
+                row(Text(.archiveSaveWordSize)) {
+                    WordSizeControl(options: options)
+                        .fixedSize()
+                        .accessibilityIdentifier("saveOptions.wordSize")
+                }
+            }
+            if options.hasSolidBlocks {
+                row(Text(.archiveSaveSolidBlockSize)) {
+                    SolidControl(options: options)
+                        .fixedSize()
+                        .accessibilityIdentifier("saveOptions.solid")
+                }
+            }
+        }
+        // at Store nothing is compressed, so these do nothing
+        .disabled(!options.compresses)
     }
 
     /// Dots, or the password as typed once the eye shows it.
@@ -506,7 +527,7 @@ enum ArchiveSavePanel {
         let options = ArchiveSaveOptions()
         // Save As starts from the archive's own format, a new archive from the
         // format saved last.
-        if let own = state.url.flatMap({ ArchiveSaveOptions.Format(rawValue: $0.pathExtension.lowercased()) }) {
+        if let own = state.url.flatMap({ ArchiveSaveOptions.Format(fileName: $0.lastPathComponent) }) {
             options.format = own
         }
         // Save As opens where the archive is, as documents do
@@ -550,16 +571,24 @@ enum ArchiveSavePanel {
 
         // The name keeps its base and takes the format's extension; the panel
         // then holds the name to it, so a zip is never written as x.7z.
+        // A tarball's type is its last extension's: no type is called `tar.gz`.
         let useFormat = { (format: ArchiveSaveOptions.Format, base: String) in
-            panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .data]
+            let last = (format.rawValue as NSString).pathExtension.isEmpty
+                ? format.rawValue : (format.rawValue as NSString).pathExtension
+            panel.allowedContentTypes = [UTType(filenameExtension: last) ?? .data]
             panel.nameFieldStringValue = base + "." + format.rawValue
         }
-        useFormat(options.format, (name as NSString).deletingPathExtension)
+        // `x.tar.gz` → `x`, where a plain extension cut would leave `x.tar`
+        let stem = { (name: String) -> String in
+            ArchiveSaveOptions.Format(fileName: name).map { String(name.dropLast($0.rawValue.count + 1)) }
+                ?? (name as NSString).deletingPathExtension
+        }
+        useFormat(options.format, stem(name))
 
         let accessory = NSHostingView(rootView: ArchiveSavePanelAccessoryView(
             options: options,
             onFormatChange: { newFormat in
-                useFormat(newFormat, (panel.nameFieldStringValue as NSString).deletingPathExtension)
+                useFormat(newFormat, stem(panel.nameFieldStringValue))
             },
             onOptions: { [weak panel] in
                 guard let panel else { return }

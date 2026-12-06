@@ -464,6 +464,16 @@ Z7_COM7F_IMF(CUpdateCallback::GetProperty(UInt32 index, PROPID propID, PROPVARIA
                 prop = posix;
             break;
         }
+        case kpidSymLink: {
+            // Asked by tar only, which stores a link as a link. Without the target
+            // it stores the link as a file, the target path its contents.
+            if (item.op == SZ_UPDATE_ADD_FILE) {
+                const std::string link = ReadLinkTarget(item.disk_path);
+                if (!link.empty())
+                    prop = UTF8ToUString(link.c_str());
+            }
+            break;
+        }
     }
     prop.Detach(value);
     return S_OK;

@@ -1309,7 +1309,7 @@ extension ArchiveState {
         // name is which format's is the catalog's to say — a `jar` is a zip. A
         // name that says nothing is written as a new archive starts out. For a
         // Save in place neither matters: the writer asks 7-Zip what the archive is.
-        let format = catalog.writtenFormat(forExtension: target.pathExtension) ?? .newArchive
+        let format = catalog.writtenFormat(forName: target.lastPathComponent) ?? .newArchive
         // With the changes of this archive, and of the archives opened within
         // it once they are written: known only then.
         let makeSaver = { [self] (items: [ArchiveUpdateItem]) in ArchiveSaver(
@@ -2818,7 +2818,7 @@ extension ArchiveState {
                 target: written,
                 items: changes,
                 options: CompressionOptions(
-                    format: catalog.writtenFormat(forExtension: source.pathExtension) ?? .newArchive,
+                    format: catalog.writtenFormat(forName: source.lastPathComponent) ?? .newArchive,
                     excludeMacData: defaults.bool(forKey: Keys.excludeMacData)),
                 isSaveAs: false,
                 sourcePassword: passwords[source],

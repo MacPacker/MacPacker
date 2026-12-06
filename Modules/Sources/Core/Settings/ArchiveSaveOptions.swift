@@ -132,7 +132,9 @@ public final class ArchiveSaveOptions: ObservableObject {
 
     // MARK: What the current format and method offer
 
-    public var levels: [UInt32] { CompressionOptions.levels }
+    public var levels: [UInt32] { CompressionOptions.levels(for: format) }
+    /// zip and 7z only: the other formats have no password rows.
+    public var canEncrypt: Bool { CompressionOptions.canEncrypt(format) }
     public var methods: [Method] { CompressionOptions.methods(for: format) }
     public var dictionarySizes: [UInt64] { CompressionOptions.dictionarySizes(for: format, method: method) }
     public var wordSizes: [UInt32] { CompressionOptions.wordSizes(for: format, method: method) }
@@ -140,7 +142,8 @@ public final class ArchiveSaveOptions: ObservableObject {
     public var canEncryptFileNames: Bool { CompressionOptions.canEncryptFileNames(format) }
     public var hasSolidBlocks: Bool { CompressionOptions.hasSolidBlocks(format) }
     public var solidBlockSizes: [UInt64] { CompressionOptions.solidBlockSizes }
-    public var volumeSizes: [UInt64] { CompressionOptions.volumeSizes }
+    /// Empty where the format is not offered split.
+    public var volumeSizes: [UInt64] { CompressionOptions.canSplit(format) ? CompressionOptions.volumeSizes : [] }
 
     /// At Store nothing is compressed, so method, dictionary, word size and solid
     /// blocks do nothing.
@@ -149,6 +152,8 @@ public final class ArchiveSaveOptions: ObservableObject {
     // MARK: Checks
 
     public var passwordProblem: PasswordProblem? {
+        // A format without a password takes none, whatever the hidden fields hold.
+        guard canEncrypt else { return nil }
         if password.isEmpty && passwordConfirmation.isEmpty { return nil }
         if password != passwordConfirmation { return .mismatch }
         guard format == .zip,
@@ -180,7 +185,7 @@ public final class ArchiveSaveOptions: ObservableObject {
             level: level,
             method: compresses ? method : nil,
             solidMode: compresses && hasSolidBlocks && solidBlockSize == 0 ? false : nil,
-            password: password.isEmpty ? nil : password,
+            password: canEncrypt && !password.isEmpty ? password : nil,
             encryption: format == .zip ? encryption : nil,
             encryptFileNames: canEncryptFileNames && encryptFileNames,
             dictionarySize: compresses ? dictionarySize : nil,
@@ -241,7 +246,7 @@ public final class ArchiveSaveOptions: ObservableObject {
     private func apply(_ settings: Remembered) {
         applying = true
         defer { applying = false }
-        level = levels.contains(settings.level) ? settings.level : 5
+        level = levels.contains(settings.level) ? settings.level : CompressionOptions.defaultLevel(for: format)
         method = settings.method.flatMap(Method.init(rawValue:)).flatMap { methods.contains($0) ? $0 : nil }
         dictionarySize = settings.dictionarySize.flatMap { dictionarySizes.contains($0) ? $0 : nil }
         wordSize = settings.wordSize.flatMap { wordSizes.contains($0) ? $0 : nil }

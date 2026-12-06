@@ -315,7 +315,7 @@ extension AllCoreTests {
         /// written into its copy, which the save adds in place of the file
         /// itself: that one stays as it was. Whichever of the two is a zip and
         /// whichever a 7z.
-        @Test(arguments: CompressionOptions.Format.allCases, CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z, CompressionOptions.Format.zipAnd7z)
         func anUnsavedArchiveIsChangedInACopy(
             outer outerFormat: CompressionOptions.Format, inner innerFormat: CompressionOptions.Format
         ) async throws {

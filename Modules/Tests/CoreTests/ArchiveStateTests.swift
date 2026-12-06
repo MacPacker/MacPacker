@@ -1000,7 +1000,7 @@ extension AllCoreTests {
         /// An archive that has no extension opens as what its bytes say, and is
         /// written back as that: a 7z stays a 7z. Any other file without one
         /// goes to its app.
-        @Test(arguments: CompressionOptions.Format.allCases, CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z, CompressionOptions.Format.zipAnd7z)
         func anArchiveWithoutAnExtensionOpensAndIsWrittenBackAsWhatItIs(
             outer outerFormat: CompressionOptions.Format, inner innerFormat: CompressionOptions.Format
         ) async throws {

@@ -22,17 +22,18 @@ enum CompressDropIcon {
 }
 
 /// Borderless: in a small glass panel the button chrome is louder than the choice.
-/// The label is only ever "zip" or "7z", never translated, so its width is fixed.
+/// The label is a format's name, never translated.
 struct CompressFormatMenu: View {
     @ObservedObject var options: ArchiveSaveOptions
 
     var body: some View {
         Menu {
             Picker(selection: $options.format) {
-                Text(verbatim: "zip").tag(CompressionOptions.Format.zip)
-                Text(verbatim: "7z").tag(CompressionOptions.Format.sevenZ)
+                ForEach(CompressionOptions.Format.allCases, id: \.self) { format in
+                    Text(verbatim: format.rawValue).tag(format)
+                }
             } label: {
-                // No label at all. Two entries called "zip" and "7z" need no
+                // No label at all. Entries named after their formats need no
                 // heading above them, and a string that is never rendered still
                 // costs a translation round-trip in every language.
                 EmptyView()
