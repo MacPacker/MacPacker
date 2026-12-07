@@ -486,4 +486,56 @@ extension AllCoreTests {
             #expect(files == ["folder", "hello world.txt"], "got \(files)")
         }
     }
+
+    /// The step after the engine: what it wrote into the staging folder moves
+    /// out into the destination. Needs no test archives.
+    struct ExtractionMoveOutTests {
+
+        /// #465: a volume without native extended attributes (exFAT, FAT, some
+        /// SMB shares) keeps an item's attributes in a `._` file beside it, and a
+        /// rename takes that file along. Extract Here onto such a drive moved
+        /// `Phasm.app`, then failed on `._Phasm.app`, already gone with it: the
+        /// app arrived under an error, and whatever came after it stayed behind,
+        /// to be deleted with the staging folder.
+        @Test func aDotUnderscoreFileThatWentAlongIsNoError() async throws {
+            let fm = FileManager.default
+            let dir = fm.temporaryDirectory.appending(component: UUID().uuidString)
+            let staging = dir.appending(component: "staging")
+            let destination = dir.appending(component: "destination")
+            try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+            defer { try? fm.removeItem(at: dir) }
+
+            let names = ["Phasm.app/Contents/Info.plist", "._Phasm.app", "notes.txt", "._notes.txt", "readme.txt"]
+            for name in names {
+                let url = staging.appending(path: name)
+                try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(name.utf8).write(to: url)
+            }
+
+            // what such a volume does on a rename
+            let extractor = ArchiveExtractor(
+                archiveEngineSelector: ArchiveEngineSelector7zip(),
+                passwordResolver: { _ in nil },
+                moveItem: { from, to in
+                    try FileManager.default.moveItem(at: from, to: to)
+                    let attributes = from.deletingLastPathComponent().appending(component: "._" + from.lastPathComponent)
+                    if !from.lastPathComponent.hasPrefix("._"), FileManager.default.fileExists(atPath: attributes.path) {
+                        try FileManager.default.moveItem(
+                            at: attributes,
+                            to: to.deletingLastPathComponent().appending(component: "._" + to.lastPathComponent))
+                    }
+                }
+            )
+
+            // in the order a listing may give: an item before its `._` file, and after it
+            try await extractor.moveOut(
+                ["Phasm.app", "._Phasm.app", "._notes.txt", "notes.txt", "readme.txt"].map { staging.appending(component: $0) },
+                into: destination
+            )
+
+            for name in names {
+                #expect(fm.fileExists(atPath: destination.appending(path: name).path), "\(name) did not arrive")
+            }
+        }
+    }
 }

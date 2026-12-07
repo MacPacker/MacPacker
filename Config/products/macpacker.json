@@ -285,6 +285,35 @@
             "issues": ["451"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "Extracting to exFAT or FAT drives fails",
+                "zh-Hans": "解压到 exFAT 或 FAT 驱动器失败",
+                "fr": "L’extraction sur les disques exFAT ou FAT échoue",
+                "de": "Entpacken auf exFAT- oder FAT-Laufwerke schlägt fehl",
+                "it": "L’estrazione sui dischi exFAT o FAT non riesce",
+                "ja": "exFAT や FAT のドライブへの展開に失敗する",
+                "fa": "استخراج در درایوهای exFAT یا FAT ناموفق است",
+                "pl": "Wypakowywanie na dyski exFAT lub FAT nie udaje się",
+                "pt-BR": "Falha ao extrair para unidades exFAT ou FAT",
+                "ru": "Не удаётся распаковать на диски exFAT или FAT",
+                "uk": "Не вдається розпакувати на диски exFAT або FAT",
+                "es-MX": "Falla la extracción en discos exFAT o FAT",
+                "ko": "exFAT 또는 FAT 드라이브에 압축을 풀 수 없음",
+                "nl": "Uitpakken naar exFAT- of FAT-schijven mislukt",
+                "tr": "exFAT veya FAT sürücülere çıkarma başarısız oluyor",
+                "vi": "Giải nén vào ổ đĩa exFAT hoặc FAT bị lỗi",
+                "ar": "يفشل الاستخراج إلى أقراص exFAT أو FAT",
+                "ca": "L’extracció a unitats exFAT o FAT falla",
+                "el": "Η εξαγωγή σε δίσκους exFAT ή FAT αποτυγχάνει",
+                "nb": "Utpakking til exFAT- eller FAT-stasjoner mislykkes",
+                "zh-TW": "解壓縮到 exFAT 或 FAT 磁碟失敗",
+                "hi": "exFAT या FAT ड्राइव पर निकालना विफल होता है",
+                "cs": "Rozbalení na disky exFAT nebo FAT selže"
+            },
+            "issues": ["465"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "Improved build and release process",
