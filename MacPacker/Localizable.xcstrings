@@ -11916,7 +11916,7 @@
       }
     },
     "commonAddToNamed": {
-      "comment": "Drop zone shown while dragging a file over an editable archive: releasing here adds the file to that archive. The placeholder is the archive's file name.",
+      "comment": "Status bar, while a file is dragged over an editable archive's list: dropping it adds the file there. The placeholder is the archive's file name, or the folder's path inside it (docs › images).",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -34519,7 +34519,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore purchases"
+            "value": "Restore Purchases"
           }
         },
         "es-mx": {
@@ -34531,7 +34531,7 @@
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore purchases"
+            "value": "Restore Purchases"
           }
         },
         "fr": {
@@ -34543,7 +34543,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore purchases"
+            "value": "Restore Purchases"
           }
         },
         "it": {
