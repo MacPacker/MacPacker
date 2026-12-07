@@ -20,8 +20,8 @@ compiles; update both together.
 
 - `vendor/lrzip`: submodule at tag `v0.660` of https://github.com/ckolivas/lrzip,
   the repository `../CLrzip` tracks. GPL-2.0-or-later (`vendor/lrzip/COPYING`).
-  It carries libzpaq by Matt Mahoney and Igor Pavlov's LZMA SDK, both in the
-  public domain.
+  It carries libzpaq 5.01 by Matt Mahoney, (C) 2011 Dell Inc. under a permissive
+  license, and Igor Pavlov's LZMA SDK, in the public domain.
 
 ## What is compiled
 

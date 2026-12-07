@@ -16,8 +16,9 @@ update both together.
 ## What is vendored, unmodified
 
 - `vendor/lrzip`: submodule at tag `v0.7.3` of https://github.com/ckolivas/lrzip.
-  GPL-2.0-or-later (`vendor/lrzip/COPYING`). It carries libzpaq 7.12 by Matt
-  Mahoney and Igor Pavlov's LZMA SDK, both in the public domain.
+  GPL-2.0-or-later (`vendor/lrzip/COPYING`). It carries libzpaq 7.15 by Matt
+  Mahoney (its header says 7.12) and Igor Pavlov's LZMA SDK, both in the public
+  domain; libzpaq includes libdivsufsort-lite by Yuta Mori, MIT.
 ## What is compiled
 
 - `lrzip_main.c` -- includes `vendor/lrzip/main.c` as it is: `Package.swift`

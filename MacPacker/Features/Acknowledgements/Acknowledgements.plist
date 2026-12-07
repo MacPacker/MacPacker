@@ -923,7 +923,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 		<key>license</key>
 		<string>GPL-2.0-or-later</string>
 		<key>licenseText</key>
-		<string>MacPacker carries two lrzip programs: lrzip 0.7.3, which opens every lrzip file, and lrzip 0.660, which writes the files older lrzip versions read. lrzip includes libzpaq by Matt Mahoney and the LZMA SDK by Igor Pavlov, both released into the public domain.
+		<string>MacPacker carries two lrzip programs: lrzip 0.7.3, which opens every lrzip file, and lrzip 0.660, which writes the files older lrzip versions read. Both include the LZMA SDK by Igor Pavlov, released into the public domain, and libzpaq by Matt Mahoney: lrzip 0.7.3 libzpaq 7.15, released into the public domain, with libdivsufsort-lite by Yuta Mori under the MIT license below; lrzip 0.660 libzpaq 5.01, Copyright (C) 2011 Dell Inc., under the license below.
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 2, June 1991
@@ -1264,7 +1264,21 @@ proprietary programs.  If your program is a subroutine library, you may
 consider it more useful to permit linking proprietary applications with the
 library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.
-</string>
+
+libdivsufsort-lite (in libzpaq 7.15)
+Copyright (c) 2003-2008 Yuta Mori All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+libzpaq 5.01
+Copyright (C) 2011, Dell Inc. Written by Matt Mahoney.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so without restriction.
+This Software is provided "as is" without warranty.</string>
 	</dict>
 	<dict>
 		<key>lib</key>
