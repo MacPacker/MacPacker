@@ -55,3 +55,6 @@ lrzip and LZO are GPL-2.0-or-later. MacPacker runs the program they make as a
 separate program; this folder, with `../CLrzip/commoncrypto.c`, `../CLzo` and
 `../CLz4`, is its complete source, and `config/config.h` and `lrzip_main.c`
 how it is built.
+
+Con Kolivas allowed MacPacker to distribute lrzip through the App Store:
+`../CLrzip/APP_STORE_PERMISSION.md` records where and how.

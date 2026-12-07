@@ -54,3 +54,6 @@ compresses with LZO, from the `CLzo` target: LZO 2.10, GPL-2.0-or-later
 lrzip and LZO are GPL-2.0-or-later. MacPacker runs the program they make as a
 separate program; this folder, with `../CLzo` and `../CLz4`, is its complete
 source, and `config/config.h` and `lrzip_main.c` how it is built.
+
+Con Kolivas allowed MacPacker to distribute lrzip through the App Store:
+`APP_STORE_PERMISSION.md` records where and how.
