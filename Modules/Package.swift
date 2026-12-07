@@ -684,11 +684,12 @@ let libarchiveSources: [String] = [
 // lrzip's own program, with the LZMA SDK it compresses with, and LZ4 and LZO
 // from CLz4 and CLzo: lrzip has no library, and its code ends the process on
 // any error, so it runs as a program of its own. NOJIT: libzpaq's JIT writes
-// x86 code to run, which the hardened runtime forbids. Listed in
-// Sources/CLrzip/SOURCES.md too.
+// x86 code to run, which the hardened runtime forbids. commoncrypto.c stands
+// in for lrzip's md5.c, aes.c and sha4.c. Listed in Sources/CLrzip/SOURCES.md
+// too.
 let lrzipSources: [String] = [
+    "commoncrypto.c",
     "lrzip_main.c",
-    "vendor/lrzip/aes.c",
     "vendor/lrzip/filters.c",
     "vendor/lrzip/gcm.c",
     "vendor/lrzip/libzpaq/libzpaq.cpp",
@@ -708,10 +709,8 @@ let lrzipSources: [String] = [
     "vendor/lrzip/lzma/C/LzmaEnc.c",
     "vendor/lrzip/lzma/C/LzmaLib.c",
     "vendor/lrzip/lzma/C/Threads.c",
-    "vendor/lrzip/md5.c",
     "vendor/lrzip/runzip.c",
     "vendor/lrzip/rzip.c",
-    "vendor/lrzip/sha4.c",
     "vendor/lrzip/stream.c",
     "vendor/lrzip/util.c",
 ]
@@ -722,8 +721,8 @@ let lrzipSources: [String] = [
 // decompress on macOS (upstream 0a20786, first released in 0.7.2). Listed in
 // Sources/CLrzip06/SOURCES.md too.
 let lrzip06Sources: [String] = [
+    "commoncrypto.c",
     "lrzip_main.c",
-    "vendor/lrzip/aes.c",
     "vendor/lrzip/libzpaq/libzpaq.cpp",
     "vendor/lrzip/lrzip.c",
     "vendor/lrzip/lzma/C/7zCrc.c",
@@ -734,10 +733,8 @@ let lrzip06Sources: [String] = [
     "vendor/lrzip/lzma/C/LzmaEnc.c",
     "vendor/lrzip/lzma/C/LzmaLib.c",
     "vendor/lrzip/lzma/C/Threads.c",
-    "vendor/lrzip/md5.c",
     "vendor/lrzip/runzip.c",
     "vendor/lrzip/rzip.c",
-    "vendor/lrzip/sha4.c",
     "vendor/lrzip/stream.c",
     "vendor/lrzip/util.c",
 ]

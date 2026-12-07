@@ -923,7 +923,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 		<key>license</key>
 		<string>GPL-2.0-or-later</string>
 		<key>licenseText</key>
-		<string>MacPacker carries two lrzip programs: lrzip 0.7.3, which opens every lrzip file, and lrzip 0.660, which writes the files older lrzip versions read. Both include the LZMA SDK by Igor Pavlov, released into the public domain, and libzpaq by Matt Mahoney: lrzip 0.7.3 libzpaq 7.15, released into the public domain, with libdivsufsort-lite by Yuta Mori under the MIT license below; lrzip 0.660 libzpaq 5.01, Copyright (C) 2011 Dell Inc., under the license below.
+		<string>MacPacker carries two lrzip programs: lrzip 0.7.3, which opens every lrzip file, and lrzip 0.660, which writes the files older lrzip versions read. Both include the LZMA SDK by Igor Pavlov, released into the public domain, and libzpaq by Matt Mahoney: lrzip 0.7.3 libzpaq 7.15, released into the public domain, with libdivsufsort-lite by Yuta Mori under the MIT license below; lrzip 0.660 libzpaq 5.01, Copyright (C) 2011 Dell Inc., under the license below. MD5, AES and SHA-512 come from Apple's CommonCrypto, in place of the copies lrzip includes.
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 2, June 1991

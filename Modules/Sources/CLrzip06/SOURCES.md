@@ -28,8 +28,11 @@ compiles; update both together.
 - `lrzip_main.c` -- includes `vendor/lrzip/main.c` as it is: `Package.swift`
   renames its `main` to `lrzip_main`, as SwiftPM takes any target with a
   `main.c` for a program. `include/CLrzip06.h` declares it.
-- `vendor/lrzip/*.c` -- the program and its compressor: `aes.c`, `lrzip.c`,
-  `md5.c`, `runzip.c`, `rzip.c`, `sha4.c`, `stream.c`, `util.c`
+- `commoncrypto.c` -- includes `../CLrzip/commoncrypto.c`: lrzip's MD5, AES and
+  SHA-512 on Apple's CommonCrypto, in place of lrzip's `md5.c`, `aes.c` and
+  `sha4.c`, compiled against this lrzip's headers.
+- `vendor/lrzip/*.c` -- the program and its compressor: `lrzip.c`, `runzip.c`,
+  `rzip.c`, `stream.c`, `util.c`
 - `vendor/lrzip/libzpaq/libzpaq.cpp`
 - `vendor/lrzip/lzma/C/` -- the LZMA encoder and decoder and what they take,
   as lrzip's build picks them without assembly: `7zCrc.c`, `Alloc.c`,
@@ -39,8 +42,9 @@ compiles; update both together.
 as `../CLrzip`'s but for the version. `NOJIT` leaves out libzpaq's JIT, which
 writes x86 code to run, as the hardened runtime forbids.
 
-Left out: lrzip's `decompress_demo.c`, `7zCrcT8.c` (the assembly build's) and
-the rest of the LZMA SDK.
+Left out: lrzip's `md5.c`, `aes.c` and `sha4.c` (see `commoncrypto.c`),
+`decompress_demo.c`, `7zCrcT8.c` (the assembly build's) and the rest of the
+LZMA SDK.
 
 lrzip tests whether a block is worth compressing with LZ4 (`../CLz4`), and
 `lrzip -l` compresses with LZO (`../CLzo`).
@@ -48,5 +52,6 @@ lrzip tests whether a block is worth compressing with LZ4 (`../CLz4`), and
 ## License
 
 lrzip and LZO are GPL-2.0-or-later. MacPacker runs the program they make as a
-separate program; this folder, with `../CLzo` and `../CLz4`, is its complete
-source, and `config/config.h` and `lrzip_main.c` how it is built.
+separate program; this folder, with `../CLrzip/commoncrypto.c`, `../CLzo` and
+`../CLz4`, is its complete source, and `config/config.h` and `lrzip_main.c`
+how it is built.

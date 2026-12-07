@@ -722,12 +722,13 @@ extension AllCoreTests {
             #expect(try Data(contentsOf: decompressed(archive, in: dir)) == Data(contentsOf: original))
         }
 
-        /// A tarball lrzip 0.6 locked with a password says so, as one locked
-        /// by MacPacker's own lrzip does.
-        @Test(.enabled(if: testArchivesAvailable))
-        func aLockedLrzipFileFromLrzip06SaysSo() async throws {
+        /// A tarball lrzip itself locked with a password says so, as one
+        /// locked by MacPacker's own lrzip does: lrzip 0.651's, in 0.6's
+        /// format, and 0.7.3's, in 0.7's.
+        @Test(.enabled(if: testArchivesAvailable), arguments: ["password.tar.lrz", "password_v07.tar.lrz"])
+        func aTarballLrzipLockedSaysSo(_ name: String) async throws {
             let archive = Bundle.module.url(forResource: "lrzip", withExtension: nil, subdirectory: "TestArchives")!
-                .appendingPathComponent("password.tar.lrz")
+                .appendingPathComponent(name)
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             state.defaults = isolatedDefaults()
             state.open(url: archive)

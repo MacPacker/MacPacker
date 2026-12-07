@@ -124,6 +124,7 @@ extension AllCoreTests {
         @Test func noSizeIsReadWhereNoneIsStored() {
             #expect(ZstdCodec.unpackedSize(of: fixture("defaultArchives/defaultArchive.tar.zst")) == nil)
             #expect(LrzipCodec.unpackedSize(of: fixture("lrzip/password.tar.lrz")) == nil)
+            #expect(LrzipCodec.unpackedSize(of: fixture("lrzip/password_v07.tar.lrz")) == nil)
             #expect(BrotliCodec.unpackedSize(of: fixture("defaultArchives/defaultArchive.tar.br")) == nil)
         }
 
