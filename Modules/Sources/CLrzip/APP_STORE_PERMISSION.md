@@ -24,8 +24,3 @@ This is a permission on top of the GPL, for the copyright Con Kolivas holds in
 lrzip. Everything else of the GPL still applies: lrzip's source, and this
 folder's, stay published. It covers both lrzip programs MacPacker carries
 (`../CLrzip06` builds lrzip 0.660 from the same repository).
-
-Not covered, as they hold their own copyright: rzip, which lrzip grew from, by
-Andrew Tridgell and Rusty Russell, and lrzip's other contributors, Peter Hyman
-and Serge Belyshev among them. LZO (`../CLzo`) is Markus Oberhumer's, asked
-separately.
