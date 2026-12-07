@@ -21,6 +21,11 @@ class PreviewViewController: NSViewController, QLPreviewingController {
         view = preview.view
     }
 
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        preview.letClicksThrough()
+    }
+
     func preparePreviewOfFile(at url: URL) async throws {
         // Here, not in the shared controller: the harness runs it in the app,
         // whose own files are not the earlier previews'.

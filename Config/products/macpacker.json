@@ -256,6 +256,35 @@
             "issues": ["463"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "Clicks in Quick Look lag",
+                "zh-Hans": "快速查看中的点按有延迟",
+                "fr": "Clics en retard dans Coup d’œil",
+                "de": "Klicks in „Übersicht“ reagieren verzögert",
+                "it": "Clic in ritardo in Visualizzazione rapida",
+                "ja": "クイックルックでクリックが遅れる",
+                "fa": "تأخیر کلیک‌ها در Quick Look",
+                "pl": "Kliknięcia w Szybkim przeglądzie z opóźnieniem",
+                "pt-BR": "Cliques com atraso na Visualização Rápida",
+                "ru": "Щелчки в Быстром просмотре с задержкой",
+                "uk": "Клацання у Швидкому перегляді із затримкою",
+                "es-MX": "Clics con retraso en Vista rápida",
+                "ko": "훑어보기에서 클릭이 지연됨",
+                "nl": "Klikken in Snelle weergave reageren traag",
+                "tr": "Göz At’ta tıklamalar gecikiyor",
+                "vi": "Nhấp trong Xem nhanh bị trễ",
+                "ar": "تأخر النقرات في المعاينة السريعة",
+                "ca": "Clics amb retard a Vista ràpida",
+                "el": "Καθυστέρηση στα κλικ στην Άμεση προβολή",
+                "nb": "Klikk i Hurtigvisning reagerer tregt",
+                "zh-TW": "快速查看中的點按有延遲",
+                "hi": "“झलक देखें” में क्लिक देर से होते हैं",
+                "cs": "Kliknutí v Rychlém náhledu se zpožďují"
+            },
+            "issues": ["451"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "Improved build and release process",
