@@ -803,9 +803,9 @@ final class MacPackerUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "the app stayed after its verdict was closed")
     }
 
-    /// Dragging a file from Finder onto the upper half of an editable archive adds
-    /// it — the drop zones replaced the old ⌥-modifier gesture, so the plain drag
-    /// has to land in the archive without any key held.
+    /// Dragging a file from Finder onto the list of an editable archive adds it:
+    /// the plain drag has to land in the archive without any key held. The card
+    /// over the toolbar, which opens the file instead, goes with the drag.
     func testDragFromFinderAddsToArchive() throws {
         let dir = try makeWorkDir("drag")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -824,31 +824,25 @@ final class MacPackerUITests: XCTestCase {
         let source = finder.textFields.matching(NSPredicate(format: "value == %@", "dropped.txt")).firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 15), "Finder does not show the file to drag")
 
-        // upper half of the window = the "add" zone. A click-drag, not a press: on
-        // macOS 27 XCTest plays `press` back as a touch gesture, and no mouse drag
-        // comes of it — the pointer never moves.
-        let target = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        // anywhere on the list that Finder's window leaves free: Finder opens it in
+        // front of MacPacker's, and a drop on Finder's own window stays in Finder.
+        // A click-drag, not a press: on macOS 27 XCTest plays `press` back as a
+        // touch gesture, and no mouse drag comes of it — the pointer never moves.
+        let covered = finder.windows.containing(NSPredicate(format: "value == %@", "dropped.txt")).firstMatch.frame
+        let window = app.windows.firstMatch
+        let spots = [0.35, 0.5, 0.65, 0.8].flatMap { dy in [0.5, 0.25, 0.75].map { dx in CGVector(dx: dx, dy: dy) } }
+        let free = spots.first { spot in
+            !covered.contains(CGPoint(x: window.frame.minX + window.frame.width * spot.dx,
+                                      y: window.frame.minY + window.frame.height * spot.dy))
+        }
+        let target = window.coordinate(withNormalizedOffset: try XCTUnwrap(free, "Finder's window covers MacPacker's list"))
         source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .click(forDuration: 1, thenDragTo: target)
 
         XCTAssertTrue(app.staticTexts["dropped.txt"].waitForExistence(timeout: 15),
                       "the dropped file was not added to the archive")
-        // the zones are for the drag only — `dropUpdated` keeps firing after the
-        // drop, so they must not re-arm themselves once the file has landed
-        XCTAssertTrue(app.staticTexts["Open in a new window"].waitForNonExistence(timeout: 5),
-                      "the drop zones stayed on screen after the drop")
-
-        // lower half = "open in a new window"; a plain file starts a new archive
-        // there. Let the previous drag settle first — back-to-back drags out of
-        // the same Finder row drop the second one.
-        sleep(1)
-        let openZone = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .click(forDuration: 1, thenDragTo: openZone)
-        XCTAssertTrue(app.staticTexts["New Archive"].waitForExistence(timeout: 15),
-                      "the open zone did not start a new archive for the plain file")
-        XCTAssertTrue(app.staticTexts["Open in a new window"].waitForNonExistence(timeout: 5),
-                      "the drop zones stayed on screen after the drop")
+        XCTAssertTrue(app.staticTexts["Create a new archive"].waitForNonExistence(timeout: 5),
+                      "the card over the toolbar stayed on screen after the drop")
         app.terminate()
     }
 
