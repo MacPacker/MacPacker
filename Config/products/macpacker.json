@@ -314,6 +314,35 @@
             "issues": ["465"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "Password fields don't switch to English input",
+                "zh-Hans": "密码栏不会切换到英文输入",
+                "fr": "Les champs de mot de passe ne passent pas en saisie anglaise",
+                "de": "Passwortfelder wechseln nicht zur englischen Eingabe",
+                "it": "I campi password non passano all’input inglese",
+                "ja": "パスワード欄が英字入力に切り替わらない",
+                "fa": "فیلدهای گذرواژه به ورودی انگلیسی تغییر نمی‌کنند",
+                "pl": "Pola hasła nie przełączają się na wprowadzanie po angielsku",
+                "pt-BR": "Campos de senha não mudam para entrada em inglês",
+                "ru": "Поля пароля не переключаются на английский ввод",
+                "uk": "Поля пароля не перемикаються на англійське введення",
+                "es-MX": "Los campos de contraseña no cambian a entrada en inglés",
+                "ko": "암호 필드가 영문 입력으로 전환되지 않음",
+                "nl": "Wachtwoordvelden schakelen niet over naar Engelse invoer",
+                "tr": "Parola alanları İngilizce girişe geçmiyor",
+                "vi": "Trường mật khẩu không chuyển sang nhập tiếng Anh",
+                "ar": "حقول كلمة السر لا تتحول إلى الإدخال بالإنجليزية",
+                "ca": "Els camps de contrasenya no canvien a l’entrada en anglès",
+                "el": "Τα πεδία συνθηματικού δεν αλλάζουν σε αγγλική εισαγωγή",
+                "nb": "Passordfelt bytter ikke til engelsk inndata",
+                "zh-TW": "密碼欄位不會切換為英文輸入",
+                "hi": "पासवर्ड फ़ील्ड अंग्रेज़ी इनपुट पर नहीं बदलते",
+                "cs": "Pole hesla se nepřepínají na anglický vstup"
+            },
+            "issues": ["447"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "Improved build and release process",

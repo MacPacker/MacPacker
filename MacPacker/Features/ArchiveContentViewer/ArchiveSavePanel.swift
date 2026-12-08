@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import Swift7zip
 import SwiftUI
@@ -113,15 +114,14 @@ struct SaveOptionsRows: View {
 
             Divider()
 
+            // not SwiftUI's SecureField: it leaves input methods on (#447)
             row(Text(.commonPassword)) {
-                SecureField(text: $options.password) { EmptyView() }
-                    .labelsHidden()
+                SecureTextField(text: $options.password)
                     .frame(width: fieldWidth)
                     .accessibilityIdentifier("saveOptions.password")
             }
             row(Text(.archiveSavePasswordVerify)) {
-                SecureField(text: $options.passwordConfirmation) { EmptyView() }
-                    .labelsHidden()
+                SecureTextField(text: $options.passwordConfirmation)
                     .frame(width: fieldWidth)
                     .accessibilityIdentifier("saveOptions.passwordVerify")
             }

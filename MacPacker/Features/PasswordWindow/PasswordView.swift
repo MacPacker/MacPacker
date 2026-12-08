@@ -30,8 +30,7 @@ struct PasswordView: View {
 
             HStack(spacing: 4) {
                 Text(.commonPassword)
-                PasswordFieldView(password: $password)
-                    .onSubmit { onSubmit?(password) }
+                PasswordFieldView(password: $password) { onSubmit?(password) }
             }
 
             if isRetry {
