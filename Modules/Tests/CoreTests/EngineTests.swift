@@ -690,6 +690,47 @@ extension AllCoreTests {
             #expect(codesignVerdict(app) == 0, "extracted bundle failed codesign")
         }
 
+        // #465: a volume without native extended attributes (exFAT, FAT, some SMB
+        // shares) keeps each file's and folder's attributes in a `._` file beside
+        // it, under the very name a sidecar of it has. A sidecar written to its own
+        // path could not be created there, and Extract Here of a zip made by
+        // Finder's "Compress" stopped at its first sidecar with "Failed to create
+        // output file". A sidecar needs no place of its own: here the user's own
+        // file and folder hold the names, as the volume does.
+        @Test func sidecarsNeedNoPlaceOfTheirOwn() async throws {
+            let engine = Archive7ZipEngine()
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
+            let url = zipFolder.appendingPathComponent("appledouble.zip")
+
+            let fm = FileManager.default
+            let tempDir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? fm.removeItem(at: tempDir) }
+            let mirror = tempDir.appendingPathComponent("__MACOSX")
+            let besideHelper = tempDir.appendingPathComponent("payload/Contents/MacOS/._helper")
+            try fm.createDirectory(at: besideHelper, withIntermediateDirectories: true)
+            try Data("the user's own\n".utf8).write(to: mirror)
+
+            try await engine.extract(url, to: tempDir, passwordResolver: { _ in nil })
+
+            let contents = tempDir.appendingPathComponent("payload/Contents")
+            #expect(
+                extendedAttribute("com.macpacker.test", at: contents.appendingPathComponent("MacOS/helper"))
+                    == Data("appledouble-fixture".utf8),
+                "the sidecar beside helper should fold into it"
+            )
+            #expect(
+                extendedAttribute("com.macpacker.sequestered", at: contents.appendingPathComponent("Info.plist"))
+                    == Data("appledouble-fixture".utf8),
+                "the sidecar under __MACOSX/ should fold into Info.plist"
+            )
+            #expect((try? Data(contentsOf: mirror)) == Data("the user's own\n".utf8), "the user's __MACOSX file must stay as it was")
+            var isDirectory: ObjCBool = false
+            #expect(
+                fm.fileExists(atPath: besideHelper.path, isDirectory: &isDirectory) && isDirectory.boolValue,
+                "the user's ._helper folder must stay"
+            )
+        }
+
         // Finder tags and Finder comments are ordinary extended attributes under
         // long names, so nothing in the extraction path treats them specially and
         // `appledouble.zip` already proves the mechanism. They are asserted by

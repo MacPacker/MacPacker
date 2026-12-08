@@ -366,10 +366,24 @@ final actor ArchiveExtractor {
             try FileManager.default.moveItem(at: staging, to: destination.appending(component: name))
             return
         }
-        for item in try allItems(in: staging) {
+        try moveOut(allItems(in: staging), into: destination)
+    }
+
+    /// Moves `items` into `destination`, each under a name still free there.
+    ///
+    /// A volume without native extended attributes (exFAT, FAT, some SMB
+    /// shares) keeps an item's attributes in a `._` file beside it, and a move
+    /// takes that file along. The sandbox marks everything the app writes, so
+    /// there every item has one (#465). Items go first, then the `._` names
+    /// still there: one that is gone went along with its item.
+    func moveOut(_ items: [URL], into destination: URL) throws {
+        let isDotUnderscore = { (item: URL) in item.lastPathComponent.hasPrefix("._") }
+        for item in items.filter({ !isDotUnderscore($0) }) + items.filter(isDotUnderscore) {
+            // lstat, so that a broken symlink still counts as there
+            guard (try? FileManager.default.attributesOfItem(atPath: item.path)) != nil else { continue }
             let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
             let name = SmartExtraction.freeName(item.lastPathComponent, in: destination, isDirectory: isDirectory)
-            try FileManager.default.moveItem(at: item, to: destination.appending(component: name))
+            try moveItem(item, destination.appending(component: name))
         }
     }
 
