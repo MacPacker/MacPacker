@@ -15,19 +15,13 @@ struct PasswordFieldView: View {
 
     var body: some View {
         HStack {
-            Group {
-                if isRevealed {
-                    TextField(String(localized: .commonPassword), text: $password)
-                        .onSubmit(onSubmit)
-                } else {
-                    // not SwiftUI's SecureField: it leaves input methods on (#447)
-                    SecureTextField(String(localized: .commonPassword), text: $password,
-                                    bezelStyle: .roundedBezel, onSubmit: onSubmit)
-                }
-            }
-            .textFieldStyle(.roundedBorder)
+            // not SwiftUI's fields: they leave input methods on (#447)
+            SecureTextField(String(localized: .commonPassword), text: $password, isRevealed: isRevealed,
+                            bezelStyle: .roundedBezel, onSubmit: onSubmit)
+                .accessibilityIdentifier("password.field")
 
             PasswordRevealButton(isRevealed: $isRevealed)
+                .accessibilityIdentifier("password.reveal")
         }
     }
 }

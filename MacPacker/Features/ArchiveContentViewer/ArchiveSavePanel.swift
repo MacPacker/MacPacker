@@ -194,16 +194,10 @@ struct SaveOptionsRows: View {
 
     /// Dots, or the password as typed once the eye shows it.
     private func passwordField(_ text: Binding<String>, id: String) -> some View {
-        Group {
-            if showsPassword {
-                TextField(text: text) { EmptyView() }
-            } else {
-                // not SwiftUI's SecureField: it leaves input methods on (#447)
-                SecureTextField(text: text)
-            }
-        }
-        .frame(width: fieldWidth)
-        .accessibilityIdentifier(id)
+        // not SwiftUI's fields: they leave input methods on (#447)
+        SecureTextField(text: text, isRevealed: showsPassword)
+            .frame(width: fieldWidth)
+            .accessibilityIdentifier(id)
     }
 
     /// Label left, control right, so every value sits in the same column.

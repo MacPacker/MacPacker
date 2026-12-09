@@ -14,16 +14,18 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "password")
 /// a Roman layout while it has focus, as every AppKit password field does, and
 /// back after (#447). Typing a password through an input method hands it to
 /// that method, often a third party's, and may turn it into other characters.
+/// `isRevealed` shows the password as typed, still in a Roman layout.
 ///
 /// SwiftUI's `SecureField` is the same `NSSecureTextField`, but SwiftUI resets
 /// the cell's `allowedInputSourceLocales` to `[]` on every update (macOS 27),
-/// and the modifier that would set it, `inputSourceLocales(_:)`, is not public.
-/// Here SwiftUI never touches the cell, so AppKit's Roman-only default holds.
-/// Back to `SecureField` once SwiftUI keeps that default, and AppKit switches
-/// back on its own.
-public struct SecureTextField: NSViewRepresentable {
+/// and the modifier that would set it, `inputSourceLocales(_:)`, is not public;
+/// its `TextField` does the same. Here SwiftUI never touches the cell, so the
+/// Roman-only setting holds. Back to SwiftUI's fields once they keep it, and
+/// AppKit switches back on its own.
+public struct SecureTextField: View {
     @Binding private var text: String
     private let prompt: String
+    private let isRevealed: Bool
     private let bezelStyle: NSTextField.BezelStyle
     private let onSubmit: (() -> Void)?
 
@@ -31,18 +33,39 @@ public struct SecureTextField: NSViewRepresentable {
     public init(
         _ prompt: String = "",
         text: Binding<String>,
+        isRevealed: Bool = false,
         bezelStyle: NSTextField.BezelStyle = .squareBezel,
         onSubmit: (() -> Void)? = nil
     ) {
         self.prompt = prompt
         _text = text
+        self.isRevealed = isRevealed
         self.bezelStyle = bezelStyle
         self.onSubmit = onSubmit
     }
 
-    public func makeNSView(context: Context) -> NSSecureTextField {
+    public var body: some View {
+        // a field of its own for each: AppKit's password field shows no text
+        if isRevealed {
+            Field(text: $text, prompt: prompt, isRevealed: true, bezelStyle: bezelStyle, onSubmit: onSubmit)
+        } else {
+            Field(text: $text, prompt: prompt, isRevealed: false, bezelStyle: bezelStyle, onSubmit: onSubmit)
+        }
+    }
+}
+
+private struct Field: NSViewRepresentable {
+    @Binding var text: String
+    let prompt: String
+    let isRevealed: Bool
+    let bezelStyle: NSTextField.BezelStyle
+    let onSubmit: (() -> Void)?
+
+    func makeNSView(context: Context) -> NSTextField {
         // `init(string:)` sets a field up like SwiftUI's: one line that scrolls
-        let field = Field(string: text)
+        let field: NSTextField = isRevealed ? ShownField(string: text) : HiddenField(string: text)
+        // AppKit's password field takes Roman input only by itself
+        if isRevealed { (field.cell as? NSTextFieldCell)?.allowedInputSourceLocales = [NSAllRomanInputSourcesLocaleIdentifier] }
         field.placeholderString = prompt
         field.bezelStyle = bezelStyle
         field.drawsBackground = bezelStyle != .roundedBezel
@@ -50,26 +73,26 @@ public struct SecureTextField: NSViewRepresentable {
         return field
     }
 
-    public func updateNSView(_ field: NSSecureTextField, context: Context) {
+    func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
         // a change from outside, such as the field cleared for another try
         if field.stringValue != text { field.stringValue = text }
     }
 
-    public func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
-    public final class Coordinator: NSObject, NSTextFieldDelegate {
-        fileprivate var parent: SecureTextField
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: Field
 
-        fileprivate init(parent: SecureTextField) { self.parent = parent }
+        init(parent: Field) { self.parent = parent }
 
-        public func controlTextDidChange(_ notification: Notification) {
+        func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
             parent.text = field.stringValue
         }
 
         /// Return submits; without `onSubmit` it does what it does in AppKit.
-        public func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             guard selector == #selector(NSResponder.insertNewline(_:)), let onSubmit = parent.onSubmit else { return false }
             onSubmit()
             return true
@@ -77,50 +100,64 @@ public struct SecureTextField: NSViewRepresentable {
     }
 }
 
-/// Puts back the input method a password field switched away from (#447).
-/// AppKit switches to a Roman layout as the field takes focus, but leaves it on
-/// after, until the user switches apps.
-private final class Field: NSSecureTextField {
-    /// The input method the user had before the first password field.
-    private static var previous: TISInputSource?
-
+/// AppKit's password field.
+private final class HiddenField: NSSecureTextField {
     override func becomeFirstResponder() -> Bool {
-        log.debug("Password field focused")
-        Self.rememberInputMethod()
+        InputMethod.remember()
         return super.becomeFirstResponder()
     }
 
     override func textDidEndEditing(_ notification: Notification) {
         super.textDidEndEditing(notification)
-        log.debug("Password field left")
-        Self.restoreInputMethod()
+        InputMethod.putBack()
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // its prompt closed, or the eye turned
+        if window == nil { InputMethod.putBack() }
+    }
+}
+
+/// The password as typed, in a field that takes Roman input only.
+private final class ShownField: NSTextField {
+    override func becomeFirstResponder() -> Bool {
+        InputMethod.remember()
+        return super.becomeFirstResponder()
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        super.textDidEndEditing(notification)
+        InputMethod.putBack()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { InputMethod.putBack() }
+    }
+}
+
+/// Puts back the input method a password field switched away from (#447).
+/// AppKit switches to a Roman layout as a password field takes focus, but
+/// leaves it on after, until the user switches apps.
+@MainActor private enum InputMethod {
+    /// The input method the user had before the first password field.
+    private static var previous: TISInputSource?
+
+    /// A password field's window closed or gave up being key; or it is key
+    /// again, with the field's Roman layout back on.
+    private static let windowObservers: Void = {
         let center = NotificationCenter.default
-        center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
-        center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
-        // gone: its prompt closed, or the eye showed the password
-        guard let window else {
-            log.debug("Password field gone")
-            return Self.restoreInputMethod()
+        center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { putBack() }
         }
-        // back from another window, or its prompt or sheet closed
-        center.addObserver(self, selector: #selector(windowDidBecomeKey), name: NSWindow.didBecomeKeyNotification, object: window)
-        center.addObserver(self, selector: #selector(windowDidResignKey), name: NSWindow.didResignKeyNotification, object: window)
-    }
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { if passwordFieldHasFocus { remember() } }
+        }
+    }()
 
-    @objc private func windowDidBecomeKey(_ notification: Notification) {
-        if currentEditor() != nil { Self.rememberInputMethod() }
-    }
-
-    @objc private func windowDidResignKey(_ notification: Notification) {
-        log.debug("Password window left")
-        Self.restoreInputMethod()
-    }
-
-    private static func rememberInputMethod() {
+    static func remember() {
+        _ = windowObservers
         guard previous == nil, let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
               !isRoman(current) else { return }
         previous = current
@@ -129,7 +166,7 @@ private final class Field: NSSecureTextField {
 
     /// Once focus has settled, so that from one password field to the next the
     /// Roman layout stays on. In the background macOS has put it back itself.
-    private static func restoreInputMethod() {
+    static func putBack() {
         Task { @MainActor in
             guard let previous else { return }
             guard NSApplication.shared.isActive, !passwordFieldHasFocus else {
@@ -143,8 +180,8 @@ private final class Field: NSSecureTextField {
 
     private static var passwordFieldHasFocus: Bool {
         guard let window = NSApplication.shared.keyWindow,
-              let editor = window.firstResponder as? NSTextView else { return false }
-        return (editor.delegate as? NSSecureTextField)?.window === window
+              let field = (window.firstResponder as? NSTextView)?.delegate as? NSTextField else { return false }
+        return (field is HiddenField || field is ShownField) && field.window === window
     }
 
     private static func id(_ source: TISInputSource) -> String {
