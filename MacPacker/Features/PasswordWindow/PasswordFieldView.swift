@@ -27,12 +27,21 @@ struct PasswordFieldView: View {
             }
             .textFieldStyle(.roundedBorder)
 
-            Button {
-                isRevealed.toggle()
-            } label: {
-                Image(systemName: isRevealed ? "eye.slash" : "eye")
-            }
-            .buttonStyle(.plain)
+            PasswordRevealButton(isRevealed: $isRevealed)
         }
+    }
+}
+
+/// The eye that shows a password as typed, and hides it again.
+struct PasswordRevealButton: View {
+    @Binding var isRevealed: Bool
+
+    var body: some View {
+        Button {
+            isRevealed.toggle()
+        } label: {
+            Image(systemName: isRevealed ? "eye.slash" : "eye")
+        }
+        .buttonStyle(.plain)
     }
 }

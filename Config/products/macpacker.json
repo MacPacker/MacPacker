@@ -82,6 +82,35 @@
             "issues": ["433"]
           },
           {
+            "type": "feat",
+            "title": {
+                "en": "Show the password in the save options",
+                "zh-Hans": "在保存选项中显示密码",
+                "fr": "Afficher le mot de passe dans les options d’enregistrement",
+                "de": "Passwort beim Sichern anzeigen",
+                "it": "Mostrare la password nelle opzioni di salvataggio",
+                "ja": "保存オプションでパスワードを表示",
+                "fa": "نمایش گذرواژه در گزینه‌های ذخیره",
+                "pl": "Wyświetlanie hasła w opcjach zapisu",
+                "pt-BR": "Mostrar a senha nas opções de salvamento",
+                "ru": "Показ пароля в параметрах сохранения",
+                "uk": "Показ пароля в параметрах збереження",
+                "es-MX": "Mostrar la contraseña en las opciones de guardado",
+                "ko": "저장 옵션에서 암호 보기",
+                "nl": "Wachtwoord tonen in de bewaaropties",
+                "tr": "Kaydetme seçeneklerinde parolayı gösterme",
+                "vi": "Hiện mật khẩu trong tùy chọn lưu",
+                "ar": "إظهار كلمة السر في خيارات الحفظ",
+                "ca": "Mostra la contrasenya a les opcions de desament",
+                "el": "Εμφάνιση συνθηματικού στις επιλογές αποθήκευσης",
+                "nb": "Vis passordet i lagringsvalgene",
+                "zh-TW": "在儲存選項中顯示密碼",
+                "hi": "सेव विकल्पों में पासवर्ड दिखाएँ",
+                "cs": "Zobrazení hesla v možnostech uložení"
+            },
+            "issues": ["447"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Files in a tar.gz inside an archive won't open",
