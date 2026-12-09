@@ -82,6 +82,35 @@
             "issues": ["433"]
           },
           {
+            "type": "feat",
+            "title": {
+                "en": "Show the password in the save options",
+                "zh-Hans": "在保存选项中显示密码",
+                "fr": "Afficher le mot de passe dans les options d’enregistrement",
+                "de": "Passwort beim Sichern anzeigen",
+                "it": "Mostrare la password nelle opzioni di salvataggio",
+                "ja": "保存オプションでパスワードを表示",
+                "fa": "نمایش گذرواژه در گزینه‌های ذخیره",
+                "pl": "Wyświetlanie hasła w opcjach zapisu",
+                "pt-BR": "Mostrar a senha nas opções de salvamento",
+                "ru": "Показ пароля в параметрах сохранения",
+                "uk": "Показ пароля в параметрах збереження",
+                "es-MX": "Mostrar la contraseña en las opciones de guardado",
+                "ko": "저장 옵션에서 암호 보기",
+                "nl": "Wachtwoord tonen in de bewaaropties",
+                "tr": "Kaydetme seçeneklerinde parolayı gösterme",
+                "vi": "Hiện mật khẩu trong tùy chọn lưu",
+                "ar": "إظهار كلمة السر في خيارات الحفظ",
+                "ca": "Mostra la contrasenya a les opcions de desament",
+                "el": "Εμφάνιση συνθηματικού στις επιλογές αποθήκευσης",
+                "nb": "Vis passordet i lagringsvalgene",
+                "zh-TW": "在儲存選項中顯示密碼",
+                "hi": "सेव विकल्पों में पासवर्ड दिखाएँ",
+                "cs": "Zobrazení hesla v možnostech uložení"
+            },
+            "issues": ["447"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Files in a tar.gz inside an archive won't open",
@@ -312,6 +341,35 @@
                 "cs": "Rozbalení na disky exFAT nebo FAT selže"
             },
             "issues": ["465"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Password fields don't switch to English input",
+                "zh-Hans": "密码栏不会切换到英文输入",
+                "fr": "Les champs de mot de passe ne passent pas en saisie anglaise",
+                "de": "Passwortfelder wechseln nicht zur englischen Eingabe",
+                "it": "I campi password non passano all’input inglese",
+                "ja": "パスワード欄が英字入力に切り替わらない",
+                "fa": "فیلدهای گذرواژه به ورودی انگلیسی تغییر نمی‌کنند",
+                "pl": "Pola hasła nie przełączają się na wprowadzanie po angielsku",
+                "pt-BR": "Campos de senha não mudam para entrada em inglês",
+                "ru": "Поля пароля не переключаются на английский ввод",
+                "uk": "Поля пароля не перемикаються на англійське введення",
+                "es-MX": "Los campos de contraseña no cambian a entrada en inglés",
+                "ko": "암호 필드가 영문 입력으로 전환되지 않음",
+                "nl": "Wachtwoordvelden schakelen niet over naar Engelse invoer",
+                "tr": "Parola alanları İngilizce girişe geçmiyor",
+                "vi": "Trường mật khẩu không chuyển sang nhập tiếng Anh",
+                "ar": "حقول كلمة السر لا تتحول إلى الإدخال بالإنجليزية",
+                "ca": "Els camps de contrasenya no canvien a l’entrada en anglès",
+                "el": "Τα πεδία συνθηματικού δεν αλλάζουν σε αγγλική εισαγωγή",
+                "nb": "Passordfelt bytter ikke til engelsk inndata",
+                "zh-TW": "密碼欄位不會切換為英文輸入",
+                "hi": "पासवर्ड फ़ील्ड अंग्रेज़ी इनपुट पर नहीं बदलते",
+                "cs": "Pole hesla se nepřepínají na anglický vstup"
+            },
+            "issues": ["447"]
           },
           {
             "type": "core",
