@@ -170,7 +170,7 @@ struct StatusBarView: View {
         case .needsPassword(let name):
             String(localized: .archiveDropNeedsPassword(name))
         case .opening(let name):
-            String(localized: .archiveDropOpening(name))
+            String(localized: .commonOpening)
         }
     }
 }

@@ -127,6 +127,11 @@ public class ArchiveState: ObservableObject {
     // Items currently selected by the user in the tree / table
     @Published public var selectedItems: [ArchiveItem] = []
 
+    /// Folders and archives inside to show open in the tree, outer ones
+    /// first: a launch asked for them (`-ExpandItem`, a path in
+    /// `-SelectItem`). The list opens them at its next reload, once.
+    public var itemsToShowOpen: [ArchiveItem] = []
+
     // Live filter over the whole archive. While non-empty, the table shows
     // every entry whose name matches instead of the current folder.
     @Published private(set) public var searchText: String = ""
@@ -673,7 +678,7 @@ extension ArchiveState {
                 case .processing(let progress, let activity):
                     switch activity {
                     case .buildingTree:
-                        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+                        updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
                     case .loadingEngine(_),
                          .engineLoaded(_, _),
                          .temporaryDirectoryCreated(_),
@@ -682,7 +687,7 @@ extension ArchiveState {
                          .splitFirstVolume(_),
                          .archiveURLLost(typeID: _),
                          .invalidArchiveType(typeID: _):
-                        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+                        updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
                     }
                     if let progress {
                         self.progress = Int(progress)
@@ -828,7 +833,7 @@ extension ArchiveState {
         isBusy = true
         addCancel = cancel
         updateStatus(.processing)
-        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+        updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
         var scan: FileScan?
         var failure: String?
         do {
@@ -1304,7 +1309,7 @@ extension ArchiveState {
         isBusy = true
         progress = 0
         updateStatus(.processing)
-        updateStatusText(String(localized: "archiveStatusSaving", defaultValue: "Saving", bundle: .main))
+        updateStatusText(String(localized: "commonSaving", defaultValue: "Saving", bundle: .main))
         log.notice("Saving archive", context: [
             "target": target.lastPathComponent,
             "changes": "\(diff.count)",
@@ -1475,7 +1480,7 @@ extension ArchiveState {
                 let statusTask = receiveStatusUpdates(from: stream)
                 defer { statusTask.cancel() }
                 
-                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+                updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
                 let loaderResult = try await archiveLoader.loadEntries(url: url)
                 // why does root have itself as child here?
                 if let tempDirectory = loaderResult.tempDirectory {
@@ -1528,7 +1533,7 @@ extension ArchiveState {
                     }
                 }
 
-                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+                updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
                 
                 try Task.checkCancellation()
                 
@@ -1958,7 +1963,7 @@ extension ArchiveState {
                 let statusTask = receiveStatusUpdates(from: stream)
                 defer { statusTask.cancel() }
                 
-                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+                updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
                 let loaderResult = try await archiveLoader.loadEntries(url: url)
                 // Stays with the engine that read it, like the archive around it.
                 // One of that archive's format keeps its pin: the pin is per
@@ -1985,7 +1990,7 @@ extension ArchiveState {
                 }
                 if navigating { self.selectedItem = archiveItem }
                 
-                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
+                updateStatusText(String(localized: "commonLoading", defaultValue: "Loading", bundle: .main))
                 
                 var loadedEntries = loaderResult.entries
                 if loaderResult.hasTree {
@@ -2646,6 +2651,24 @@ extension ArchiveState {
     public func pathUp(from item: ArchiveItem) -> [ArchiveItem] {
         sequence(first: item) { [entries] in $0.parent.flatMap { entries[$0] } }
             .prefix { $0.type != .root }
+    }
+
+    /// The entries a path names from the rows the list shows, one per name:
+    /// `"Raw Files.zip/DSC_0143.dng"` is the archive inside, then the file in
+    /// it. An archive inside on the way opens in place. Nil if a name isn't
+    /// there.
+    public func entries(along path: String) async throws -> [ArchiveItem]? {
+        var found: [ArchiveItem] = []
+        for name in path.split(separator: "/").map(String.init) {
+            var rows = childItems ?? []
+            if let last = found.last {
+                if last.type == .file, last.children == nil { try await openInPlace(item: last) }
+                rows = listedChildren(of: last)
+            }
+            guard let item = rows.first(where: { $0.name == name }) else { return nil }
+            found.append(item)
+        }
+        return found
     }
 
     /// The entry those names lead to from the top level, if it is there.

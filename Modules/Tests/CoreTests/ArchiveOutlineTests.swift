@@ -358,6 +358,49 @@ extension AllCoreTests {
             #expect(state.selectedItems.map(\.name) == ["top.txt"], "the selection is gone")
         }
 
+        /// `-ExpandItem` and a path in `-SelectItem`: a path names entries
+        /// from the rows shown down, and an archive inside on the way opens in
+        /// place, the window staying where it is.
+        @Test func aPathLeadsThroughAnArchiveInside() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            try Data("inside".utf8).write(to: source.appendingPathComponent("inside.txt"))
+            try run("/usr/bin/zip", ["inner.zip", "inside.txt"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", [outer.path, "inner.zip"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: outer)
+            try await state.openTask?.value
+
+            let found = try await state.entries(along: "inner.zip/inside.txt")
+
+            #expect(found?.map(\.name) == ["inner.zip", "inside.txt"])
+            #expect(state.selectedItem === state.root, "the window went into the archive")
+            #expect(try await state.entries(along: "inner.zip/missing.txt") == nil)
+        }
+
+        /// What a launch asks to show open opens at the next reload, outer
+        /// rows first, and only once: a row closed afterwards stays closed.
+        @Test func rowsALaunchAsksForOpenOnce() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let along = try #require(try await state.entries(along: "docs/sub"))
+
+            state.itemsToShowOpen = along
+            state.isReloadNeeded = true
+
+            #expect(try await eventually { along.allSatisfy(list.outlineView.isItemExpanded) }, "rows: \(names(list))")
+            #expect(names(list) == ["docs", "sub", "c.txt", "a.txt", "b.txt", "top.txt", "zeta.txt"])
+            #expect(state.itemsToShowOpen.isEmpty)
+            list.outlineView.collapseItem(along[0])
+            list.reload()
+            #expect(!list.outlineView.isItemExpanded(along[0]), "a row opened a second time")
+        }
+
         /// A file in a tar.gz inside the archive comes out for Quick Look. Its
         /// entries are the tar's, but were asked of the .tar.gz, which holds
         /// one entry: "Failed to read entry", and Space did nothing.

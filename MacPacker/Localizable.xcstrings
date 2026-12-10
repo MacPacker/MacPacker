@@ -20,7 +20,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Analysis"
+            "value": "Analýza archivu"
           }
         },
         "de": {
@@ -164,7 +164,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "A compression is still in progress"
+            "value": "Komprese stále probíhá"
           }
         },
         "de": {
@@ -308,7 +308,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "An extraction is still in progress"
+            "value": "Těžba stále probíhá"
           }
         },
         "de": {
@@ -596,7 +596,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitting stops the compression."
+            "value": "Ukončením se komprese zastaví."
           }
         },
         "de": {
@@ -740,7 +740,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitting now stops the extraction and may leave incomplete files at the destination."
+            "value": "Ukončení nyní zastaví extrakci a v cílovém umístění mohou zůstat neúplné soubory."
           }
         },
         "de": {
@@ -883,7 +883,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete the selected items from the archive"
+            "value": "Smazat vybrané položky z archivu"
           }
         },
         "de": {
@@ -1012,7 +1012,139 @@
       "comment": "Context menu of a file in the archive window, and the File menu: opens a copy of the file in the text editor chosen in Settings › General. %@ is that app's name, e.g. CotEditor or TextEdit. What is saved there comes back into the archive as an unsaved change.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten mit %@"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Edit with %@"
@@ -1615,7 +1747,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drop here to compress"
+            "value": "Přetáhněte sem pro kompresi"
           }
         },
         "de": {
@@ -1759,7 +1891,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress here"
+            "value": "Komprimovat zde"
           }
         },
         "de": {
@@ -2046,7 +2178,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add files or folders to the archive"
+            "value": "Přidání souborů nebo složek do archivu"
           }
         },
         "de": {
@@ -2190,7 +2322,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive info"
+            "value": "Informace o archivu"
           }
         },
         "de": {
@@ -2478,7 +2610,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change the password under Options…"
+            "value": "Změňte heslo v nabídce Možnosti…"
           }
         },
         "de": {
@@ -2622,7 +2754,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "A zip password can only use letters A–Z, digits, spaces and common symbols. 7z takes any password."
+            "value": "Heslo do zip může používat pouze písmena A–Z, číslice, mezery a běžné symboly. 7z akceptuje jakékoli heslo."
           }
         },
         "de": {
@@ -2766,7 +2898,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a new archive"
+            "value": "Vytvořit nový archiv"
           }
         },
         "de": {
@@ -2895,7 +3027,139 @@
       "comment": "Status bar, while a file is dragged over rows of an archive window that can't take it. The placeholder is the name of the archive that can't be written (a RAR, say, or an archive inside the archive), so nothing can be added there.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kann nicht geändert werden"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ can’t be changed"
@@ -2907,22 +3171,142 @@
       "comment": "Status bar, while a file is dragged over a locked archive inside the archive. The placeholder is that archive's file name. Dropping the file asks for the password, then adds the file to it.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ benötigt ein Passwort. Loslassen zur Eingabe."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ needs its password. Drop to enter it."
           }
-        }
-      }
-    },
-    "archiveDropOpening": {
-      "comment": "Status bar, while a file dragged over an archive inside the archive waits for that archive to be unpacked, so that it can open and take the file. The placeholder is its file name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
+        },
+        "es-mx": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opening %@…"
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
           }
         }
       }
@@ -2946,7 +3330,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose where to extract"
+            "value": "Vyberte, kam chcete extrahovat"
           }
         },
         "de": {
@@ -3234,7 +3618,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filename Encoding"
+            "value": "Kódování názvů souborů"
           }
         },
         "de": {
@@ -3378,7 +3762,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detect Automatically"
+            "value": "Automatická detekce"
           }
         },
         "de": {
@@ -3468,7 +3852,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detect Automatically"
+            "value": "Определить автоматически"
           }
         },
         "tr": {
@@ -3522,7 +3906,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "With AES-256, a zip password can be at most %lld characters long."
+            "value": "S AES-256 může mít heslo zip maximálně %lld znaků."
           }
         },
         "de": {
@@ -3678,7 +4062,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "ZipCrypto is easily broken. Pick it only for tools that cannot open AES-256."
+            "value": "ZipCrypto se snadno prolomí. Vyberte ho pouze pro nástroje, které neumí otevřít AES-256."
           }
         },
         "de": {
@@ -3822,7 +4206,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "the archive"
+            "value": "archiv"
           }
         },
         "de": {
@@ -3966,7 +4350,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dictionary size"
+            "value": "Velikost slovníku"
           }
         },
         "de": {
@@ -4254,7 +4638,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Don't split"
+            "value": "Nerozdělovat"
           }
         },
         "de": {
@@ -4398,7 +4782,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Encrypt file names"
+            "value": "Šifrovat názvy souborů"
           }
         },
         "de": {
@@ -4542,7 +4926,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "File names stay readable in a zip archive. 7z can encrypt them too."
+            "value": "Názvy souborů zůstávají v zip archivu čitelné. 7z je také umí šifrovat."
           }
         },
         "de": {
@@ -4686,7 +5070,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Encryption method"
+            "value": "Metoda šifrování"
           }
         },
         "de": {
@@ -4830,7 +5214,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave out Mac-specific data"
+            "value": "Vynechte data specifická pro Mac"
           }
         },
         "de": {
@@ -4944,7 +5328,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave out Mac-specific data"
+            "value": "排除 Mac 专有数据"
           }
         },
         "zh-TW": {
@@ -5118,7 +5502,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fast"
+            "value": "Rychle"
           }
         },
         "de": {
@@ -5262,7 +5646,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fastest"
+            "value": "Nejrychlejší"
           }
         },
         "de": {
@@ -5694,7 +6078,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Store"
+            "value": "Obchod"
           }
         },
         "de": {
@@ -5982,7 +6366,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Custom icons"
+            "value": "Vlastní ikony"
           }
         },
         "de": {
@@ -6126,7 +6510,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download addresses"
+            "value": "Stáhnout adresy"
           }
         },
         "de": {
@@ -6270,7 +6654,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": ".DS_Store files"
+            "value": ".DS_Store soubory"
           }
         },
         "de": {
@@ -6384,7 +6768,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": ".DS_Store files"
+            "value": ".DS_Store 文件"
           }
         },
         "zh-TW": {
@@ -6414,7 +6798,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resource forks and other extended attributes"
+            "value": "Rozvětvení zdrojů a další rozšířené atributy"
           }
         },
         "de": {
@@ -6558,7 +6942,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder tags"
+            "value": "tagy Finderu"
           }
         },
         "de": {
@@ -6702,7 +7086,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hidden flags"
+            "value": "Skryté vlajky"
           }
         },
         "de": {
@@ -6846,7 +7230,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "What is left out"
+            "value": "Co je vynecháno"
           }
         },
         "de": {
@@ -6990,7 +7374,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "._ files and __MACOSX folders"
+            "value": "Soubory ._ a složky __MACOSX"
           }
         },
         "de": {
@@ -7104,7 +7488,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "._ files and __MACOSX folders"
+            "value": "._ 文件和 __MACOSX 目录"
           }
         },
         "zh-TW": {
@@ -7278,7 +7662,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non-solid"
+            "value": "Archivace není plná"
           }
         },
         "de": {
@@ -7566,7 +7950,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solid"
+            "value": "Solidní"
           }
         },
         "de": {
@@ -7710,7 +8094,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solid block size"
+            "value": "Velikost pevného bloku"
           }
         },
         "de": {
@@ -7854,7 +8238,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Split into volumes"
+            "value": "Rozdělit na svazky"
           }
         },
         "de": {
@@ -7998,7 +8382,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Do you want to save the changes you made to “%@”?"
+            "value": "Chcete uložit provedené změny do „%@“?"
           }
         },
         "de": {
@@ -8286,7 +8670,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Word size"
+            "value": "Velikost slova"
           }
         },
         "de": {
@@ -8411,30 +8795,6 @@
         }
       }
     },
-    "archiveStatusLoading": {
-      "comment": "Status bar text while an archive is read",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading"
-          }
-        }
-      }
-    },
-    "archiveStatusSaving": {
-      "comment": "Status bar text while changes are saved into the archive",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saving"
-          }
-        }
-      }
-    },
     "archiveTestChecksumMismatch": {
       "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged.",
       "extractionState": "manual",
@@ -8454,7 +8814,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrong checksum"
+            "value": "Chybný kontrolní součet"
           }
         },
         "de": {
@@ -8544,7 +8904,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrong checksum"
+            "value": "Неверная контрольная сумма"
           }
         },
         "tr": {
@@ -8598,7 +8958,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damaged: %@"
+            "value": "Poškozeno: %@"
           }
         },
         "de": {
@@ -8688,7 +9048,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damaged: %@"
+            "value": "Повреждено: %@"
           }
         },
         "tr": {
@@ -8793,25 +9153,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Poškozeno: %lld soubor"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Poškozeno: %lld soubor"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld file"
+                  "value": "Poškozeno: %lld soubor"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Poškozeno: %lld soubor"
                 }
               }
             }
@@ -9099,25 +9459,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Повреждено: %@ файлов"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Повреждено: %@ файлов"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld file"
+                  "value": "Повреждено: %@ файл"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Повреждено: %@ файл"
                 }
               }
             }
@@ -9228,7 +9588,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "The archive ends early, so files may be missing."
+            "value": "Archiv končí dříve, takže soubory mohou chybět."
           }
         },
         "de": {
@@ -9372,7 +9732,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bez chyby"
+            "value": "Bez chyb"
           }
         },
         "de": {
@@ -9516,7 +9876,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't check: %@"
+            "value": "Nelze zkontrolovat: %@"
           }
         },
         "de": {
@@ -9711,25 +10071,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld files"
+                  "value": "Nelze zkontrolovat: soubor %lld"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld files"
+                  "value": "Nelze zkontrolovat: soubor %lld"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld file"
+                  "value": "Nelze zkontrolovat: soubor %lld"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld files"
+                  "value": "Nelze zkontrolovat: soubor %lld"
                 }
               }
             }
@@ -10146,7 +10506,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compression not supported"
+            "value": "Komprese není podporována"
           }
         },
         "de": {
@@ -10434,7 +10794,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name"
+            "value": "Jméno"
           }
         },
         "de": {
@@ -10578,7 +10938,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Packed Size"
+            "value": "Velikost balení"
           }
         },
         "de": {
@@ -11442,7 +11802,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add to archive..."
+            "value": "Přidat do archivu..."
           }
         },
         "de": {
@@ -12305,7 +12665,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress Contents of \"%@\""
+            "value": "Komprimovat obsah \"%@\""
           }
         },
         "de": {
@@ -12448,7 +12808,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to \"%@\""
+            "value": "Komprimovat na „%@“"
           }
         },
         "de": {
@@ -12592,7 +12952,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to \"%@\" for Windows"
+            "value": "Komprimovat do formátu „%@“ pro Windows"
           }
         },
         "de": {
@@ -13744,7 +14104,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "enabled"
+            "value": "povoleno"
           }
         },
         "de": {
@@ -13888,7 +14248,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract"
+            "value": "Extrahovat"
           }
         },
         "de": {
@@ -14032,7 +14392,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract archive"
+            "value": "Extrahovat archiv"
           }
         },
         "de": {
@@ -14176,7 +14536,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract Here"
+            "value": "Extrahovat zde"
           }
         },
         "de": {
@@ -14320,7 +14680,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract selected"
+            "value": "Extrahovat vybrané"
           }
         },
         "de": {
@@ -14463,7 +14823,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract to \"%@\""
+            "value": "Extrahovat do \"%@\""
           }
         },
         "de": {
@@ -14607,7 +14967,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extracting"
+            "value": "Extrakce"
           }
         },
         "de": {
@@ -14895,7 +15255,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grant Access"
+            "value": "Udělit přístup"
           }
         },
         "de": {
@@ -15039,7 +15399,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help with translation"
+            "value": "Pomoc s překladem"
           }
         },
         "de": {
@@ -15183,7 +15543,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legal Notice"
+            "value": "Právní upozornění"
           }
         },
         "de": {
@@ -15378,25 +15738,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld items"
+                  "value": "%lld položka"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld items"
+                  "value": "%lld položka"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld item"
+                  "value": "%lld položka"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld items"
+                  "value": "%lld položka"
                 }
               }
             }
@@ -15938,6 +16298,150 @@
         }
       }
     },
+    "commonLoading": {
+      "comment": "Status bar text while an archive is read",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laden"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        }
+      }
+    },
     "commonMore": {
       "comment": "The 'More' menu in the archive window",
       "extractionState": "manual",
@@ -16101,7 +16605,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Archive"
+            "value": "Nový archiv"
           }
         },
         "de": {
@@ -16245,7 +16749,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "New %@ Window"
+            "value": "Nové %@ okno"
           }
         },
         "de": {
@@ -16532,7 +17036,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Není nic vybráno"
+            "value": "Nic nevybráno"
           }
         },
         "de": {
@@ -16964,7 +17468,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Archive"
+            "value": "Otevřít archiv"
           }
         },
         "de": {
@@ -17107,7 +17611,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open %lld Archives"
+            "value": "Otevřít archivy %lld"
           }
         },
         "de": {
@@ -17228,6 +17732,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟 %lld 個壓縮檔"
+          }
+        }
+      }
+    },
+    "commonOpening": {
+      "comment": "Status bar, while a file dragged over an archive inside the archive waits for that archive to be unpacked, so that it can open and take the file. The placeholder is its file name.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جاري الفـتـح..."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S'està obrint..."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otevírání..."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne..."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Άνοιγμα..."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening..."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo..."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "درحال بازکردن.."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture..."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खोल रहा है..."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura in corso..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いています..."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여는 중..."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Openen..."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åpner …"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwieranie..."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A abrir..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открытие..."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açılıyor..."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриття..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang mở..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在打开..."
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在開啟..."
           }
         }
       }
@@ -17372,6 +18020,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "選項"
+          }
+        }
+      }
+    },
+    "commonOther": {
+      "comment": "Settings › General, last entry of the “Edit files with” menu: opens a panel to pick any app.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخرى…"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jiné…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen …"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro…"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre…"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altro…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere…"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andre…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inny…"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інше…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他…"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
           }
         }
       }
@@ -17524,7 +18316,139 @@
       "comment": "Follows the notice that an archive is password protected, where no password can be asked for: the Quick Look preview, and Finder's Extract Here",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne das Archiv in MacPacker um das Passwort einzugeben."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Open this archive in MacPacker to enter the password."
@@ -17551,7 +18475,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” is password protected."
+            "value": "„%@“ je chráněno heslem."
           }
         },
         "de": {
@@ -17983,7 +18907,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quick Compress"
+            "value": "Rychlá komprese"
           }
         },
         "de": {
@@ -18127,7 +19051,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quick Compress Window"
+            "value": "Okno rychlé komprese"
           }
         },
         "de": {
@@ -18684,6 +19608,150 @@
         }
       }
     },
+    "commonSaving": {
+      "comment": "Status bar text while changes are saved into the archive",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        }
+      }
+    },
     "commonSelectedCount": {
       "comment": "A label at the bottom of the status bar view that shows how many items are currently selected. The argument is the number of selected items.",
       "extractionState": "manual",
@@ -18754,25 +19822,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld selected"
+                  "value": "Vybráno %lld"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld selected"
+                  "value": "Vybráno %lld"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld selected"
+                  "value": "Vybráno %lld"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld selected"
+                  "value": "Vybráno %lld"
                 }
               }
             }
@@ -19189,7 +20257,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings..."
+            "value": "Nastavení..."
           }
         },
         "de": {
@@ -19765,7 +20833,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kontrola"
+            "value": "Testování"
           }
         },
         "de": {
@@ -19909,7 +20977,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Top"
+            "value": "Nahoře"
           }
         },
         "de": {
@@ -20197,7 +21265,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "What's new"
+            "value": "Co je nového"
           }
         },
         "de": {
@@ -20341,7 +21409,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contact us"
+            "value": "Kontaktujte nás"
           }
         },
         "de": {
@@ -20485,7 +21553,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "... raise a Bug"
+            "value": "... nahlásit chybu"
           }
         },
         "de": {
@@ -20629,7 +21697,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "... send a mail to %@"
+            "value": "... poslat mail na %@"
           }
         },
         "de": {
@@ -20773,7 +21841,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "... request a Feature"
+            "value": "... požádat o funkci"
           }
         },
         "de": {
@@ -20917,7 +21985,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go here to ..."
+            "value": "Jděte sem na..."
           }
         },
         "de": {
@@ -21205,7 +22273,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not open archive"
+            "value": "Nepodařilo se otevřít archiv"
           }
         },
         "de": {
@@ -21349,7 +22417,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "That password is incorrect. Try again."
+            "value": "Toto heslo není správné. Zkuste to znovu."
           }
         },
         "de": {
@@ -21637,7 +22705,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not save archive"
+            "value": "Archiv se nepodařilo uložit"
           }
         },
         "de": {
@@ -21781,7 +22849,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled - no access to that folder"
+            "value": "Zrušeno - k dané složce není přístup"
           }
         },
         "de": {
@@ -21925,7 +22993,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave a review in the App Store"
+            "value": "Zanechte recenzi v App Storu"
           }
         },
         "de": {
@@ -22357,7 +23425,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review"
+            "value": "Recenze"
           }
         },
         "de": {
@@ -22501,7 +23569,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send a smile"
+            "value": "Pošlete úsměv"
           }
         },
         "de": {
@@ -22645,7 +23713,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Star"
+            "value": "Dát hvězdičku"
           }
         },
         "de": {
@@ -22789,7 +23857,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Star the repository on GitHub"
+            "value": "Označit repozitář hvězdičkou na GitHubu"
           }
         },
         "de": {
@@ -23077,7 +24145,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guides & documentation"
+            "value": "Průvodci a dokumentace"
           }
         },
         "de": {
@@ -23221,7 +24289,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Learn to use %@"
+            "value": "Naučte se používat %@"
           }
         },
         "de": {
@@ -23365,7 +24433,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "No recent archives."
+            "value": "Žádné nedávné archivy."
           }
         },
         "de": {
@@ -23797,7 +24865,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ needs access to %@"
+            "value": "%@ potřebuje přístup k %@"
           }
         },
         "de": {
@@ -23941,7 +25009,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "About"
+            "value": "O"
           }
         },
         "de": {
@@ -24085,7 +25153,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access granted"
+            "value": "Přístup udělen"
           }
         },
         "de": {
@@ -24373,7 +25441,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Analyze Archive…"
+            "value": "Analyzovat archiv…"
           }
         },
         "de": {
@@ -24517,7 +25585,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Formats"
+            "value": "Formaty archivů"
           }
         },
         "de": {
@@ -24661,7 +25729,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatic engine selection"
+            "value": "Automatický výběr motoru"
           }
         },
         "de": {
@@ -24805,7 +25873,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "MacPacker chooses the engine for each archive, and tries another one if the first can't read it. Turn this off to choose engines yourself."
+            "value": "MacPacker vybere engine pro každý archiv a pokud ho ten první nedokáže přečíst, zkusí jiný. Vypněte tuto možnost, abyste si enginy mohli vybrat sami."
           }
         },
         "de": {
@@ -24949,7 +26017,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatically check for updates"
+            "value": "Automaticky kontrolovat aktualizace"
           }
         },
         "de": {
@@ -25093,7 +26161,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Breadcrumb position"
+            "value": "Pozice cesty k aktuální složce"
           }
         },
         "de": {
@@ -25237,7 +26305,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache"
+            "value": "Mezipaměť"
           }
         },
         "de": {
@@ -25381,7 +26449,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear cache"
+            "value": "Vymazat mezipaměť"
           }
         },
         "de": {
@@ -25525,7 +26593,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clears all content from the cache"
+            "value": "Vymaže veškerý obsah z mezipaměti"
           }
         },
         "de": {
@@ -25813,7 +26881,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress each item separately"
+            "value": "Komprimujte každou položku zvlášť"
           }
         },
         "de": {
@@ -25957,7 +27025,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress a folder’s contents"
+            "value": "Komprimace obsahu složky"
           }
         },
         "de": {
@@ -26101,7 +27169,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to 7z"
+            "value": "Komprimovat na 7z"
           }
         },
         "de": {
@@ -26245,7 +27313,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to zip"
+            "value": "Komprimovat do zipu"
           }
         },
         "de": {
@@ -26389,7 +27457,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to zip with date and time"
+            "value": "Komprimovat do zip formátu s datem a časem"
           }
         },
         "de": {
@@ -26533,7 +27601,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to zip for Windows"
+            "value": "Komprimovat do zip formátu pro Windows"
           }
         },
         "de": {
@@ -26821,7 +27889,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "To make MacPacker the default for a file type: Right-click a file → 'Get Info' → choose MacPacker under 'Open with:' → click 'Change All…' to apply it to all similar archives."
+            "value": "Chcete-li nastavit MacPacker jako výchozí pro daný typ souboru: Klikněte pravým tlačítkem myši na soubor → „Informace“ → v nabídce „Otevřít v aplikaci“ vyberte MacPacker → klikněte na „Změnit vše…“ a aplikujte jej na všechny podobné archivy."
           }
         },
         "de": {
@@ -26965,7 +28033,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Default status & engine settings"
+            "value": "Výchozí stav a nastavení enginu"
           }
         },
         "de": {
@@ -27094,22 +28162,142 @@
       "comment": "Settings › General: label of the menu that picks the app “Edit with …” opens a file of the archive in.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien bearbeiten mit"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Edit files with"
           }
-        }
-      }
-    },
-    "settingsEditorOther": {
-      "comment": "Settings › General, last entry of the “Edit files with” menu: opens a panel to pick any app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
+        },
+        "es-mx": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other…"
+            "value": "Edit files with"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
           }
         }
       }
@@ -27133,7 +28321,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edits archives, not only opens them"
+            "value": "Upravuje archivy, nejen je otevírá"
           }
         },
         "de": {
@@ -27277,7 +28465,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Engine"
+            "value": "Modul"
           }
         },
         "de": {
@@ -27421,7 +28609,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "MacPacker includes several archive engines. The default is recommended; alternative engines can help with format-specific problems. Keep in mind that engine support varies by format."
+            "value": "MacPacker obsahuje několik archivačních modulů. Doporučuje se výchozí nastavení; alternativní moduly mohou pomoci s problémy specifickými pro daný formát. Mějte na paměti, že podpora modulů se liší v závislosti na formátu."
           }
         },
         "de": {
@@ -27709,7 +28897,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extensions"
+            "value": "Rozšíření"
           }
         },
         "de": {
@@ -27853,7 +29041,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "External volumes"
+            "value": "Externí svazky"
           }
         },
         "de": {
@@ -27997,7 +29185,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Covers USB drives, memory cards and network shares, which appear in /Volumes."
+            "value": "Zahrnuje USB disky, paměťové karty a síťové sdílené složky, které se zobrazují v adresáři /Svazky."
           }
         },
         "de": {
@@ -28141,7 +29329,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract archives on open"
+            "value": "Extrahování archivů při otevírání"
           }
         },
         "de": {
@@ -28285,7 +29473,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract To…"
+            "value": "Extrahovat do…"
           }
         },
         "de": {
@@ -28429,7 +29617,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract to folder"
+            "value": "Extrahovat do složky"
           }
         },
         "de": {
@@ -28717,7 +29905,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "File provider extension"
+            "value": "Přípona poskytovatele souborů"
           }
         },
         "de": {
@@ -28861,7 +30049,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder Toolbar Icon"
+            "value": "Ikona panelu nástrojů Finder"
           }
         },
         "de": {
@@ -29005,7 +30193,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS lets %@ open and write files only where you allow it, which is why a folder-access panel shows up now and then. A grant covers everything inside the folder you pick, so allowing these two puts an end to the asking."
+            "value": "macOS umožňuje %@ otevírat a zapisovat soubory pouze tam, kde to povolíte, a proto se čas od času zobrazí panel pro přístup ke složkám. Povolení se vztahuje na vše uvnitř vybrané složky, takže povolením těchto dvou možností se už nemusíte ptát."
           }
         },
         "de": {
@@ -29293,7 +30481,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Home folder"
+            "value": "Domovská složka"
           }
         },
         "de": {
@@ -29437,7 +30625,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Covers the Desktop, Documents, Downloads and everything else in your home folder."
+            "value": "Zahrnuje Plochu, Dokumenty, Stažené soubory a vše ostatní ve vaší domovské složce."
           }
         },
         "de": {
@@ -29581,7 +30769,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "How to set %@ as default?"
+            "value": "Jak nastavit %@ jako výchozí?"
           }
         },
         "de": {
@@ -29725,7 +30913,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Include Beta updates"
+            "value": "Zahrnout beta aktualizace"
           }
         },
         "de": {
@@ -29869,7 +31057,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Info on Engines"
+            "value": "Informace o modulech"
           }
         },
         "de": {
@@ -30157,7 +31345,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set MacPacker as the default app"
+            "value": "Nastavit MacPacker jako výchozí aplikaci"
           }
         },
         "de": {
@@ -30301,7 +31489,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manage in System Settings"
+            "value": "Spravovat v nastavení systému"
           }
         },
         "de": {
@@ -30445,7 +31633,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nest actions in a submenu"
+            "value": "Vnoření akcí do podnabídky"
           }
         },
         "de": {
@@ -30589,7 +31777,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open cache directory"
+            "value": "Otevřít adresář mezipaměti"
           }
         },
         "de": {
@@ -30733,7 +31921,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Quick Look cache"
+            "value": "Otevřít mezipaměť Rychlého pohledu"
           }
         },
         "de": {
@@ -30877,7 +32065,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quit on last window closed"
+            "value": "Ukončit při posledním zavřeném okně"
           }
         },
         "de": {
@@ -31021,7 +32209,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember recent archives"
+            "value": "Zapamatovat si nedávné archivy"
           }
         },
         "de": {
@@ -31165,7 +32353,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show application support folder"
+            "value": "Zobrazit složku podpory aplikací"
           }
         },
         "de": {
@@ -31309,7 +32497,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show hidden files"
+            "value": "Zobrazit skryté soubory"
           }
         },
         "de": {
@@ -31597,7 +32785,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Smart extraction"
+            "value": "Inteligentní extrakce"
           }
         },
         "de": {
@@ -31726,10 +32914,142 @@
       "comment": "Title of the Settings tab where people donate to the app's development",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادعم المشروع"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dona suport"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podpořit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterstützen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Υποστήριξε"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Support"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoyar"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمایت مالی"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soutenir"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहयोग करें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostieni"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支援する"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "후원하기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steunen"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Støtt"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wesprzyj"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoiar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержать"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destek ol"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримати"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ủng hộ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "赞助"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "贊助"
           }
         }
       }
@@ -31753,7 +33073,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colored"
+            "value": "Barevný"
           }
         },
         "de": {
@@ -31897,7 +33217,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies after Finder restarts."
+            "value": "Platí po restartu Finderu."
           }
         },
         "de": {
@@ -32170,7 +33490,139 @@
       "comment": "Checkbox in Settings › Support (App Store version): while the yearly support runs, a coffee mug shows in the archive window's status bar as a thank-you",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaffee-Symbol in der Statusleiste"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Coffee badge in the status bar"
@@ -32182,7 +33634,139 @@
       "comment": "Accessibility label of the stepper that picks how many coffees to donate at once in Settings › Support (App Store version)",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzahl der Kaffees"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Number of coffees"
@@ -32194,7 +33778,139 @@
       "comment": "Intro at the top of Settings › Support. %@ is the app's name, MacPacker",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist für alle kostenlos. Du kannst die Weiterentwicklung mit einer Tasse Kaffee unterstützen."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ is free for everyone. You can support its development with a coffee."
@@ -32206,10 +33922,142 @@
       "comment": "Link in Settings › Support (App Store version) to the App Store page where the yearly support is changed or canceled",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة الاشتراكات"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestiona la subscripció"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spravovat předplatné"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abonnement verwalten"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Διαχείριση συνδρομής"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Manage Subscription"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrar suscripción"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Subscription"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gérer l’abonnement"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सब्सक्रिप्शन प्रबंधित करें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestisci abbonamento"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブスクリプションを管理"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구독 관리"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beheer abonnement"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrer abonnement"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zarządzaj subskrypcją"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerenciar Assinatura"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управлять подпиской"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abonelikleri Yönet"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Керувати підпискою"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quản lý đăng ký"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理订阅"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理訂閱項目"
           }
         }
       }
@@ -32218,7 +34066,139 @@
       "comment": "Item in the app menu, below About, that opens the Support tab of Settings, where people donate. %@ is the app name.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ unterstützen..."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Support %@…"
@@ -32230,7 +34210,139 @@
       "comment": "Heading above the one-time donation in Settings › Support (App Store version): coffees bought once, any number at a time",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmalige Unterstützung"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "One-time support"
@@ -32242,10 +34354,142 @@
       "comment": "Button that starts the yearly support. %@ is the price, for example $19.99.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / سنة"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / any"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / rok"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / Jahr"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / έτος"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ / year"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / año"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / سال"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / an"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / वर्ष"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / anno"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 年"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 년"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / jaar"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / år"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / rok"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / ano"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / год"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / yıl"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / рік"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / năm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 年"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 年"
           }
         }
       }
@@ -32254,10 +34498,142 @@
       "comment": "Button in Settings › Support (App Store version) that brings back a yearly support bought on another Mac or before a reinstall. Use Apple's own term for Restore Purchases",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة المشتريات"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar les compres"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obnovit nákupy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einkäufe wiederherstellen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Επαναφορά αγορών"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Restore Purchases"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar las compras"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Purchases"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurer les achats"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Purchases"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripristina acquisti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購入を復元"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구매 복원"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstel aankopen"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gjenopprett kjøp"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć zakupy"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar Compras"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить покупки"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satın alınanları geri yükle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відновити покупки"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khôi phục mua hàng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复购买"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復購買"
           }
         }
       }
@@ -32266,7 +34642,139 @@
       "comment": "Shown in Settings › Support (App Store version) instead of the donations when they could not be loaded, for example without internet",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der App Store ist nicht erreichbar."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "The App Store can't be reached."
@@ -32278,10 +34786,142 @@
       "comment": "Shown in Settings › Support after a donation, and as the tooltip of the coffee mug in the status bar while the yearly support runs",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكرًا لك!"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gràcies!"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Děkuji!"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vielen Dank!"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ευχαριστώ!"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Thank you!"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Gracias!"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سپاسگزارم!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merci !"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "धन्यवाद!"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grazie!"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ありがとうございます！"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "감사합니다!"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedankt!"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takk!"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dziękuję!"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obrigado!"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спасибо!"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teşekkürler!"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дякуємо!"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảm ơn!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "谢谢！"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "謝謝！"
           }
         }
       }
@@ -32290,7 +34930,139 @@
       "comment": "Heading above the yearly subscription in Settings › Support (App Store version): a donation renewed every year that unlocks nothing",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jährliche Unterstützung"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Yearly support"
@@ -32317,7 +35089,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check for Updates…"
+            "value": "Zkontrolovat aktualizace…"
           }
         },
         "de": {
@@ -32461,7 +35233,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changelog"
+            "value": "Seznam změn"
           }
         },
         "de": {
@@ -32605,7 +35377,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coming next"
+            "value": "Další na řadě"
           }
         },
         "de": {
@@ -32749,7 +35521,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Připojit se k Discordu"
+            "value": "Připojit se do Discordu"
           }
         },
         "de": {
@@ -32893,7 +35665,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Release highlights"
+            "value": "Hlavní body vydání"
           }
         },
         "de": {
@@ -33037,7 +35809,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support %@"
+            "value": "Podpora %@"
           }
         },
         "de": {
@@ -33181,7 +35953,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your donation supports ongoing development."
+            "value": "Váš dar podporuje neustálý rozvoj."
           }
         },
         "de": {
@@ -33325,7 +36097,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help keep %@ growing"
+            "value": "Pomozte udržet růst %@"
           }
         },
         "de": {
@@ -33613,7 +36385,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "View all changes"
+            "value": "Zobrazit všechny změny"
           }
         },
         "de": {
