@@ -44,6 +44,19 @@ public final class ArchiveSaveOptions: ObservableObject {
         case tooLong
     }
 
+    /// What the panel notes under the password.
+    public enum PasswordNote: Equatable, Sendable {
+        /// Something is wrong with the password; the save waits for it.
+        case problem(PasswordProblem)
+        /// ZipCrypto is easily broken.
+        case zipCryptoIsWeak
+        /// A zip lists its file names in the clear; 7z can encrypt them too.
+        case zipNamesStayReadable
+        /// Archive Utility and Windows Explorer open no encrypted 7z, whoever
+        /// wrote it: the libarchive they read 7z with has no 7z AES (#463).
+        case builtInToolsCannotOpen
+    }
+
     /// Where a set of options is kept, and when.
     public enum Storage: Sendable {
         /// Remembered when a save goes ahead.
@@ -142,6 +155,16 @@ public final class ArchiveSaveOptions: ObservableObject {
               !CompressionOptions.isValidZipPassword(password, encryption: encryption) else { return nil }
         let ascii = password.unicodeScalars.allSatisfy { (0x20...0x7F).contains($0.value) }
         return ascii ? .tooLong : .notASCII
+    }
+
+    /// The note under the password, if any. A problem comes first.
+    public var passwordNote: PasswordNote? {
+        if let passwordProblem { return .problem(passwordProblem) }
+        guard !password.isEmpty else { return nil }
+        switch format {
+        case .zip: return encryption == .zipCrypto ? .zipCryptoIsWeak : .zipNamesStayReadable
+        case .sevenZ: return .builtInToolsCannotOpen
+        }
     }
 
     public var canSave: Bool { passwordProblem == nil }

@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import Swift7zip
 import SwiftUI
@@ -86,6 +87,8 @@ struct SaveOptionsRows: View {
     var showsFormat = true
     /// One switch for every way of compressing, the same as in Settings.
     @AppStorage(Keys.excludeMacData) private var excludeMacData = false
+    /// The eye beside the password shows both fields as typed.
+    @State private var showsPassword = false
 
     private let fieldWidth: CGFloat = 170
 
@@ -114,16 +117,18 @@ struct SaveOptionsRows: View {
             Divider()
 
             row(Text(.commonPassword)) {
-                SecureField(text: $options.password) { EmptyView() }
-                    .labelsHidden()
-                    .frame(width: fieldWidth)
-                    .accessibilityIdentifier("saveOptions.password")
+                HStack(spacing: 6) {
+                    passwordField($options.password, id: "saveOptions.password")
+                    PasswordRevealButton(isRevealed: $showsPassword)
+                        .accessibilityIdentifier("saveOptions.showPassword")
+                }
             }
             row(Text(.archiveSavePasswordVerify)) {
-                SecureField(text: $options.passwordConfirmation) { EmptyView() }
-                    .labelsHidden()
-                    .frame(width: fieldWidth)
-                    .accessibilityIdentifier("saveOptions.passwordVerify")
+                HStack(spacing: 6) {
+                    passwordField($options.passwordConfirmation, id: "saveOptions.passwordVerify")
+                    // as wide as the eye above, so that the fields line up
+                    PasswordRevealButton(isRevealed: $showsPassword).hidden()
+                }
             }
             // zip can still use ZipCrypto for old tools; 7z is AES-256 only
             if options.encryptions.count > 1 {
@@ -187,6 +192,14 @@ struct SaveOptionsRows: View {
         }
     }
 
+    /// Dots, or the password as typed once the eye shows it.
+    private func passwordField(_ text: Binding<String>, id: String) -> some View {
+        // not SwiftUI's fields: they leave input methods on (#447)
+        SecureTextField(text: text, isRevealed: showsPassword)
+            .frame(width: fieldWidth)
+            .accessibilityIdentifier(id)
+    }
+
     /// Label left, control right, so every value sits in the same column.
     @ViewBuilder
     private func row<Control: View>(_ label: Text, @ViewBuilder _ control: () -> Control) -> some View {
@@ -198,15 +211,18 @@ struct SaveOptionsRows: View {
     }
 
     @ViewBuilder private var encryptionNote: some View {
-        if let problem = options.passwordProblem {
+        switch options.passwordNote {
+        case .problem(let problem):
             note(Text(verbatim: problem.message), red: true)
                 .accessibilityIdentifier("saveOptions.problem")
-        } else if !options.password.isEmpty && options.format == .zip {
-            if options.encryption == .zipCrypto {
-                note(Text(.archivePasswordZipCryptoWarning))
-            } else {
-                note(Text(.archiveSaveEncryptFileNamesHint))
-            }
+        case .zipCryptoIsWeak:
+            note(Text(.archivePasswordZipCryptoWarning))
+        case .zipNamesStayReadable:
+            note(Text(.archiveSaveEncryptFileNamesHint))
+        case .builtInToolsCannotOpen:
+            note(Text(.archivePasswordSevenZipBuiltInToolsHint))
+        case nil:
+            EmptyView()
         }
     }
 

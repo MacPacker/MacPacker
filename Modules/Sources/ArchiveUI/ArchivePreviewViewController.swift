@@ -114,6 +114,26 @@ public final class ArchivePreviewViewController: NSViewController {
         view = container
     }
 
+    /// Lets clicks reach the preview as soon as the button is released (#451).
+    ///
+    /// Quick Look puts the preview into a view of its own, whose two-click
+    /// recognizer opens the file in its default app. AppKit's recognizers hold
+    /// every click until they fail, so on macOS 15 and 26 a row was selected
+    /// only once the double-click interval had passed. Quick Look's double
+    /// click still works with the clicks passed on.
+    ///
+    /// Called by the Quick Look extension once its view is on screen. It sets
+    /// `view = preview.view`, so AppKit tells it, not this controller, that the
+    /// view appeared.
+    public func letClicksThrough() {
+        for ancestor in sequence(first: view, next: \.superview) {
+            for case let click as NSClickGestureRecognizer in ancestor.gestureRecognizers
+            where click.numberOfClicksRequired == 2 {
+                click.delaysPrimaryMouseButtonEvents = false
+            }
+        }
+    }
+
     /// Loads `url` as an archive and shows its contents.
     ///
     /// Returns once the preview has something to show — the loaded archive, an

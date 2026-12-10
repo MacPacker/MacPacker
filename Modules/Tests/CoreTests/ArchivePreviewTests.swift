@@ -96,4 +96,26 @@ extension AllCoreTests {
             #expect(controller.message == nil, "\(controller.message ?? "")")
         }
     }
+
+    /// Needs no archive, so it is outside the suite above, which skips without them.
+    @MainActor struct QuickLookClickTests {
+
+        /// #451. Quick Look's two-click recognizer sits above the preview. Left
+        /// as AppKit makes it, it holds every click for the double-click interval.
+        @Test func quickLooksDoubleClickDoesNotHoldClicks() {
+            let quickLook = NSView()
+            let doubleClick = NSClickGestureRecognizer()
+            doubleClick.numberOfClicksRequired = 2
+            let drag = NSPanGestureRecognizer()
+            quickLook.addGestureRecognizer(doubleClick)
+            quickLook.addGestureRecognizer(drag)
+
+            let preview = ArchivePreviewViewController()
+            quickLook.addSubview(preview.view)
+            preview.letClicksThrough()
+
+            #expect(!doubleClick.delaysPrimaryMouseButtonEvents)
+            #expect(drag.delaysPrimaryMouseButtonEvents, "Quick Look's drag recognizer stays as it was")
+        }
+    }
 }

@@ -4031,6 +4031,18 @@
         }
       }
     },
+    "archivePasswordSevenZipBuiltInToolsHint": {
+      "comment": "Footer under the archive password when 7z is picked. Archive Utility is the Mac’s built-in archive app: use the name Apple gives it in this language. Windows Explorer is the file manager of Windows: keep Windows in its name, so it is clear which system is meant. 7z stays as it is.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        }
+      }
+    },
     "archivePasswordZipCryptoWarning": {
       "comment": "Footer under the archive password when the weak ZipCrypto is picked",
       "extractionState": "manual",

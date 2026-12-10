@@ -17,6 +17,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <copyfile.h>
+#include <removefile.h>
 #include <sys/xattr.h>
 #include <utility>
 #include <cerrno>
@@ -553,6 +554,12 @@ public:
           _password(password), _hasPassword(hasPassword),
           _progress(progress), _progressContext(progressContext) {}
 
+    ~CExtractCallback() {
+        // Empty after a full run; whatever an aborted one wrote aside goes too.
+        if (!_asideDir.empty())
+            removefile(_asideDir.c_str(), nullptr, REMOVEFILE_RECURSIVE);
+    }
+
     // IProgress — forwards 7-Zip's byte counters to the bridge consumer.
     // Returning E_ABORT from SetCompleted cancels the whole extraction.
     Z7_COM7F_IMF(SetTotal(UInt64 total)) {
@@ -594,11 +601,15 @@ public:
     bool testing = false;
     bool passwordProven = false;
     /// Extracted files whose name starts with "._", i.e. candidate AppleDouble
-    /// sidecars. They cannot be resolved as they arrive: a sidecar may be stored
-    /// before the entry it describes, and `._x` sorts before `x`, so that is the
-    /// order an archiver walking a directory tends to produce. finishExtract()
-    /// drains this once every entry is on disk.
-    std::vector<std::string> appleDoubleSidecars;
+    /// sidecars: each as written aside, and the path the archive gives it. Never
+    /// written to that path: a volume without native extended attributes (exFAT,
+    /// FAT, some SMB shares) keeps every file's attributes in a `._` file beside
+    /// it, under the very name a sidecar has, and the sidecar could not be
+    /// created there (#465). They cannot be resolved as they arrive: a sidecar
+    /// may be stored before the entry it describes, and `._x` sorts before `x`,
+    /// so that is the order an archiver walking a directory tends to produce.
+    /// foldSidecars() drains this once every entry is on disk.
+    std::vector<std::pair<std::string, std::string>> appleDoubleSidecars;
     /// Every path this extraction created -- files as they finish, directories as
     /// they are made. A sidecar is only ever folded into one of these. The
     /// destination is not always empty: "Extract here" writes straight into a
@@ -613,7 +624,7 @@ public:
     /// the directory's own contents.
     std::vector<std::pair<std::string, EntryTime>> directoryTimes;
 
-    std::string destDir() const { return std::string(_destDir.Ptr(), (size_t)_destDir.Len()); }
+    void foldSidecars();
 
 private:
     /// Creates `dir` and records the levels that did not exist beforehand.
@@ -621,6 +632,13 @@ private:
     /// already there, so only a probe before the call can tell ours from the
     /// user's.
     void createDirsRecordingNew(const FString &dir);
+
+    /// Where sidecars are written aside: a folder of its own in the temporary
+    /// folder, made for the first one. Not in the destination, whose volume may
+    /// keep `._` names for itself.
+    std::string _asideDir;
+    unsigned _asideCount = 0;
+    std::string _currentAsideFor;    // the archive's path of a sidecar written aside
 
     IInArchive *_archive;
     UString _sourceName;  // names an entry without a path, see entryPath()
@@ -640,6 +658,9 @@ private:
     UInt64 _total = 0;
 };
 
+static std::string appleDoubleTargetPath(const std::string &path, size_t rootLen);
+static bool inSequesteredMirror(const std::string &path, size_t rootLen);
+
 Z7_COM7F_IMF(CExtractCallback::GetStream(
     UInt32 index, ISequentialOutStream **outStream, Int32 askExtractMode))
 {
@@ -649,6 +670,7 @@ Z7_COM7F_IMF(CExtractCallback::GetStream(
     // fills these in below for an actually-extracted file.
     _currentIndex = index;
     _currentFilePath.Empty();
+    _currentAsideFor.clear();
     _currentMode = 0;
     _currentTime = EntryTime();
     _currentIsSymlink = false;
@@ -701,7 +723,15 @@ Z7_COM7F_IMF(CExtractCallback::GetStream(
     fullPath += FCHAR_PATH_SEPARATOR;
     fullPath += us2fs(safePath);
 
+    const std::string path(fullPath.Ptr(), (size_t)fullPath.Len());
+    const size_t rootLen = (size_t)_destDir.Len();
+
     if (isDir) {
+        // The `__MACOSX/` mirror holds nothing but sidecars, and those are
+        // written aside (below): its folders are not needed.
+        if (inSequesteredMirror(path, rootLen))
+            return S_OK;
+
         createDirsRecordingNew(fullPath);
 
         // Only a directory this extraction actually created gets the archive's
@@ -709,26 +739,10 @@ Z7_COM7F_IMF(CExtractCallback::GetStream(
         // a folder of the user's own files -- and createDirsRecordingNew records
         // exactly the levels that did not exist beforehand, so membership is the
         // answer to "was this ours to stamp".
-        const std::string created(fullPath.Ptr(), (size_t)fullPath.Len());
-        if (extractedPaths.count(created) != 0)
-            directoryTimes.emplace_back(created, readEntryTime(_archive, index));
+        if (extractedPaths.count(path) != 0)
+            directoryTimes.emplace_back(path, readEntryTime(_archive, index));
 
         return S_OK;
-    }
-
-    // Create parent directory
-    int slashPos = (int)fullPath.ReverseFind_PathSepar();
-    if (slashPos >= 0) {
-        FString parentDir = fullPath.Left((unsigned)slashPos);
-        createDirsRecordingNew(parentDir);
-    }
-
-    auto *outFileStreamSpec = new COutFileStream;
-    CMyComPtr<ISequentialOutStream> outStreamRef(outFileStreamSpec);
-
-    if (!outFileStreamSpec->Create_ALWAYS(fullPath)) {
-        errorMessage = "Failed to create output file";
-        return E_FAIL;
     }
 
     // Capture the entry's POSIX mode so SetOperationResult can restore the exec
@@ -737,7 +751,38 @@ Z7_COM7F_IMF(CExtractCallback::GetStream(
     _currentMode = readEntryUnixMode(_archive, index);
     _currentIsSymlink = S_ISLNK(_currentMode);
     _currentTime = readEntryTime(_archive, index);
-    _currentFilePath = fullPath;
+
+    // A candidate sidecar goes aside, see appleDoubleSidecars; anything else to
+    // its path, under the parent it needs.
+    FString writePath = fullPath;
+    if (!_currentIsSymlink && !appleDoubleTargetPath(path, rootLen).empty()) {
+        if (_asideDir.empty()) {
+            const char *tmp = getenv("TMPDIR");
+            std::string dir = (tmp && *tmp) ? tmp : "/tmp";
+            dir += "/MacPacker-XXXXXX";
+            if (!mkdtemp(&dir[0])) {
+                errorMessage = "Failed to create output file";
+                return E_FAIL;
+            }
+            _asideDir = dir;
+        }
+        writePath = (_asideDir + "/" + std::to_string(++_asideCount)).c_str();
+        _currentAsideFor = path;
+    } else {
+        int slashPos = (int)fullPath.ReverseFind_PathSepar();
+        if (slashPos >= 0)
+            createDirsRecordingNew(fullPath.Left((unsigned)slashPos));
+    }
+
+    auto *outFileStreamSpec = new COutFileStream;
+    CMyComPtr<ISequentialOutStream> outStreamRef(outFileStreamSpec);
+
+    if (!outFileStreamSpec->Create_ALWAYS(writePath)) {
+        errorMessage = "Failed to create output file";
+        return E_FAIL;
+    }
+
+    _currentFilePath = writePath;
 
     _outFileStream = outStreamRef;
     *outStream = outStreamRef.Detach();
@@ -810,6 +855,13 @@ static std::string appleDoubleTargetPath(const std::string &path, size_t rootLen
     return target;
 }
 
+/// Whether `path` is the top-level `__MACOSX` mirror, or lies within it.
+static bool inSequesteredMirror(const std::string &path, size_t rootLen) {
+    const size_t len = sizeof(kSequesteredDir) - 2;  // without the closing '/'
+    return path.compare(rootLen, len, kSequesteredDir, len) == 0 &&
+        (path.size() == rootLen + len || path[rootLen + len] == '/');
+}
+
 /// Name/value of every extended attribute on `path`. False means the set could
 /// not be read in full, which is the caller's cue to leave the file alone rather
 /// than run something over it that it cannot put back.
@@ -843,8 +895,8 @@ static bool readExtendedAttributes(
     return true;
 }
 
-/// Folds the AppleDouble sidecars collected during extraction into the files and
-/// directories they describe, then removes them.
+/// Folds a sidecar, written aside during extraction, into the file or directory
+/// it describes: `target`, as appleDoubleTargetPath() maps the sidecar's path.
 ///
 /// When macOS has to keep extended attributes and a resource fork somewhere that
 /// cannot hold them -- a FAT stick, an SMB share -- it splits them out into a
@@ -861,94 +913,96 @@ static bool readExtendedAttributes(
 ///   1. The file the sidecar describes has to already exist as a regular file.
 ///      copyfile() with a missing destination *creates* it from the sidecar,
 ///      conjuring a file the archive never contained.
-///   2. The sidecar is removed only once copyfile() reports success. It rejects
-///      a source that is not AppleDouble, which makes it the discriminator too:
-///      a plain file that merely starts with "._" fails here and stays put.
+///   2. copyfile() rejects a source that is not AppleDouble, which makes it the
+///      discriminator too: a plain file that merely starts with "._" fails here.
 ///
-/// Failures are silent by design. Anything not unpacked is left exactly where
-/// the extraction wrote it, so the worst case is the previous behaviour rather
-/// than a failed extraction.
-static void unpackAppleDoubleSidecars(const std::vector<std::string> &sidecars,
-                                      const std::set<std::string> &extractedPaths,
-                                      const std::string &destDir) {
-    const size_t rootLen = destDir.size();
+/// False when it did not fold, and foldSidecars() decides what becomes of it.
+static bool unpackAppleDouble(const std::string &sidecar, const std::string &target,
+                              const std::set<std::string> &extractedPaths) {
+    if (target.empty())
+        return false;
 
-    for (const std::string &sidecar : sidecars) {
-        const std::string target = appleDoubleTargetPath(sidecar, rootLen);
-        if (target.empty())
+    // Only ever fold into something this extraction wrote. The destination
+    // can be a folder that already held the user's files, and one of them
+    // matching a sidecar's name by chance is not ours to modify.
+    if (extractedPaths.count(target) == 0)
+        return false;
+
+    // Directories carry metadata too -- macOS emits `._Resources` next to a
+    // bundle's `Resources/` -- so both kinds are valid targets. A symlink is
+    // not: copyfile() follows it and would write to whatever it points at.
+    struct stat st;
+    if (lstat(target.c_str(), &st) != 0)
+        return false;
+    if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))
+        return false;
+
+    // COPYFILE_UNPACK *replaces* the target's extended attributes rather than
+    // merging into them, so everything the file already wore has to be caught
+    // first and put back after. Two different reasons for that:
+    //
+    //   Quarantine is where macOS keeps Gatekeeper's verdict. Without this an
+    //   archive could ship `Evil.app` beside a `._Evil.app` carrying no
+    //   quarantine and have this extraction lift it off the bundle -- the
+    //   archive deciding its own contents are trusted.
+    //
+    //   Everything else is the user's. An entry replaces a file that was
+    //   already there, the same as `ditto` does, but the plain write keeps that
+    //   file's attributes -- so Finder tags and comments survive an overwrite.
+    //   They must not stop surviving just because the archive happened to carry
+    //   a sidecar for that one file.
+    static const char *const kQuarantine = "com.apple.quarantine";
+    std::vector<std::pair<std::string, std::string>> before;
+    if (!readExtendedAttributes(target.c_str(), before))
+        return false;
+
+    bool hadQuarantine = false;
+    for (const auto &attr : before)
+        hadQuarantine |= (attr.first == kQuarantine);
+
+    if (copyfile(sidecar.c_str(), target.c_str(), nullptr,
+                 COPYFILE_UNPACK | COPYFILE_XATTR | COPYFILE_ACL) != 0)
+        return false;
+
+    for (const auto &attr : before) {
+        // Where both speak, the sidecar wins -- it is describing this very
+        // file. Quarantine is the exception: it is the system's verdict on
+        // where the file came from, never the archive's to restate.
+        if (attr.first != kQuarantine &&
+            getxattr(target.c_str(), attr.first.c_str(), nullptr, 0, 0,
+                     XATTR_NOFOLLOW) >= 0)
             continue;
-
-        // Only ever fold into something this extraction wrote. The destination
-        // can be a folder that already held the user's files, and one of them
-        // matching a sidecar's name by chance is not ours to modify.
-        if (extractedPaths.count(target) == 0)
-            continue;
-
-        // Directories carry metadata too -- macOS emits `._Resources` next to a
-        // bundle's `Resources/` -- so both kinds are valid targets. A symlink is
-        // not: copyfile() follows it and would write to whatever it points at.
-        struct stat st;
-        if (lstat(target.c_str(), &st) != 0)
-            continue;
-        if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))
-            continue;
-
-        // COPYFILE_UNPACK *replaces* the target's extended attributes rather than
-        // merging into them, so everything the file already wore has to be caught
-        // first and put back after. Two different reasons for that:
-        //
-        //   Quarantine is where macOS keeps Gatekeeper's verdict. Without this an
-        //   archive could ship `Evil.app` beside a `._Evil.app` carrying no
-        //   quarantine and have this extraction lift it off the bundle -- the
-        //   archive deciding its own contents are trusted.
-        //
-        //   Everything else is the user's. An entry replaces a file that was
-        //   already there, the same as `ditto` does, but the plain write keeps that
-        //   file's attributes -- so Finder tags and comments survive an overwrite.
-        //   They must not stop surviving just because the archive happened to carry
-        //   a sidecar for that one file.
-        static const char *const kQuarantine = "com.apple.quarantine";
-        std::vector<std::pair<std::string, std::string>> before;
-        if (!readExtendedAttributes(target.c_str(), before))
-            continue;
-
-        bool hadQuarantine = false;
-        for (const auto &attr : before)
-            hadQuarantine |= (attr.first == kQuarantine);
-
-        if (copyfile(sidecar.c_str(), target.c_str(), nullptr,
-                     COPYFILE_UNPACK | COPYFILE_XATTR | COPYFILE_ACL) != 0)
-            continue;
-
-        for (const auto &attr : before) {
-            // Where both speak, the sidecar wins -- it is describing this very
-            // file. Quarantine is the exception: it is the system's verdict on
-            // where the file came from, never the archive's to restate.
-            if (attr.first != kQuarantine &&
-                getxattr(target.c_str(), attr.first.c_str(), nullptr, 0, 0,
-                         XATTR_NOFOLLOW) >= 0)
-                continue;
-            setxattr(target.c_str(), attr.first.c_str(), attr.second.data(),
-                     attr.second.size(), 0, XATTR_NOFOLLOW);
-        }
-
-        // No quarantine before means none after, whatever the sidecar supplied.
-        if (!hadQuarantine)
-            removexattr(target.c_str(), kQuarantine, XATTR_NOFOLLOW);
-
-        unlink(sidecar.c_str());
+        setxattr(target.c_str(), attr.first.c_str(), attr.second.data(),
+                 attr.second.size(), 0, XATTR_NOFOLLOW);
     }
 
-    // Emptying a `__MACOSX/` mirror leaves its directories behind, and they are
-    // nothing on their own -- they only ever held sidecars. Deepest first, since
-    // the set is sorted and a child sorts after its parent. rmdir refuses a
-    // directory that still holds something, which is exactly the guard wanted:
-    // anything the archive really kept in there stays, and so does its tree.
-    const std::string sequestered = destDir + kSequesteredDir;
-    for (auto it = extractedPaths.rbegin(); it != extractedPaths.rend(); ++it)
-        if (it->compare(0, sequestered.size(), sequestered) == 0)
-            rmdir(it->c_str());
-    rmdir((destDir + "/__MACOSX").c_str());
+    // No quarantine before means none after, whatever the sidecar supplied.
+    if (!hadQuarantine)
+        removexattr(target.c_str(), kQuarantine, XATTR_NOFOLLOW);
+
+    return true;
+}
+
+/// Folds each sidecar written aside into what it describes. One beside its file
+/// that does not fold is a file like any other, and goes where the archive has
+/// it. One in the `__MACOSX/` mirror goes nowhere: the mirror holds nothing but
+/// sidecars, and one that does not fold -- a symlink's, an orphan's -- is
+/// dropped, as XADMaster drops the mirror. So did this bridge before #465,
+/// without saying so: it wrote the mirror out, and rmdir(2) deletes the `._`
+/// files of a folder that holds nothing else.
+void CExtractCallback::foldSidecars() {
+    const size_t rootLen = (size_t)_destDir.Len();
+    for (const auto &sidecar : appleDoubleSidecars) {
+        const std::string &aside = sidecar.first;
+        const std::string &path = sidecar.second;
+        if (!unpackAppleDouble(aside, appleDoubleTargetPath(path, rootLen), extractedPaths) &&
+            !inSequesteredMirror(path, rootLen)) {
+            createDirsRecordingNew(FString(path.substr(0, path.rfind('/')).c_str()));
+            if (copyfile(aside.c_str(), path.c_str(), nullptr, COPYFILE_DATA | COPYFILE_STAT) != 0)
+                errorMessage = "Failed to create output file";
+        }
+        unlink(aside.c_str());
+    }
 }
 
 // Runs once per entry after its stream is fully written. Restores POSIX metadata
@@ -1039,11 +1093,10 @@ Z7_COM7F_IMF(CExtractCallback::SetOperationResult(Int32 opRes))
     // Note a possible AppleDouble sidecar for finishExtract to fold in later. It
     // cannot be resolved here: the file it describes may still be ahead of us in
     // the archive.
-    extractedPaths.insert(path);
-
-    if (!_currentIsSymlink &&
-        !appleDoubleTargetPath(path, (size_t)_destDir.Len()).empty())
-        appleDoubleSidecars.push_back(path);
+    if (_currentAsideFor.empty())
+        extractedPaths.insert(path);
+    else
+        appleDoubleSidecars.emplace_back(path, _currentAsideFor);
 
     _currentIsSymlink = false;
     _currentMode = 0;
@@ -1091,12 +1144,11 @@ static int finishExtract(CExtractCallback *callback, HRESULT hr, char **error_ou
     // Every entry is on disk now, so a sidecar and the file it describes have
     // both landed whichever order the archive stored them in. Runs even when an
     // entry failed: the files that did extract should still come out complete.
-    unpackAppleDoubleSidecars(callback->appleDoubleSidecars, callback->extractedPaths,
-                              callback->destDir());
+    callback->foldSidecars();
 
     // Directory times go on last of all. Every file written into a directory
-    // bumps its modification time, and so does every sidecar removed from it by
-    // the fold above -- a time applied any earlier would not have survived.
+    // bumps its modification time, and so does every sidecar put in it by the
+    // fold above -- a time applied any earlier would not have survived.
     for (const auto &directory : callback->directoryTimes)
         applyEntryTime(directory.first.c_str(), directory.second);
 
