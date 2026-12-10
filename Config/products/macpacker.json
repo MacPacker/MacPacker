@@ -456,7 +456,7 @@
                 "hi": "अनुवाद अपडेट",
                 "cs": "Aktualizace překladů"
             },
-            "issues": ["468"]
+            "issues": ["468", "471"]
           },
           {
             "type": "core",

@@ -276,22 +276,6 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 Divider()
                 
                 Menu {
-                    if BlackFridayDeal.isShown {
-                        Button {
-                            openURL(Constants.blackFridayMenuURL)
-                        } label: {
-                            Label {
-                                Text(.LeanBytes.blackFridayDeal)
-                            } icon: {
-                                Image(systemName: "tag")
-                            }
-                            .labelStyle(.titleAndIcon)
-                            Text(.LeanBytes.moreAppsBlackFridayUntil(BlackFridayDeal.lastDayText()))
-                        }
-
-                        Divider()
-                    }
-
                     Button {
                         openURL(Constants.otherAppFlowMooseURL)
                     } label: {

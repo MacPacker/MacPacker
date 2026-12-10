@@ -4035,7 +4035,139 @@
       "comment": "Footer under the archive password when 7z is picked. Archive Utility is the Mac’s built-in archive app: use the name Apple gives it in this language. Windows Explorer is the file manager of Windows: keep Windows in its name, so it is clear which system is meant. 7z stays as it is.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivierungsprogramm und Windows Explorer können verschlüsselte 7z Archive nicht öffnen."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
@@ -18049,7 +18181,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einstellungen …"
+            "value": "Andere…"
           }
         },
         "el": {
