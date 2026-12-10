@@ -428,6 +428,64 @@
                 "cs": "Podpořte MacPacker kávou"
             },
             "issues": ["461"]
+          },
+          {
+            "type": "core",
+            "title": {
+                "en": "Language update",
+                "zh-Hans": "语言更新",
+                "fr": "Mise à jour des traductions",
+                "de": "Sprachaktualisierung",
+                "it": "Aggiornamento delle traduzioni",
+                "ja": "翻訳の更新",
+                "fa": "به‌روزرسانی ترجمه‌ها",
+                "pl": "Aktualizacja tłumaczeń",
+                "pt-BR": "Atualização de traduções",
+                "ru": "Обновление переводов",
+                "uk": "Оновлення перекладів",
+                "es-MX": "Actualización de traducciones",
+                "ko": "번역 업데이트",
+                "nl": "Taalupdate",
+                "tr": "Çeviri güncellemesi",
+                "vi": "Cập nhật ngôn ngữ",
+                "ar": "تحديث الترجمات",
+                "ca": "Actualització de traduccions",
+                "el": "Ενημέρωση μεταφράσεων",
+                "nb": "Oppdatering av oversettelser",
+                "zh-TW": "語言更新",
+                "hi": "अनुवाद अपडेट",
+                "cs": "Aktualizace překladů"
+            },
+            "issues": ["468"]
+          },
+          {
+            "type": "core",
+            "title": {
+                "en": "Screenshot generator update",
+                "zh-Hans": "截图生成器更新",
+                "fr": "Mise à jour du générateur de captures d’écran",
+                "de": "Screenshot-Generator aktualisiert",
+                "it": "Aggiornamento del generatore di screenshot",
+                "ja": "スクリーンショット生成ツールの更新",
+                "fa": "به‌روزرسانی ابزار ساخت اسکرین‌شات",
+                "pl": "Aktualizacja generatora zrzutów ekranu",
+                "pt-BR": "Atualização do gerador de capturas de tela",
+                "ru": "Обновление генератора снимков экрана",
+                "uk": "Оновлення генератора знімків екрана",
+                "es-MX": "Actualización del generador de capturas",
+                "ko": "스크린샷 생성기 업데이트",
+                "nl": "Update van de screenshotgenerator",
+                "tr": "Ekran görüntüsü oluşturucu güncellemesi",
+                "vi": "Cập nhật trình tạo ảnh chụp màn hình",
+                "ar": "تحديث مولّد لقطات الشاشة",
+                "ca": "Actualització del generador de captures",
+                "el": "Ενημέρωση γεννήτριας στιγμιότυπων οθόνης",
+                "nb": "Oppdatering av skjermbildegeneratoren",
+                "zh-TW": "截圖產生器更新",
+                "hi": "स्क्रीनशॉट जनरेटर अपडेट",
+                "cs": "Aktualizace generátoru snímků obrazovky"
+            },
+            "issues": ["343"]
           }
         ]
       },
