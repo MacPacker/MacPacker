@@ -126,18 +126,7 @@ struct ArchiveListView: NSViewControllerRepresentable {
             guard let state else { return }
             let items = state.selectedItems
             guard !items.isEmpty else { return }
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = false
-            panel.canChooseDirectories = true
-            panel.canCreateDirectories = true
-            panel.allowsMultipleSelection = false
-            panel.prompt = String(localized: .commonExtract)
-            panel.begin { response in
-                guard response == .OK, let url = panel.url else { return }
-                Task { @MainActor in
-                    state.extract(items: items, to: url, smart: Keys.smartExtractionEnabled())
-                }
-            }
+            NSOpenPanel.chooseExtractionFolder { state.extract(items: items, to: $0, smart: Keys.smartExtractionEnabled()) }
         }
 
         @objc private func deleteSelection(_ sender: Any?) {

@@ -2066,6 +2066,63 @@ extension ArchiveState {
         return try await extractor.extract(batch: batch)
     }
 
+    /// The checksums of the file `item` (#478): unpacked into a temporary
+    /// folder of its own, read, and the folder removed again, also when that
+    /// fails or stops. One added but not saved yet is read where it is.
+    ///
+    /// - Parameters:
+    ///   - asking: off where nobody asked for them: a password the window
+    ///     doesn't know yet is not asked for, `ArchiveError.passwordCancelled`
+    ///     is thrown instead.
+    ///   - progress: the part done, 0…1: unpacking is the first half.
+    ///
+    /// ponytail: unpacks to disk, so a big entry needs room there. Stream it
+    /// into the hashes if that turns out to matter.
+    public func checksums(
+        of item: ArchiveItem,
+        asking: Bool,
+        progress: @escaping @Sendable (Double) async -> Void = { _ in }
+    ) async throws -> FileChecksums {
+        if let disk = item.diskURL {
+            return try await FileChecksums.of(disk, progress: progress)
+        }
+        guard let batch = try ArchiveBatchResolver().resolveBatches(
+            for: [item], in: entries, using: effectiveEngineSelector
+        ).first else {
+            throw ArchiveError.extractionFailed("Could not resolve batch")
+        }
+        let resolver: ArchivePasswordResolver = asking ? makePasswordResolver() : { @MainActor [weak self] request in
+            // a password given earlier is used; a wrong one is not asked for again
+            request.attempt == 1 ? self?.passwords[request.url] : nil
+        }
+        let watch = UnpackWatch()
+        let stop = ExtractionCancelFlag()
+        let extractor = ArchiveExtractor(
+            archiveEngineSelector: effectiveEngineSelector,
+            passwordResolver: resolver,
+            onTempDirectoryCreated: { watch.add($0) }
+        )
+        let outcome: Result<FileChecksums, any Error>
+        do {
+            let unpacked = try await withTaskCancellationHandler {
+                try await extractor.extract(batch: batch) { done, total in
+                    if total > 0, let now = watch.rise(to: Int(done * 50 / total)) {
+                        Task { await progress(Double(now) / 100) }
+                    }
+                    return !stop.isCancelled
+                }
+            } onCancel: {
+                stop.cancel()
+            }
+            try Task.checkCancellation()
+            outcome = .success(try await FileChecksums.of(unpacked.url) { await progress(0.5 + $0 / 2) })
+        } catch {
+            outcome = .failure(error)
+        }
+        await CacheCleaner().remove(watch.folders)
+        return try outcome.get()
+    }
+
     //
     // MARK: Edit in another app
     //
@@ -2703,3 +2760,23 @@ extension ArchiveState {
     }
 }
 
+/// What unpacking an entry for its checksums leaves and has said so far, told
+/// from the engine's thread: the folders it made, the percent reported.
+private final class UnpackWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var made: [URL] = []
+    private var percent = -1
+
+    func add(_ folder: URL) { lock.withLock { made.append(folder) } }
+
+    var folders: [URL] { lock.withLock { made } }
+
+    /// `now`, when it is more than was reported so far.
+    func rise(to now: Int) -> Int? {
+        lock.withLock {
+            guard now > percent else { return nil }
+            percent = now
+            return now
+        }
+    }
+}

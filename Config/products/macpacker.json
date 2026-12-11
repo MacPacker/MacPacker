@@ -19,6 +19,41 @@
     "comingNext": {},
     "versions": [
       {
+        "version": "1.5.0",
+        "items": [
+          {
+            "type": "feat",
+            "highlight": true,
+            "title": {
+                "en": "Inspector with file info and checksums",
+                "zh-Hans": "显示文件信息和校验和的检查器",
+                "fr": "Inspecteur avec infos de fichier et sommes de contrôle",
+                "de": "Infobereich mit Dateidetails und Prüfsummen",
+                "it": "Inspector con info sui file e checksum",
+                "ja": "ファイル情報とチェックサムを表示するインスペクタ",
+                "fa": "بازرس با اطلاعات فایل و چک‌سام‌ها",
+                "pl": "Inspektor z informacjami o pliku i sumami kontrolnymi",
+                "pt-BR": "Inspetor com dados do arquivo e somas de verificação",
+                "ru": "Инспектор: сведения о файле и контрольные суммы",
+                "uk": "Інспектор: відомості про файл і контрольні суми",
+                "es-MX": "Inspector con datos del archivo y sumas de verificación",
+                "ko": "파일 정보와 체크섬을 보여 주는 인스펙터",
+                "nl": "Infopaneel met bestandsinfo en controlesommen",
+                "tr": "Dosya bilgisi ve sağlama toplamlarını gösteren Denetçi",
+                "vi": "Trình kiểm tra với thông tin tệp và checksum",
+                "ar": "المراقب مع معلومات الملف ومجاميع التحقق",
+                "ca": "Inspector amb dades del fitxer i sumes de verificació",
+                "el": "Επιθεωρητής με στοιχεία αρχείου και αθροίσματα ελέγχου",
+                "nb": "Inspektør med filinfo og sjekksummer",
+                "zh-TW": "顯示檔案資訊與總和檢查碼的檢閱器",
+                "hi": "फ़ाइल जानकारी और चेकसम के साथ इंस्पेक्टर",
+                "cs": "Inspektor s informacemi o souboru a kontrolními součty"
+            },
+            "issues": ["478"]
+          }
+        ]
+      },
+      {
         "version": "1.4.0",
         "items": [
           {
