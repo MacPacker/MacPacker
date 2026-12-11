@@ -16,6 +16,7 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "lifecycle")
 
 class ArchiveWindowController: NSWindowController, NSWindowDelegate {
     let archiveState: ArchiveState
+    let appState: AppState
 
     let contentService: ArchiveContentService = ArchiveContentService()
 
@@ -24,6 +25,10 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
 
     private var cancellables = Set<AnyCancellable>()
     private let openArchiveInNewWindow: @MainActor (URL) -> Void
+    let openQuickCompressWindow: @MainActor () -> Void
+    /// Opens Settings, for the toolbar's More menu: SwiftUI hands the action
+    /// only to a view, so the window's content passes it on.
+    var openSettings: OpenSettingsAction?
     /// The card over the toolbar that opens a file dragged over the window,
     /// while the list adds it (#251 G2).
     private lazy var dropCard: ArchiveDropCard = {
@@ -50,11 +55,39 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         cascadeFrom: NSWindow? = nil
     ) {
         self.archiveState = archiveState
+        self.appState = appState
         self.openArchiveInNewWindow = openArchiveInNewWindow
+        self.openQuickCompressWindow = openQuickCompressWindow
 
         let window = ArchiveWindow()
         window.isRestorable = false
         window.setAccessibilityIdentifier(AccessibilityIdentifier.archiveWindow)
+        super.init(window: window)
+
+        window.delegate = self
+
+        // the list, and on its right Apple's own full-height inspector (#478)
+        let content = NSHostingController(rootView: ContentView(keepOpenSettings: { [weak self] in self?.openSettings = $0 })
+            .environmentObject(appState)
+            .environmentObject(archiveState)
+            .environmentObject(dropCompressor)
+            .environmentObject(quickCompressOptions)
+            .environment(\.openArchiveInNewWindow, openArchiveInNewWindow)
+            .environment(\.fileDragOverWindow, { [weak self] phase in self?.fileDrag(phase) })
+            .environment(\.openQuickCompressWindow, openQuickCompressWindow))
+        // its .navigationTitle and .navigationSubtitle name the window
+        content.sceneBridgingOptions = [.title]
+        // a drag that leaves the window over the inspector takes the card down too
+        let inspector = NSHostingController(rootView: InspectorView(archiveState: archiveState)
+            .onDrop(of: [.fileURL], delegate: WindowDragTracker { [weak self] phase in self?.fileDrag(phase) }))
+        // the split view keeps its width: SwiftUI's ideal one would snap it to the minimum
+        inspector.sizingOptions = [.minSize]
+        window.contentViewController = ArchiveSplitViewController(state: archiveState, content: content, inspector: inspector)
+        // the view controller sized the window to its view, which has no size yet
+        window.setContentSize(NSSize(width: 800, height: 500))
+        window.toolbar = makeToolbar()
+        window.toolbarStyle = .unified
+
         if let cascadeFrom {
             // macOS convention: inherit the size of the window in use, step
             // down-right. `.zero` asks for the next point without moving anything,
@@ -71,23 +104,6 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         } else {
             log.info("window placed restored frame=\(NSStringFromRect(window.frame))")
         }
-        super.init(window: window)
-
-        window.delegate = self
-
-        window.toolbarStyle = .unified
-
-        // show the content view
-        let contentView = ContentView()
-            .environmentObject(appState)
-            .environmentObject(archiveState)
-            .environmentObject(dropCompressor)
-            .environmentObject(quickCompressOptions)
-            .environment(\.openArchiveInNewWindow, openArchiveInNewWindow)
-            .environment(\.fileDragOverWindow, { [weak self] phase in self?.fileDrag(phase) })
-            .environment(\.openQuickCompressWindow, openQuickCompressWindow)
-
-        window.contentView = NSHostingView(rootView: contentView)
 
         // native unsaved-changes affordance: the close button shows a dot while
         // there are pending edits (mirrors NSDocument's isDocumentEdited)
@@ -98,7 +114,7 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         // read once the change is made: objectWillChange comes before it
         archiveState.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.enableSearchField() }
+            .sink { [weak self] in self?.updateToolbar() }
             .store(in: &cancellables)
     }
     
@@ -125,21 +141,6 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         case .ended:
             dropCard.hide()
         }
-    }
-
-    /// SwiftUI fills the toolbar after the hosting view is installed, so the
-    /// search field does not exist yet at init. This is the first moment it
-    /// reliably does; the call is idempotent and cheap.
-    func windowDidUpdate(_ notification: Notification) {
-        (notification.object as? NSWindow)?.publishAccessibilityIdentifiers()
-        enableSearchField()
-    }
-
-    /// Search filters what the window lists: on the start page there is
-    /// nothing. `.searchable` takes no `.disabled` of its own; one around it
-    /// would take the start page with it.
-    private func enableSearchField() {
-        window?.toolbarSearchField?.isEnabled = archiveState.root != nil
     }
 
     /// A single shared entry, not one per window: rewritten by whichever window the
@@ -231,38 +232,6 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
 }
 
 class ArchiveWindow: NSWindow {
-    /// SwiftUI builds the NSToolbar for `.toolbar {}` itself, leaves
-    /// `autosavesConfiguration` off, and its generated identifier isn't ours to
-    /// set, so "Icon and Text" is remembered by hand (issue #141).
-    private var displayModeObserver: NSKeyValueObservation?
-
-    override var toolbar: NSToolbar? {
-        didSet {
-            displayModeObserver = nil
-            guard let toolbar else { return }
-
-            let saved = UserDefaults.standard.integer(forKey: Keys.toolbarDisplayMode)
-            if saved > 0, let mode = NSToolbar.DisplayMode(rawValue: UInt(saved)) {
-                toolbar.displayMode = mode
-            }
-
-            // the change dictionary is read off the toolbar, not `change.newValue`:
-            // NSToolbar posts a correct KVO notification, but Swift can't bridge the
-            // boxed NSNumber back to DisplayMode, so newValue always arrives nil
-            displayModeObserver = toolbar.observe(\.displayMode) { toolbar, _ in
-                // KVO is delivered synchronously on whichever thread set the
-                // property, and only AppKit/SwiftUI set this one — always main
-                MainActor.assumeIsolated {
-                    let mode = toolbar.displayMode
-                    // .default never comes from the context menu — ignoring it stops a
-                    // SwiftUI toolbar rebuild from wiping the user's choice
-                    guard mode != .default else { return }
-                    UserDefaults.standard.set(mode.rawValue, forKey: Keys.toolbarDisplayMode)
-                }
-            }
-        }
-    }
-
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 500),
@@ -270,6 +239,68 @@ class ArchiveWindow: NSWindow {
             backing: .buffered,
             defer: true
         )
+    }
+}
+
+/// The archive window's list and, on its right, Apple's own full-height
+/// inspector (#478), with the toolbar split above it. Shown or not in every
+/// window alike, as View ▸ Show Inspector says it is; never on the start
+/// page, which has nothing to inspect.
+final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemValidation {
+    private let state: ArchiveState
+    private let inspector: NSSplitViewItem
+    private var subscriptions = Set<AnyCancellable>()
+    private var collapse: NSKeyValueObservation?
+
+    init(state: ArchiveState, content: NSViewController, inspector: NSViewController) {
+        self.state = state
+        self.inspector = NSSplitViewItem(inspectorWithViewController: inspector)
+        super.init(nibName: nil, bundle: nil)
+        addSplitViewItem(NSSplitViewItem(viewController: content))
+        self.inspector.minimumThickness = 260
+        self.inspector.maximumThickness = 440
+        // its first width, at which a checksum shows four groups to a line
+        inspector.view.frame.size.width = 300
+        self.inspector.isCollapsed = !isWanted
+        addSplitViewItem(self.inspector)
+
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in () }
+            .merge(with: state.$hasArchive.removeDuplicates().map { _ in () })
+            // read once the change is made: a @Published sends before it
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in MainActor.assumeIsolated { self?.follow() } }
+            .store(in: &subscriptions)
+        // dragged shut by its edge: hidden as with the button, in every window
+        collapse = self.inspector.observe(\.isCollapsed) { [weak self] item, _ in
+            MainActor.assumeIsolated {
+                guard let self, item.isCollapsed, self.isWanted else { return }
+                UserDefaults.standard.set(false, forKey: Keys.showsInspector)
+            }
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private var isWanted: Bool {
+        UserDefaults.standard.bool(forKey: Keys.showsInspector) && state.hasArchive
+    }
+
+    private func follow() {
+        guard inspector.isCollapsed == isWanted else { return }
+        inspector.animator().isCollapsed = !isWanted
+    }
+
+    /// The toolbar's Inspector button does what View ▸ Show Inspector does.
+    override func toggleInspector(_ sender: Any?) {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey: Keys.showsInspector), forKey: Keys.showsInspector)
+    }
+
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+        item.action != #selector(toggleInspector(_:)) || state.hasArchive
     }
 }
 

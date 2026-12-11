@@ -1,0 +1,197 @@
+//
+//  FileChecksums.swift
+//  Modules
+//
+//  Created by Claude on 11.12.26.
+//
+
+import Combine
+import CryptoKit
+import Foundation
+import tb
+import zlib
+
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "checksum")
+
+/// The checksums download pages publish, of a file on disk (#233). One read
+/// gives all of them; no engine is involved: CryptoKit hashes, zlib does the CRC.
+public struct FileChecksums: Equatable, Sendable {
+
+    /// In the order the Checksums window lists them.
+    public enum Kind: CaseIterable, Sendable {
+        case crc32, md5, sha1, sha256, sha512
+
+        /// As download pages and other archivers write it, in every language.
+        public var name: String {
+            switch self {
+            case .crc32: "CRC-32"
+            case .md5: "MD5"
+            case .sha1: "SHA-1"
+            case .sha256: "SHA-256"
+            case .sha512: "SHA-512"
+            }
+        }
+
+        /// Hex digits in the checksum.
+        public var length: Int {
+            switch self {
+            case .crc32: 8
+            case .md5: 32
+            case .sha1: 40
+            case .sha256: 64
+            case .sha512: 128
+            }
+        }
+    }
+
+    /// Lowercase hex, as `shasum` prints it.
+    public let values: [Kind: String]
+
+    /// What a text, the clipboard's for one, says about the file.
+    public enum Verdict: Equatable, Sendable {
+        /// The text holds this checksum of the file.
+        case matches(Kind)
+        /// The text holds checksums, none of them the file's.
+        case noMatch
+        /// The text holds nothing that could be one of these checksums.
+        case nothingToCompare
+    }
+
+    /// Looks for the file's checksums in `text`, in upper or lower case,
+    /// whatever surrounds them: a bare checksum, `SHA256 (x.iso) = …`,
+    /// `…  x.iso`, a whole SHA256SUMS.
+    public func verdict(on text: String) -> Verdict {
+        let lengths = Set(Kind.allCases.map(\.length))
+        let candidates = Set(
+            text.split { !($0.isASCII && $0.isHexDigit) }
+                .filter { lengths.contains($0.count) }
+                .map { $0.lowercased() }
+        )
+        guard !candidates.isEmpty else { return .nothingToCompare }
+        return Kind.allCases.first { values[$0].map(candidates.contains) == true }.map(Verdict.matches) ?? .noMatch
+    }
+
+    /// Reads `url` once for all of them.
+    /// - Parameter progress: the part read so far, 0…1, in whole percent;
+    ///   awaited, so nothing reported arrives after this returns
+    ///
+    /// ponytail: one core does all five, 0.42 GB/s on an M4 Pro, where MD5
+    /// alone does 0.84. Hash each kind in a task of its own if big files feel
+    /// slow.
+    public static func of(
+        _ url: URL,
+        progress: @Sendable (Double) async -> Void = { _ in }
+    ) async throws -> FileChecksums {
+        try await Sandbox.access(url: url) {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+
+            var crc = crc32(0, nil, 0)
+            var md5 = Insecure.MD5()
+            var sha1 = Insecure.SHA1()
+            var sha256 = SHA256()
+            var sha512 = SHA512()
+            var read = 0
+            var percent = 0
+            while true {
+                try Task.checkCancellation()
+                // a read can block, on a network volume for one
+                guard let chunk = try await runBlocking({ try handle.read(upToCount: 4 << 20) }),
+                      !chunk.isEmpty else { break }
+                chunk.withUnsafeBytes {
+                    crc = crc32(crc, $0.bindMemory(to: Bytef.self).baseAddress, uInt($0.count))
+                }
+                md5.update(data: chunk)
+                sha1.update(data: chunk)
+                sha256.update(data: chunk)
+                sha512.update(data: chunk)
+                read += chunk.count
+                let now = size > 0 ? min(100, read * 100 / size) : 0
+                if now > percent {
+                    percent = now
+                    await progress(Double(now) / 100)
+                }
+            }
+            log.info("Checksums read", context: ["bytes": "\(read)"])
+
+            func hex<D: Sequence>(_ digest: D) -> String where D.Element == UInt8 {
+                digest.map { String(format: "%02x", $0) }.joined()
+            }
+            return FileChecksums(values: [
+                .crc32: String(format: "%08x", crc),
+                .md5: hex(md5.finalize()),
+                .sha1: hex(sha1.finalize()),
+                .sha256: hex(sha256.finalize()),
+                .sha512: hex(sha512.finalize()),
+            ])
+        }
+    }
+}
+
+/// What the Checksums window shows (#233): each file's checksums once they
+/// are read, and, for Verify Checksum from Clipboard, whether the clipboard
+/// holds one of them. The window only shows it.
+@MainActor
+public final class ChecksumsState: ObservableObject {
+
+    public enum Status: Equatable, Sendable {
+        /// The part read so far, 0…1.
+        case reading(Double)
+        case done(FileChecksums)
+        case failed
+    }
+
+    public struct Row: Identifiable, Equatable, Sendable {
+        public let url: URL
+        public fileprivate(set) var status: Status
+        public var id: URL { url }
+    }
+
+    @Published public private(set) var rows: [Row]
+    /// What the files are checked against: the clipboard's text, for Verify
+    /// Checksum from Clipboard; `nil` for Checksums.
+    public let expected: String?
+    private var work: Task<Void, Never>?
+
+    public init(files: [URL], expected: String? = nil) {
+        rows = files.map { Row(url: $0, status: .reading(0)) }
+        self.expected = expected
+    }
+
+    /// Reads the files one after the other: a disk serves one reader faster
+    /// than several.
+    @discardableResult
+    public func start() -> Task<Void, Never> {
+        let urls = rows.map(\.url)
+        let work = Task { [weak self] in
+            for (index, url) in urls.enumerated() {
+                let status: Status
+                do {
+                    status = .done(try await FileChecksums.of(url) { @MainActor part in
+                        self?.rows[index].status = .reading(part)
+                    })
+                } catch is CancellationError {
+                    return
+                } catch {
+                    log.error("Could not read a file's checksums", context: ["error": "\(error)"])
+                    status = .failed
+                }
+                self?.rows[index].status = status
+            }
+        }
+        self.work = work
+        return work
+    }
+
+    /// The window closed: what is still being read is of no use any more.
+    public func stop() {
+        work?.cancel()
+    }
+
+    /// `nil` while the row is read, and when nothing is to be checked.
+    public func verdict(for row: Row) -> FileChecksums.Verdict? {
+        guard let expected, case .done(let checksums) = row.status else { return nil }
+        return checksums.verdict(on: expected)
+    }
+}

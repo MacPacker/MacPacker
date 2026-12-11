@@ -19,6 +19,7 @@ import SwiftUI
 struct ArchiveCommands: Commands {
     /// Read so "Edit with …" names the editor anew once Settings change it.
     @AppStorage(Keys.textEditor) private var textEditor: String = ""
+    @AppStorage(Keys.showsInspector) private var showsInspector = false
 
     @MainActor
     private static func frontArchiveState() -> ArchiveState? {
@@ -76,19 +77,23 @@ struct ArchiveCommands: Commands {
             // archive list (ArchiveOutlineView.delete(_:)) — not a File command.
         }
 
+        // View ▸ Show Inspector, as in Pages and Keynote: every archive window's.
+        CommandGroup(after: .sidebar) {
+            Button {
+                showsInspector.toggle()
+            } label: {
+                Text(showsInspector ? .inspectorHide : .inspectorShow)
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+        }
+
         // Edit ▸ Find, right after Select All, as in Finder and Mail.
         CommandGroup(after: .pasteboard) {
             Divider()
 
             Button {
-                // `.searchable` is backed by the standard search toolbar item,
-                // which knows how to expand itself and take the focus
                 let window = NSApp.keyWindow ?? NSApp.mainWindow
-                window?.toolbar?.items
-                    .lazy
-                    .compactMap { $0 as? NSSearchToolbarItem }
-                    .first?
-                    .beginSearchInteraction()
+                (window?.windowController as? ArchiveWindowController)?.beginSearch()
             } label: {
                 Label(
                     String(localized: .commonFind),
