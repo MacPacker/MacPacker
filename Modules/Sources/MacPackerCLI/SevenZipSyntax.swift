@@ -1,0 +1,108 @@
+//
+//  SevenZipSyntax.swift
+//  macpacker
+//
+//  Lets the 7-Zip forms people already type work as they are:
+//
+//      7z x archive.7z -oOut -pSecret -y        → macpacker extract … --output Out --password Secret --yes
+//      7z a -tzip -mx=9 backup.zip Documents     → macpacker create --format zip --level 9 …
+//      7z l archive.rar / 7z t archive.zip       → macpacker list / test
+//
+//  7-Zip glues values to its switches (-oDIR, -pPW, -mx9), which no regular
+//  parser reads, so they are rewritten before parsing. Only the switches with
+//  a MacPacker meaning are mapped; anything else is left for the parser to
+//  reject with a clear message.
+//
+
+import Foundation
+
+enum SevenZipSyntax {
+    /// 7-Zip's one-letter commands.
+    static let commands: [String: String] = [
+        "a": "create",
+        "x": "extract",
+        "e": "extract",   // 7z e drops the paths; see `--flat`
+        "l": "list",
+        "t": "test",
+        "d": "delete",
+        "i": "formats",   // 7z i lists the supported formats
+    ]
+
+    static func rewrite(_ args: [String]) -> [String] {
+        guard let first = args.first else { return args }
+        var out: [String] = []
+        var rest = args[...]
+        if let command = commands[first] {
+            out.append(command)
+            if first == "e" { out.append("--flat") }
+            // 7z x puts the entries straight into the output folder; so does
+            // MacPacker's x. A later --smart still wins.
+            if first == "x" { out.append("--no-smart") }
+            rest = args.dropFirst()
+        }
+        var afterDoubleDash = false
+        for (offset, arg) in rest.enumerated() {
+            if afterDoubleDash || arg == "--" {
+                afterDoubleDash = true
+                out.append(arg)
+                continue
+            }
+            // 7z's bare -p asks for the password; MacPacker's -p takes one. A
+            // bare -p at the end can only mean the first.
+            if arg == "-p", offset == rest.count - 1 {
+                out.append("--ask-password")
+                continue
+            }
+            out.append(contentsOf: rewriteSwitch(arg))
+        }
+        return out
+    }
+
+    /// One 7-Zip switch into MacPacker options; anything else unchanged.
+    static func rewriteSwitch(_ arg: String) -> [String] {
+        // long options and plain values are never 7-Zip switches
+        guard arg.hasPrefix("-"), !arg.hasPrefix("--"), arg.count > 1 else { return [arg] }
+        let body = String(arg.dropFirst())
+
+        switch body {
+        case "y": return ["--yes"]
+        case "r": return []                  // MacPacker always recurses into folders
+        case "bd": return ["--no-progress"]
+        case "slt": return ["--details"]
+        case "mhe=on", "mhe": return ["--encrypt-names"]
+        case "ms=on": return ["--solid"]
+        case "ms=off": return ["--no-solid"]
+        default: break
+        }
+        // glued values: -oDIR -pPW -tFMT -vSIZE
+        if body.count > 1, let switchChar = body.first {
+            let value = String(body.dropFirst())
+            switch switchChar {
+            case "o": return ["--output", value]
+            case "p": return ["--password", value]
+            case "t": return ["--format", value]
+            case "v": return ["--volume-size", value]
+            default: break
+            }
+        }
+        // -mx9, -mx=9, -mm=LZMA2, -mem=AES256, -md=64m
+        if body.hasPrefix("m") {
+            let setting = body.dropFirst()
+            let parts = setting.split(separator: "=", maxSplits: 1).map(String.init)
+            let key = parts.first?.lowercased() ?? ""
+            let value = parts.count > 1 ? parts[1] : nil
+            if key.hasPrefix("x"), value == nil, key.count > 1 {
+                return ["--level", String(key.dropFirst())]
+            }
+            switch (key, value) {
+            case ("x", let level?): return ["--level", level]
+            case ("m", let method?), ("0", let method?): return ["--method", method.lowercased()]
+            case ("em", let encryption?): return ["--encryption", encryption.lowercased()]
+            case ("d", let size?): return ["--dictionary", size]
+            case ("fb", let size?): return ["--word-size", size]
+            default: break
+            }
+        }
+        return [arg]
+    }
+}

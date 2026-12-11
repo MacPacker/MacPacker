@@ -7,6 +7,9 @@
 
 import Foundation
 import System
+import tb
+
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "archive")
 
 final class ArchiveSupportUtilities {
     func createTempDirectory() -> (id: String, url: URL)? {
@@ -21,10 +24,10 @@ final class ArchiveSupportUtilities {
             values.isExcludedFromBackup = true
             var folder = CacheCleaner.folder
             try? folder.setResourceValues(values)
-            print(appSupportSubDirectory.path) // /Users/.../Library/Application Support/YourBundleIdentifier
             return (id, appSupportSubDirectory)
         } catch {
-            print(error)
+            // not print: a command-line tool's standard output is its result
+            log.error("Could not create a temporary folder", context: ["error": error.localizedDescription])
         }
         return nil
     }

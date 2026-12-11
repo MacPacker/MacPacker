@@ -30,18 +30,18 @@ private func writeArchive(
     catalog: ArchiveTypeCatalog,
     engineSelector: ArchiveEngineSelectorProtocol
 ) async -> Bool {
-    log.notice("Compressing \(items.count) item(s) to \(destination.lastPathComponent)")
-    let state = ArchiveState(catalog: catalog, engineSelector: engineSelector)
-    guard await state.compress(items, to: destination, options: options, showingProgress: true) else {
-        if let error = state.error {
-            log.error("Compress failed", context: ["error": error])
-        } else {
-            log.notice("Compress cancelled", context: ["file": destination.lastPathComponent])
-        }
+    let actions = ArchiveActions.forApp(catalog: catalog, engineSelector: engineSelector)
+    switch await actions.compress(items, to: destination, options: options) {
+    case .done:
+        log.notice("Compress done", context: ["file": destination.lastPathComponent])
+        return true
+    case .cancelled:
+        log.notice("Compress cancelled", context: ["file": destination.lastPathComponent])
+        return false
+    case .failed(let reason):
+        log.error("Compress failed", context: ["error": reason])
         return false
     }
-    log.notice("Compress done", context: ["file": destination.lastPathComponent])
-    return true
 }
 
 /// Finder actions "Compress to <name>.zip" and ".7z", optionally with the

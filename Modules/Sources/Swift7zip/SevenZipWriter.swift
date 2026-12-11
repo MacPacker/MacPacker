@@ -72,10 +72,18 @@ extension SevenZipArchive {
                 "\(existing.lastPathComponent) already exists. Pick another name, or move the old volumes away first.")
         }
         let actualDest: URL
+        var replacementDirToRemove: URL?
+        defer { if let replacementDirToRemove { try? FileManager.default.removeItem(at: replacementDirToRemove) } }
         if inPlace {
-            // Write to the system temp directory (always writable, even
-            // in a sandboxed app) rather than next to the source file.
-            actualDest = FileManager.default.temporaryDirectory
+            // Write to a replacement directory on the destination's own
+            // volume: replacing the file from the system temp directory fails
+            // with EXDEV ("Cross-device link") for an archive on another disk.
+            // The system temp directory (always writable, even in a sandboxed
+            // app) stays the fallback.
+            replacementDirToRemove = try? FileManager.default.url(
+                for: .itemReplacementDirectory, in: .userDomainMask,
+                appropriateFor: destination, create: true)
+            actualDest = (replacementDirToRemove ?? FileManager.default.temporaryDirectory)
                 .appendingPathComponent(
                     UUID().uuidString + "." + destination.pathExtension)
         } else {

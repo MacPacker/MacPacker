@@ -1,5 +1,5 @@
 {
-  "originHash" : "4ea7d24203061746f47e8d015120257a036a1ec83da58464268672a2d699fedc",
+  "originHash" : "f3716976ce8d9ffff89138d39f2bd89b7deafa768a0f5f23df0fa7618655994f",
   "pins" : [
     {
       "identity" : "bitbytedata",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "390e0b0af8dd19a600005a242a89e570ff482e09",
         "version" : "4.8.6"
+      }
+    },
+    {
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
       }
     },
     {
@@ -44,15 +53,6 @@
       "state" : {
         "revision" : "2eb4d2602ed9e40c58b2b6564f4c2806e369b880",
         "version" : "0.13.0"
-      }
-    },
-    {
-      "identity" : "xadmasterswift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/kumamotone/XADMasterSwift.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "5838ad256846dcd9f489108916424db697593f5a"
       }
     }
   ],
