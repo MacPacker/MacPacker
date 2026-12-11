@@ -8,3 +8,6 @@
 [submodule "Modules/Sources/CSevenZip/vendor/7zip"]
 	path = Modules/Sources/CSevenZip/vendor/7zip
 	url = https://github.com/ip7z/7zip
+[submodule "Modules/Sources/XADMaster/XADMaster"]
+	path = Modules/Sources/XADMaster/XADMaster
+	url = https://github.com/MacPaw/XADMaster.git

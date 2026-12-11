@@ -29,7 +29,6 @@
                 <string>com.rarlab.rar-archive</string>
                 <string>com.redhat.rpm-archive</string>
                 <string>com.stuffit.archive.sit</string>
-                <string>com.stuffit.archive.sitx</string>
                 <string>com.winzip.zipx-archive</string>
                 <string>org.7-zip.7-zip-archive</string>
                 <string>org.7-zip.lha-archive</string>
