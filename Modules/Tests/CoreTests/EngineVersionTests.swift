@@ -41,10 +41,11 @@ extension AllCoreTests {
             #expect(ArchiveEngineType.`7zip`.libraryVersion == String(match.1))
         }
 
-        @Test("XAD version resolves from the embedded framework bundle")
-        func xadVersionResolvesFromFrameworkBundle() {
-            // "—" is the fallback when the Info.plist lookup fails.
-            #expect(ArchiveEngineType.xad.libraryVersion != "—")
+        @Test("XAD version matches the XADMaster submodule")
+        func xadVersionMatchesSubmodule() throws {
+            let plist = Self.repoRoot.appending(path: "Modules/Sources/XADMaster/XADMaster/Info.plist")
+            let info = try #require(NSDictionary(contentsOf: plist))
+            #expect(ArchiveEngineType.xad.libraryVersion == info["CFBundleVersion"] as? String)
         }
 
         @Test("SWCompression version matches the resolved package pin")

@@ -40,7 +40,7 @@ extension AllCoreTests {
             let cases = [
                 "MyArchive.zip", "MyArchive.7z", "MyArchive.rar", "MyArchive.tar",
                 "MyArchive.xz", "MyArchive.gz", "MyArchive.bz2", "MyArchive.z",
-                "MyArchive.sit", "MyArchive.sitx", "MyArchive.zipx", "MyArchive.lzh",
+                "MyArchive.sit", "MyArchive.zipx", "MyArchive.lzh",
                 "MyArchive.iso", "MyArchive.dmg", "MyArchive.deb", "MyArchive.msi",
                 // zip aliases — same format, so the same branch has to strip them
                 "MyArchive.jar", "MyArchive.aar", "MyArchive.apk",

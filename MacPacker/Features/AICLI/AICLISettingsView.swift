@@ -1,0 +1,159 @@
+//
+//  AICLISettingsView.swift
+//  MacPacker
+//
+//  Settings ▸ AI & CLI: installs the `macpacker` command-line tool and the
+//  agent skill that teaches AI agents to use it.
+//
+
+import SwiftUI
+
+struct AICLISettingsView: View {
+    @State private var toolFolder: URL? = CLIInstaller.installedFolder
+    @State private var toolVersion: String? = CLIInstaller.installedVersion
+    @State private var skillFolders: [String: URL] = Self.installedSkillFolders()
+    @State private var isWorking = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            row(Text(.aiCliCommandLineTool)) {
+                HStack {
+                    if toolFolder == nil {
+                        Button { run { try await CLIInstaller.install(reusingLocation: false) } } label: {
+                            Text(.aiCliInstall)
+                        }
+                    } else {
+                        Button { run { try await CLIInstaller.install() } } label: {
+                            Text(.aiCliUpdate)
+                        }
+                        Button { run { try CLIInstaller.uninstall() } } label: {
+                            Text(.aiCliUninstall)
+                        }
+                    }
+                    if isWorking { ProgressView().controlSize(.small) }
+                }
+                status(toolFolder.map { folder in
+                    Text(.aiCliInstalledIn(folder.appendingPathComponent(CLIInstaller.toolName).path))
+                })
+                if let toolVersion, toolVersion != CLIInstaller.appVersion {
+                    note(Text(.aiCliUpdateAvailable(toolVersion, CLIInstaller.appVersion)))
+                }
+            }
+
+            Divider()
+
+            row(Text(.aiCliAgentSkill)) {
+                ForEach(SkillAgent.allCases) { agent in
+                    agentRow(agent)
+                }
+                HStack {
+                    let custom = skillFolders["custom"]
+                    Button { run { try SkillInstaller.install(for: nil) } } label: {
+                        Text(custom == nil ? .aiCliChooseCustomFolder : .aiCliReinstallCustom)
+                    }
+                    if custom != nil {
+                        Button { run { try SkillInstaller.uninstall(for: nil) } } label: { Text(.aiCliUninstall) }
+                    }
+                }
+                .padding(.top, 4)
+                status(skillFolders["custom"].map { Text(.aiCliInstalledIn($0.appendingPathComponent(SkillInstaller.skillName).path)) },
+                       hideWhenMissing: true)
+                note(Text(.aiCliSkillTerminalHint))
+            }
+
+            if let errorMessage {
+                Divider()
+                Text(errorMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding()
+    }
+
+    // MARK: Layout, as on the Extensions tab
+
+    private func row<Content: View>(_ label: Text, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(alignment: .top) {
+            label.frame(width: 160, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 4) { content() }
+                .frame(width: 400, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func status(_ installed: Text?, hideWhenMissing: Bool = false) -> some View {
+        if installed != nil || !hideWhenMissing {
+        HStack(spacing: 4) {
+            Circle()
+                .frame(width: 6, height: 6)
+                .foregroundStyle(installed == nil ? Color.secondary : Color.green)
+            (installed ?? Text(.aiCliNotInstalled))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+        }
+    }
+
+    private func note(_ text: Text) -> some View {
+        text.font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func agentRow(_ agent: SkillAgent) -> some View {
+        let installed = skillFolders[agent.rawValue]
+        return HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: agent.name).fontWeight(.medium)
+                Text(verbatim: installed.map { $0.appendingPathComponent(SkillInstaller.skillName).path } ?? agent.displayPath)
+                    .font(.subheadline)
+                    .foregroundStyle(installed == nil ? Color.secondary : Color.green)
+                    .textSelection(.enabled)
+            }
+            Spacer()
+            if installed == nil {
+                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.aiCliInstall) }
+            } else {
+                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.aiCliReinstall) }
+                Button { run { try SkillInstaller.uninstall(for: agent) } } label: { Text(.aiCliUninstall) }
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private static func installedSkillFolders() -> [String: URL] {
+        var folders: [String: URL] = [:]
+        for agent in SkillAgent.allCases {
+            folders[agent.rawValue] = SkillInstaller.installedFolder(for: agent)
+        }
+        folders["custom"] = SkillInstaller.installedFolder(for: nil)
+        return folders
+    }
+
+    // MARK: Actions
+
+    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+        errorMessage = nil
+        isWorking = true
+        Task { @MainActor in
+            defer {
+                isWorking = false
+                toolFolder = CLIInstaller.installedFolder
+                toolVersion = CLIInstaller.installedVersion
+                skillFolders = Self.installedSkillFolders()
+            }
+            do {
+                try await action()
+            } catch let failure as CLIInstaller.Failure {
+                errorMessage = failure.errorDescription
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}

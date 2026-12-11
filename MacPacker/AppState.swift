@@ -21,7 +21,7 @@ final class AppState: ObservableObject {
     private let allowsUpdateChecks: Bool
 #endif
     
-    let catalog: ArchiveTypeCatalog = ArchiveTypeCatalog()
+    let catalog: ArchiveTypeCatalog
     let engineSelector: ArchiveEngineSelectorProtocol
     let archiveEngineConfigStore: ArchiveEngineConfigStore
     
@@ -30,15 +30,17 @@ final class AppState: ObservableObject {
     /// The engine settings the QuickLook extension reads too, so a pick made
     /// here shows up in the preview. Only the app migrates the older, app-local
     /// settings into the shared store.
-    private static func makeEngineConfigStore(catalog: ArchiveTypeCatalog) -> ArchiveEngineConfigStore {
+    private static func makeServices() -> ArchiveServices {
         ArchiveEngineConfigStore.migrateToSharedDefaults()
-        return ArchiveEngineConfigStore(catalog: catalog, defaults: .macPackerShared)
+        return ArchiveServices(defaults: .macPackerShared)
     }
 
 #if !STORE
     init(updaterController: SPUStandardUpdaterController? = nil, allowsUpdateChecks: Bool = false) {
-        self.archiveEngineConfigStore = AppState.makeEngineConfigStore(catalog: catalog)
-        self.engineSelector = ArchiveEngineSelector(catalog: catalog, configStore: archiveEngineConfigStore)
+        let services = AppState.makeServices()
+        self.catalog = services.catalog
+        self.archiveEngineConfigStore = services.configStore
+        self.engineSelector = services.engineSelector
 
         self.updaterController = updaterController
         self.allowsUpdateChecks = allowsUpdateChecks
@@ -54,8 +56,10 @@ final class AppState: ObservableObject {
     }
 #else
     init() {
-        self.archiveEngineConfigStore = AppState.makeEngineConfigStore(catalog: catalog)
-        self.engineSelector = ArchiveEngineSelector(catalog: catalog, configStore: archiveEngineConfigStore)
+        let services = AppState.makeServices()
+        self.catalog = services.catalog
+        self.archiveEngineConfigStore = services.configStore
+        self.engineSelector = services.engineSelector
         log.notice("AppState ready (catalog + engine selector initialised)")
     }
 #endif
