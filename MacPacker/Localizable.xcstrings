@@ -10763,8 +10763,68 @@
         }
       }
     },
+    "checksumsCantReadFile": {
+      "comment": "Checksums window, next to a file's name, and the Checksums section of the archive window's inspector: the file could not be read, so it has no checksums.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't read this file"
+          }
+        }
+      }
+    },
+    "checksumsDoesNotMatchClipboard": {
+      "comment": "Checksums window, next to a file's name after Verify Checksum from Clipboard, and the Checksums section of the archive window's inspector, after Compare with Clipboard: the clipboard holds a checksum, but none of the file's. The file differs from the one it was published for, or the checksum is for another file.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doesn't match the clipboard"
+          }
+        }
+      }
+    },
+    "checksumsMatchesClipboard": {
+      "comment": "Checksums window, next to a file's name after Verify Checksum from Clipboard, and the Checksums section of the archive window's inspector, after Compare with Clipboard: the checksum on the clipboard is one of the file's checksums, so the file is the one it was published for. A checkmark marks the checksum that matched.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matches the clipboard"
+          }
+        }
+      }
+    },
+    "checksumsNoChecksumOnClipboard": {
+      "comment": "Checksums window, next to a file's name after Verify Checksum from Clipboard, and the Checksums section of the archive window's inspector, after Compare with Clipboard: the clipboard holds no CRC-32, MD5, SHA-1, SHA-256 or SHA-512 checksum to compare with.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No checksum on the clipboard"
+          }
+        }
+      }
+    },
+    "checksumsTitle": {
+      "comment": "Title of the window that lists the checksums of files selected in Finder, and of the section of the archive window's inspector that lists those of the selected file: CRC-32, MD5, SHA-1, SHA-256 and SHA-512.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums"
+          }
+        }
+      }
+    },
     "columnDateModified": {
-      "comment": "Column that shows the date the file was modified",
+      "comment": "Column that shows the date the file was modified. Also the label of the selected file's date in the archive window's inspector.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -11052,7 +11112,7 @@
       }
     },
     "columnPackedSize": {
-      "comment": "Column that shows the packed size of the archive files",
+      "comment": "Column that shows the packed size of the archive files. Also the label of the selected file's packed size in the archive window's inspector.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -11196,7 +11256,7 @@
       }
     },
     "columnPermissions": {
-      "comment": "Column that shows the file permissions",
+      "comment": "Column that shows the file permissions. Also the label of the selected file's permissions in the archive window's inspector.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -11340,7 +11400,7 @@
       }
     },
     "columnSize": {
-      "comment": "Column that shows the unpacked size of the archive files",
+      "comment": "Column that shows the unpacked size of the archive files. Also the label of the selected file's unpacked size in the archive window's inspector.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -13642,7 +13702,7 @@
       }
     },
     "commonCopy": {
-      "comment": "Button that copies the text shown above it to the clipboard, such as the report in the Archive Analysis sheet (Settings › Advanced › Analyze Archive…).",
+      "comment": "Button that copies the text shown with it to the clipboard: the report in the Archive Analysis sheet (Settings › Advanced › Analyze Archive…), or a checksum in the Checksums window or the archive window's inspector, where it shows as an icon and this is its tooltip; there also the item of a checksum's context menu.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -15801,7 +15861,7 @@
       }
     },
     "commonItemCount": {
-      "comment": "A label displaying the number of items in the current archive. The argument is the count of items in the archive.",
+      "comment": "A label displaying the number of items in the current archive. The argument is the count of items in the archive. Also in the archive window's inspector: after the kind of a folder or of the archive (\"Folder · 12 items\"), and in place of the name when several items are selected.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -24974,6 +25034,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "版本資訊"
+          }
+        }
+      }
+    },
+    "inspectorCalculate": {
+      "comment": "Button in the Checksums section of the archive window's inspector, shown instead of the checksums of a file over 10 MB: unpacks the file, computes its checksums and deletes the unpacked copy. A smaller file has them computed as soon as it is selected.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculate"
+          }
+        }
+      }
+    },
+    "inspectorCompareWithClipboard": {
+      "comment": "Button in the Checksums section of the archive window's inspector, above a file's checksums: reads the clipboard and says whether it holds one of them, for example a checksum copied from the page the file was downloaded from. The clipboard is read only on this click.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare with Clipboard"
+          }
+        }
+      }
+    },
+    "inspectorHide": {
+      "comment": "View menu item while the inspector is shown on the right of the archive windows: hides it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Inspector"
+          }
+        }
+      }
+    },
+    "inspectorInfo": {
+      "comment": "Title of a section of the archive window's inspector that opens and closes: where the selected file is in the archive, its size, packed size, compression ratio, date and permissions. As in Finder's Get Info.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info"
+          }
+        }
+      }
+    },
+    "inspectorRatio": {
+      "comment": "Label in the archive window's inspector, before the packed size as a percentage of the size: \"68%\" for a file that takes 68% of its size in the archive.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ratio"
+          }
+        }
+      }
+    },
+    "inspectorShow": {
+      "comment": "View menu item: shows the inspector on the right of the archive windows, which describes the selected file and lists its checksums. As Pages and Keynote call theirs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Inspector"
+          }
+        }
+      }
+    },
+    "inspectorWhere": {
+      "comment": "Label in the archive window's inspector, before the archive and folders the selected file is in (\"photos.zip › 2025 › June\"), or, with nothing selected, before the folder on disk the archive is in. As Finder's Get Info window labels it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where"
           }
         }
       }

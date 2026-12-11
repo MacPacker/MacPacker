@@ -13,9 +13,14 @@ import SwiftUI
 struct ContentView: View {
     // settings
     @AppStorage(Keys.settingBreadcrumbPosition) var breadcrumbPosition: BreadcrumbPosition = .bottom
-    
+
+    /// Takes the action that opens Settings, for the toolbar, which is AppKit's:
+    /// SwiftUI hands it only to a view.
+    var keepOpenSettings: (OpenSettingsAction) -> Void = { _ in }
+
     // environment
     @Environment(\.openWindow) var openWindow
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.fileDragOverWindow) private var fileDragOverWindow
     @EnvironmentObject var archiveState: ArchiveState
     
@@ -59,16 +64,8 @@ struct ContentView: View {
         // is still over the window: told when it leaves, the window takes its
         // card over the toolbar down (#251 G2).
         .onDrop(of: [.fileURL], delegate: WindowDragTracker(fileDrag: fileDragOverWindow))
-        .toolbar {
-            ArchiveContentToolbarView(
-                archiveState: archiveState
-            )
-        }
-        .searchable(text: Binding(
-            get: { archiveState.searchText },
-            set: { archiveState.search($0) }
-        ))
         .onAppear {
+            keepOpenSettings(openSettings)
             if self.archiveState.passwordProvider == nil {
                 let passwordProvider: ArchivePasswordUserProvider = { request in
 
@@ -141,7 +138,7 @@ struct ContentView: View {
 }
 
 /// Follows a file dragged over the parts of the window that take none.
-private struct WindowDragTracker: DropDelegate {
+struct WindowDragTracker: DropDelegate {
     let fileDrag: @MainActor (ArchiveFileDrag) -> Void
 
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }

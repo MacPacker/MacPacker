@@ -99,7 +99,14 @@ public enum Keys {
     }
 
     // window settings
+    /// Where #141 kept the archive window's toolbar display mode; AppKit keeps
+    /// it with the toolbar since #478, which reads this once to carry it over.
     public static let toolbarDisplayMode = "toolbarDisplayMode"
+    /// The inspector on the right of archive windows (#478): shown or not, in
+    /// every window alike, and which of its sections are open.
+    public static let showsInspector = "showsInspector"
+    public static let inspectorInfoExpanded = "inspectorInfoExpanded"
+    public static let inspectorChecksumsExpanded = "inspectorChecksumsExpanded"
 
     // drop window
     /// Menu bar icon, off by default — an icon nobody asked for is one menu bar

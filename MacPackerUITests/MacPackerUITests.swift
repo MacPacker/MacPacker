@@ -482,10 +482,9 @@ final class MacPackerUITests: XCTestCase {
 
     /// The screenshot plan focuses the search field by accessibility identifier
     /// (`sandboxpilot.json`, scenario `04-search`), which SandboxPilotKit resolves
-    /// from MacPacker's own accessibility tree. SwiftUI gives the field behind
-    /// `.searchable` no identifier of its own, so `ArchiveWindowController`
-    /// publishes one; if that stops happening the plan captures an unfocused field
-    /// instead of failing, in fourteen languages at once.
+    /// from MacPacker's own accessibility tree. If the field loses it, the plan
+    /// captures an unfocused field instead of failing, in fourteen languages at
+    /// once.
     ///
     /// An identifier, not a label: labels are translated, identifiers are not.
     func testSearchFieldPublishesItsAccessibilityIdentifier() throws {
@@ -982,8 +981,8 @@ final class MacPackerUITests: XCTestCase {
         let zip = dir.appendingPathComponent("fixture.zip")
         try run("/usr/bin/zip", [zip.path, "one.txt"], cwd: dir)
 
-        // the toolbar grows when it has to make room for the item titles — SwiftUI
-        // toolbar labels aren't exposed as their own AX text, so height is the signal
+        // the toolbar grows when it has to make room for the item titles: its
+        // height is the signal
         func launchAndMeasure() -> (XCUIApplication, CGFloat) {
             let app = launchApp(arguments: ["-ArchivePath", zip.path])
             XCTAssertTrue(app.staticTexts["one.txt"].waitForExistence(timeout: 15), "archive did not load")
