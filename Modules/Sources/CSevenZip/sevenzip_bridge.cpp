@@ -633,6 +633,13 @@ private:
     /// user's.
     void createDirsRecordingNew(const FString &dir);
 
+    /// Whether `path` may be written: see the definition.
+    bool clearWayTo(const std::string &path);
+    /// Levels below the destination that clearWayTo found to be directories. One
+    /// stays one for the rest of the extraction -- nothing removes a directory
+    /// or puts anything in its place -- so each is looked at once.
+    std::set<std::string> _directories;
+
     /// Where sidecars are written aside: a folder of its own in the temporary
     /// folder, made for the first one. Not in the destination, whose volume may
     /// keep `._` names for itself.
@@ -725,6 +732,9 @@ Z7_COM7F_IMF(CExtractCallback::GetStream(
 
     const std::string path(fullPath.Ptr(), (size_t)fullPath.Len());
     const size_t rootLen = (size_t)_destDir.Len();
+
+    if (!clearWayTo(path))
+        return E_FAIL;
 
     if (isDir) {
         // The `__MACOSX/` mirror holds nothing but sidecars, and those are
@@ -823,6 +833,46 @@ void CExtractCallback::createDirsRecordingNew(const FString &dir) {
 
     for (const std::string &level : fresh)
         extractedPaths.insert(level);
+}
+
+/// Whether `path` may be written. Not when a level between the destination and
+/// it is a symbolic link: the error then names the entry and the link. A link
+/// at `path` itself is removed, so that the entry takes its place instead of
+/// going where it points.
+///
+/// An archive can hold a link and, after it, an entry beneath that link: "up"
+/// pointing at "../..", then "up/evil.txt". Written as they come, the link is
+/// made first and the entry goes where it points, out of the destination
+/// (GHSA-mrgw-82h4-942g). No archiver stores an entry beneath a link of its
+/// own, so the entry is refused, and the extraction with it. One of the same
+/// name as the link replaces it: an archive that holds a path twice means the
+/// later one, and a tar that was appended to does.
+///
+/// Every level counts, whoever made it, and is looked at on disk rather than in
+/// a list of the links made so far: on a volume that ignores case, a link "Up"
+/// is in the way of "up/evil.txt" too.
+bool CExtractCallback::clearWayTo(const std::string &path) {
+    const size_t rootLen = (size_t)_destDir.Len();
+    struct stat st;
+    for (size_t slash = path.find('/', rootLen + 1); slash != std::string::npos;
+         slash = path.find('/', slash + 1)) {
+        const std::string level = path.substr(0, slash);
+        if (_directories.count(level) != 0)
+            continue;
+        // Not there yet, and so neither is anything below it.
+        if (lstat(level.c_str(), &st) != 0)
+            break;
+        if (S_ISLNK(st.st_mode)) {
+            errorMessage = path.substr(rootLen + 1) +
+                " would be written through the symbolic link " + level.substr(rootLen + 1);
+            return false;
+        }
+        if (S_ISDIR(st.st_mode))
+            _directories.insert(level);
+    }
+    if (lstat(path.c_str(), &st) == 0 && S_ISLNK(st.st_mode))
+        unlink(path.c_str());
+    return true;
 }
 
 /// The `__MACOSX/` mirror tree, as a path component under the destination root.
@@ -995,8 +1045,10 @@ void CExtractCallback::foldSidecars() {
     for (const auto &sidecar : appleDoubleSidecars) {
         const std::string &aside = sidecar.first;
         const std::string &path = sidecar.second;
+        // Checked again here, not only as the entry came: a link of the archive
+        // can have been made at or above `path` since.
         if (!unpackAppleDouble(aside, appleDoubleTargetPath(path, rootLen), extractedPaths) &&
-            !inSequesteredMirror(path, rootLen)) {
+            !inSequesteredMirror(path, rootLen) && clearWayTo(path)) {
             createDirsRecordingNew(FString(path.substr(0, path.rfind('/')).c_str()));
             if (copyfile(aside.c_str(), path.c_str(), nullptr, COPYFILE_DATA | COPYFILE_STAT) != 0)
                 errorMessage = "Failed to create output file";
