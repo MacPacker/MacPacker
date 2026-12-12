@@ -19,6 +19,41 @@
     "comingNext": {},
     "versions": [
       {
+        "version": "1.5.0",
+        "items": [
+          {
+            "type": "fix",
+            "highlight": true,
+            "title": {
+                "en": "Crafted archives could write outside the folder",
+                "zh-Hans": "恶意压缩包可将文件写到文件夹之外",
+                "fr": "Des archives piégées pouvaient écrire hors du dossier",
+                "de": "Manipulierte Archive konnten außerhalb des Ordners schreiben",
+                "it": "Archivi manipolati potevano scrivere fuori dalla cartella",
+                "ja": "細工されたアーカイブがフォルダ外に書き込めてしまう",
+                "fa": "آرشیوهای دست‌کاری‌شده می‌توانستند بیرون از پوشه بنویسند",
+                "pl": "Spreparowane archiwa mogły zapisywać poza folderem",
+                "pt-BR": "Arquivos compactados manipulados podiam gravar fora da pasta",
+                "ru": "Вредоносные архивы могли записывать файлы вне папки",
+                "uk": "Шкідливі архіви могли записувати файли поза текою",
+                "es-MX": "Archivos comprimidos manipulados podían escribir fuera de la carpeta",
+                "ko": "조작된 압축 파일이 폴더 밖에 파일을 쓸 수 있었음",
+                "nl": "Gemanipuleerde archieven konden buiten de map schrijven",
+                "tr": "Kötü amaçlı arşivler klasörün dışına yazabiliyordu",
+                "vi": "Tệp nén độc hại có thể ghi ra ngoài thư mục",
+                "ar": "أرشيفات خبيثة كان بإمكانها الكتابة خارج المجلد",
+                "ca": "Arxius manipulats podien escriure fora de la carpeta",
+                "el": "Κακόβουλα συμπιεσμένα αρχεία μπορούσαν να γράψουν εκτός φακέλου",
+                "nb": "Manipulerte arkiver kunne skrive utenfor mappen",
+                "zh-TW": "惡意壓縮檔可將檔案寫到資料夾之外",
+                "hi": "दुर्भावनापूर्ण आर्काइव फ़ोल्डर के बाहर लिख सकते थे",
+                "cs": "Škodlivé archivy mohly zapisovat mimo složku"
+            },
+            "issues": ["GHSA-mrgw-82h4-942g"]
+          }
+        ]
+      },
+      {
         "version": "1.4.0",
         "items": [
           {
