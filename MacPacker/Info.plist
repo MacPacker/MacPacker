@@ -310,7 +310,6 @@
 			<string>Default</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.allume.stuffit-archive</string>
 				<string>com.stuffit.archive.sit</string>
 			</array>
 			<key>LSTypeIsPackage</key>
