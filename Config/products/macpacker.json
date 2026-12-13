@@ -23,6 +23,37 @@
         "items": [
           {
             "type": "fix",
+            "title": {
+                "en": "Edited archives save on external drives",
+                "zh-Hans": "已编辑的压缩包可保存到外置驱动器",
+                "fr": "Les archives modifiées s’enregistrent sur disques externes",
+                "de": "Bearbeitete Archive lassen sich auf externen Laufwerken sichern",
+                "it": "Gli archivi modificati si salvano su unità esterne",
+                "ja": "編集したアーカイブを外部ドライブに保存可能",
+                "fa": "آرشیوهای ویرایش‌شده روی درایو خارجی ذخیره می‌شوند",
+                "pl": "Edytowane archiwa zapisują się na dyskach zewnętrznych",
+                "pt-BR": "Arquivos editados são salvos em discos externos",
+                "ru": "Изменённые архивы сохраняются на внешних дисках",
+                "uk": "Змінені архіви зберігаються на зовнішніх дисках",
+                "es-MX": "Los archivos editados se guardan en discos externos",
+                "ko": "편집한 압축 파일을 외장 드라이브에 저장 가능",
+                "nl": "Bewerkte archieven worden op externe schijven bewaard",
+                "tr": "Düzenlenen arşivler harici disklere kaydediliyor",
+                "vi": "Tệp nén đã sửa lưu được trên ổ ngoài",
+                "ar": "حفظ الأرشيفات المعدّلة على الأقراص الخارجية",
+                "ca": "Els arxius editats es desen en discos externs",
+                "el": "Τα επεξεργασμένα αρχεία αποθηκεύονται σε εξωτερικούς δίσκους",
+                "nb": "Redigerte arkiver lagres på eksterne disker",
+                "zh-TW": "已編輯的壓縮檔可儲存到外接磁碟",
+                "hi": "संपादित आर्काइव बाहरी ड्राइव पर सहेजे जाते हैं",
+                "cs": "Upravené archivy se uloží na externí disky"
+            },
+            "issues": [
+              "486"
+            ]
+          },
+          {
+            "type": "fix",
             "highlight": true,
             "title": {
                 "en": "Crafted archives could write outside the folder",

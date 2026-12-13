@@ -72,15 +72,24 @@ extension SevenZipArchive {
                 "\(existing.lastPathComponent) already exists. Pick another name, or move the old volumes away first.")
         }
         let actualDest: URL
+        // Where an in-place write is built, when that is a folder of its own
+        // to be removed afterwards.
+        var replacementFolder: URL?
         if inPlace {
-            // Write to the system temp directory (always writable, even
-            // in a sandboxed app) rather than next to the source file.
-            actualDest = FileManager.default.temporaryDirectory
+            // Built apart and then moved over the source, which needs both on
+            // one volume: the temporary folder of the source's volume (#486).
+            // The system temp directory where that cannot be had — then a move
+            // across volumes copies beside the source first.
+            replacementFolder = try? FileManager.default.url(
+                for: .itemReplacementDirectory, in: .userDomainMask,
+                appropriateFor: destination, create: true)
+            actualDest = (replacementFolder ?? FileManager.default.temporaryDirectory)
                 .appendingPathComponent(
                     UUID().uuidString + "." + destination.pathExtension)
         } else {
             actualDest = destination
         }
+        defer { if let replacementFolder { try? FileManager.default.removeItem(at: replacementFolder) } }
 
         // Everything macOS keeps outside a file's contents travels as an extra
         // entry per file, packed into a scratch directory that lives exactly as
@@ -202,12 +211,24 @@ extension SevenZipArchive {
 
         if inPlace {
             let fm = FileManager.default
-            do {
-                _ = try fm.replaceItemAt(destination, withItemAt: actualDest)
-            } catch {
-                try? fm.removeItem(at: actualDest)
-                throw error
-            }
+            defer { try? fm.removeItem(at: actualDest) }
+            try replaceItem(at: destination, withItemAt: actualDest)
+        }
+    }
+
+    /// Moves `item` over `destination`. A move across volumes fails with
+    /// `EXDEV`; then `item` is copied beside `destination` first, and that copy
+    /// moved over it, so the archive is still replaced in one step.
+    static func replaceItem(at destination: URL, withItemAt item: URL) throws {
+        let fm = FileManager.default
+        do {
+            _ = try fm.replaceItemAt(destination, withItemAt: item)
+        } catch let error as NSError where error.isCrossDeviceLink {
+            let beside = destination.deletingLastPathComponent()
+                .appendingPathComponent("." + destination.lastPathComponent + "." + UUID().uuidString)
+            defer { try? fm.removeItem(at: beside) }
+            try fm.copyItem(at: item, to: beside)
+            _ = try fm.replaceItemAt(destination, withItemAt: beside)
         }
     }
 
@@ -854,4 +875,12 @@ private func withArrayOfCStrings<R>(
         ptr.map { UnsafePointer($0) }
     }
     return try body(constPtrs)
+}
+
+private extension NSError {
+    /// `EXDEV`, here or in an error underneath: a move that crosses volumes.
+    var isCrossDeviceLink: Bool {
+        if domain == NSPOSIXErrorDomain && code == Int(EXDEV) { return true }
+        return (userInfo[NSUnderlyingErrorKey] as? NSError)?.isCrossDeviceLink ?? false
+    }
 }
