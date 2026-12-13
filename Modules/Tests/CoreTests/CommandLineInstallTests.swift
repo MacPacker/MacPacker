@@ -99,6 +99,15 @@ extension AllCoreTests {
             }
         }
 
+        /// Settings shows paths under the home folder with `~`, and only those:
+        /// a sibling home whose name starts the same is not under it.
+        @Test func pathsUnderHomeAreShownWithATilde() {
+            let home = URL(fileURLWithPath: "/Users/admin")
+            let shown = ["/Users/admin/.claude/skills/macpacker", "/Users/admin2/.claude/skills", "/opt/homebrew/bin/macpacker"]
+                .map { CommandLineTool.displayPath(URL(fileURLWithPath: $0), home: home) }
+            #expect(shown == ["~/.claude/skills/macpacker", "/Users/admin2/.claude/skills", "/opt/homebrew/bin/macpacker"])
+        }
+
         @Test func theAgentsAreTheFoldersTheyRead() {
             #expect(AgentSkillAgent.allCases.map(\.skillsPath) == [".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills"])
         }

@@ -58,6 +58,14 @@ public enum CommandLineTool {
         prefixes.map { $0.appendingPathComponent("bin/\(name)", isDirectory: false) }.first(where: isHomebrewLink)
     }
 
+    /// A path as Settings shows it: under the home folder as `~/…`, as the
+    /// agents' skills folders read. NSString's tilde abbreviation would take a
+    /// sandboxed app's container for home.
+    public static func displayPath(_ url: URL, home: URL) -> String {
+        let path = url.path, home = home.path
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+    }
+
     /// A link into Homebrew's Cellar (a formula) or Caskroom (a cask). A
     /// sandboxed app may read the link, though not what it points at.
     static func isHomebrewLink(_ url: URL) -> Bool {

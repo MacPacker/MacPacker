@@ -23,7 +23,7 @@ struct TerminalSettingsView: View {
                 if let homebrewTool {
                     // Homebrew's to update and remove: an install of ours
                     // would only get in its way
-                    status(Text(.terminalInstalledWithHomebrew(homebrewTool.path)))
+                    status(Text(.terminalInstalledWithHomebrew(shown(homebrewTool))))
                     note(Text(.terminalHomebrewHint))
                 } else {
                     HStack {
@@ -42,7 +42,7 @@ struct TerminalSettingsView: View {
                         if isWorking { ProgressView().controlSize(.small) }
                     }
                     status(toolFolder.map { folder in
-                        Text(.terminalInstalledIn(folder.appendingPathComponent(CLIInstaller.toolName).path))
+                        Text(.terminalInstalledIn(shown(folder.appendingPathComponent(CLIInstaller.toolName))))
                     })
                     if let toolVersion, toolVersion != CLIInstaller.appVersion {
                         note(Text(.terminalUpdateAvailable(toolVersion, CLIInstaller.appVersion)))
@@ -66,7 +66,7 @@ struct TerminalSettingsView: View {
                     }
                 }
                 .padding(.top, 4)
-                status(skillFolders["custom"].map { Text(.terminalInstalledIn($0.appendingPathComponent(AgentSkill.name).path)) },
+                status(skillFolders["custom"].map { Text(.terminalInstalledIn(shown($0.appendingPathComponent(AgentSkill.name)))) },
                        hideWhenMissing: true)
                 note(Text(.terminalSkillHint))
             }
@@ -89,8 +89,10 @@ struct TerminalSettingsView: View {
 
     // MARK: Layout, as on the Extensions tab
 
+    // the label on the baseline of the first line beside it: an agent's
+    // name, a status or the buttons' titles
     private func row<Content: View>(_ label: Text, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .firstTextBaseline) {
             label.frame(width: 160, alignment: .trailing)
             VStack(alignment: .leading, spacing: 4) { content() }
                 .frame(width: 400, alignment: .leading)
@@ -100,7 +102,8 @@ struct TerminalSettingsView: View {
     @ViewBuilder
     private func status(_ installed: Text?, hideWhenMissing: Bool = false) -> some View {
         if installed != nil || !hideWhenMissing {
-        HStack(spacing: 4) {
+        // the dot sits on the text's baseline, so the row's label lines up too
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Circle()
                 .frame(width: 6, height: 6)
                 .foregroundStyle(installed == nil ? Color.secondary : Color.green)
@@ -110,6 +113,11 @@ struct TerminalSettingsView: View {
                 .textSelection(.enabled)
         }
         }
+    }
+
+    /// `~/.claude/skills/macpacker`, as the agents' folders read.
+    private func shown(_ url: URL) -> String {
+        CommandLineTool.displayPath(url, home: FileManager.realHome)
     }
 
     private func note(_ text: Text) -> some View {
@@ -127,7 +135,7 @@ struct TerminalSettingsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: agent.displayName).fontWeight(.medium)
                     .foregroundStyle(onThisMac ? Color.primary : Color.secondary)
-                Text(verbatim: skillFolder.map { $0.appendingPathComponent(AgentSkill.name).path } ?? agent.displayPath)
+                Text(verbatim: skillFolder.map { shown($0.appendingPathComponent(AgentSkill.name)) } ?? agent.displayPath)
                     .font(.subheadline)
                     .foregroundStyle(skillFolder == nil ? Color.secondary : Color.green)
                     .textSelection(.enabled)
