@@ -1,0 +1,98 @@
+#!/bin/bash
+# ── macpacker command-line tool: the release build ───────────────────────────
+# Builds `macpacker` universal (arm64 + x86_64) in Release and writes
+# macpacker-cli.zip and macpacker-cli.zip.sha256, the two files Settings ▸
+# AI & CLI downloads from a GitHub release, into the output folder.
+#
+#   scripts/build-cli.sh [output folder]          default: build/cli
+#
+# MACPACKER_VERSION is what `macpacker --version` says: CI passes the tag
+# (v1.5.0 says 1.5.0), as it sets the app's; the repository holds none.
+# Default: 0.0.0-dev.
+#
+# Signed with Developer ID and the hardened runtime when DEVELOPER_ID_P12_BASE64,
+# DEVELOPER_ID_PASSWORD and KEYCHAIN_PASSWORD are set; the zip is notarized
+# when ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_BASE64 are set too (CI's release
+# environment). Without them the tool is unsigned, for trying an install
+# locally. Nothing here depends on GitHub Actions: the workflows only call it.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+OUT="${1:-$ROOT/build/cli}"
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+# its own signing identifier, so nothing mistakes the tool for the app
+IDENTIFIER="$(plutil -extract bundle-id raw "$ROOT/Config/products/macpacker.json").cli"
+WORK=$(mktemp -d)
+
+cleanup() {
+  if [ -s "$WORK/keychains" ]; then
+    security delete-keychain cli.keychain 2>/dev/null || true
+    xargs security list-keychains -d user -s < "$WORK/keychains"
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+if [ -n "${ASC_KEY_ID:-}" ] && [ -z "${DEVELOPER_ID_P12_BASE64:-}" ]; then
+  echo "error: notarizing needs the Developer ID signature (DEVELOPER_ID_P12_BASE64)" >&2
+  exit 1
+fi
+
+# ── Build ────────────────────────────────────────────────────────────────────
+VERSION="${MACPACKER_VERSION:-0.0.0-dev}"
+printf '%s' "${VERSION#v}" > "$WORK/version"
+BUILD=(swift build --package-path "$ROOT/Modules" -c release --product macpacker --arch arm64 --arch x86_64
+       -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __mp_version -Xlinker "$WORK/version")
+"${BUILD[@]}"
+BIN="$("${BUILD[@]}" --show-bin-path)/macpacker"
+ARCHS=" $(lipo -archs "$BIN") "
+for arch in arm64 x86_64; do
+  [[ "$ARCHS" == *" $arch "* ]] || { echo "error: $BIN has no $arch slice" >&2; exit 1; }
+done
+rm -f "$OUT/macpacker" "$OUT/macpacker-cli.zip" "$OUT/macpacker-cli.zip.sha256"
+cp "$BIN" "$OUT/macpacker"
+
+# ── Sign ─────────────────────────────────────────────────────────────────────
+if [ -n "${DEVELOPER_ID_P12_BASE64:-}" ]; then
+  : "${DEVELOPER_ID_PASSWORD:?}" "${KEYCHAIN_PASSWORD:?}"
+  # an ephemeral keychain, as the app's own build makes one; cleanup restores
+  # the search list it was added to
+  security list-keychains -d user > "$WORK/keychains"
+  echo "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$WORK/certificate.p12"
+  security delete-keychain cli.keychain 2>/dev/null || true
+  security create-keychain -p "$KEYCHAIN_PASSWORD" cli.keychain
+  security set-keychain-settings cli.keychain   # no idle lock while it builds
+  security unlock-keychain -p "$KEYCHAIN_PASSWORD" cli.keychain
+  security import "$WORK/certificate.p12" -k cli.keychain -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" cli.keychain > /dev/null
+  security list-keychains -d user -s cli.keychain login.keychain
+  IDENTITY=$(security find-identity -v -p codesigning cli.keychain | awk '/Developer ID Application/ { print $2; exit }')
+  codesign --force --options runtime --timestamp --identifier "$IDENTIFIER" --sign "$IDENTITY" "$OUT/macpacker"
+  codesign --verify --strict --verbose=2 "$OUT/macpacker"
+fi
+
+# the tool alone at the zip's top, without this Mac's extended attributes: the
+# app unpacks it and takes `macpacker`
+ditto -c -k --norsrc --noextattr --noacl "$OUT/macpacker" "$OUT/macpacker-cli.zip"
+
+# ── Notarize ─────────────────────────────────────────────────────────────────
+# A bare tool cannot be stapled: Gatekeeper looks the ticket up on first run.
+if [ -n "${ASC_KEY_ID:-}" ]; then
+  : "${ASC_ISSUER_ID:?}" "${ASC_KEY_BASE64:?}"
+  KEY="$WORK/AuthKey_$ASC_KEY_ID.p8"
+  (umask 077; echo "$ASC_KEY_BASE64" | base64 --decode > "$KEY")
+  NOTARY=(--key "$KEY" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+  RESULT=$(xcrun notarytool submit "$OUT/macpacker-cli.zip" "${NOTARY[@]}" --wait --output-format json) || true
+  echo "$RESULT"
+  if [ "$(plutil -extract status raw - <<< "$RESULT" 2>/dev/null)" != "Accepted" ]; then
+    SUBMISSION=$(plutil -extract id raw - <<< "$RESULT" 2>/dev/null || true)
+    [ -z "$SUBMISSION" ] || xcrun notarytool log "$SUBMISSION" "${NOTARY[@]}" || true
+    echo "error: notarization was not accepted" >&2
+    exit 1
+  fi
+fi
+
+(cd "$OUT" && shasum -a 256 macpacker-cli.zip > macpacker-cli.zip.sha256)
+"$OUT/macpacker" --version
+echo "$OUT/macpacker-cli.zip"

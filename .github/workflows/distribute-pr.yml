@@ -40,3 +40,14 @@ jobs:
       # installed through the shared pre-build hook, so nothing app-specific
       # lives in workflows-apple.
       pre-build-script: .ci/install-sevenzip.sh
+
+  # The command-line tool, built as a release builds it: universal, Release,
+  # unsigned here. scripts/build-cli.sh holds every step, so it moves with us
+  # when we leave GitHub Actions; workflows-apple knows nothing of it.
+  cli:
+    runs-on: [self-hosted, lb_27_xcode]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive   # 7-Zip and XADMaster; the test archives stay out (`update = none`)
+      - run: scripts/build-cli.sh

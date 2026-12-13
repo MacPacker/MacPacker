@@ -27,7 +27,11 @@ struct GeneralCommandTests {
         let cli = try CLI()
         #expect(try cli.run("--help").code == 0)
         #expect(try cli.run("extract", "--help").out.contains("--entry"))
-        #expect(try cli.run("--version").code == 0)
+        // a build of the package has no release version linked in
+        // (scripts/build-cli.sh links the tag's), and says so as the app does
+        let version = try cli.run("--version")
+        #expect(version.code == 0)
+        #expect(version.out.trimmingCharacters(in: .whitespacesAndNewlines) == "0.0.0-dev")
     }
 
     @Test(arguments: [["bogus"], ["list"], ["extract", "a.zip", "--bogus"], ["create", "a.zip", "f", "--level", "nine"]])
