@@ -35262,6 +35262,18 @@
         }
       }
     },
+    "terminalAgentSkillsFolder": {
+      "comment": "Message in the folder panel that installs the agent skill for one agent, and the error when another folder was chosen there. Arguments: agent name (e.g. Claude Code, or General agents), the skills folder's path (e.g. ~/.claude/skills), not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skills for %1$@ go in %2$@."
+          }
+        }
+      }
+    },
     "terminalChooseCustomFolder": {
       "comment": "Button that installs the AI agent skill into a skills folder the user picks.",
       "extractionState": "manual",
@@ -35306,30 +35318,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Command-line tool"
-          }
-        }
-      }
-    },
-    "terminalConfirmSkillsFolder": {
-      "comment": "Message in the folder panel when it opens on an agent's skills folder. Arguments: agent name (e.g. Claude Code), folder path.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This is %1$@'s skills folder (%2$@). Click Install Here."
-          }
-        }
-      }
-    },
-    "terminalCreateSkillsFolder": {
-      "comment": "Message in the folder panel when the agent's skills folder is missing; the panel then shows the nearest folder above it, and installing there creates the missing folders. The argument is the folder path.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ does not exist yet. Click Install Here to create it."
           }
         }
       }
@@ -35390,18 +35378,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't unpack the download: %@"
-          }
-        }
-      }
-    },
-    "terminalErrorWrongSkillsFolder": {
-      "comment": "Error when the folder chosen in the panel is not the agent's skills folder, nor a folder above it. Arguments: agent name (e.g. Claude Code), the skills folder's path (e.g. ~/.claude/skills), not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ reads skills from %2$@."
           }
         }
       }

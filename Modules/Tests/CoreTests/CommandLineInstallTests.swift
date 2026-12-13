@@ -103,6 +103,16 @@ extension AllCoreTests {
             #expect(AgentSkillAgent.allCases.map(\.skillsPath) == [".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills"])
         }
 
+        /// An agent is on this Mac once its own folder is, skills folder or
+        /// not; the shared folder of `general` always counts.
+        @Test func anAgentIsInstalledWhenItsFolderIsThere() throws {
+            let home = try makeFolder()
+            defer { try? FileManager.default.removeItem(at: home) }
+            try FileManager.default.createDirectory(at: home.appending(component: ".claude"), withIntermediateDirectories: true)
+
+            #expect(AgentSkillAgent.allCases.filter { $0.isInstalled(home: home) } == [.general, .claude])
+        }
+
         // MARK: Tool
 
         @Test func theToolReplacesAnEarlierCopyAndRuns() throws {

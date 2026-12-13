@@ -43,6 +43,14 @@ public enum AgentSkillAgent: String, CaseIterable, Identifiable, Sendable {
     public func skillsFolder(home: URL) -> URL {
         home.appendingPathComponent(skillsPath, isDirectory: true)
     }
+
+    /// Whether the agent is on this Mac: each makes its own folder in the home
+    /// folder (~/.claude, ~/.codex, ~/.cursor) when it first runs. The shared
+    /// ~/.agents is no one agent's, so `general` always is.
+    public func isInstalled(home: URL) -> Bool {
+        self == .general
+            || FileManager.default.fileExists(atPath: skillsFolder(home: home).deletingLastPathComponent().path)
+    }
 }
 
 public enum AgentSkill {

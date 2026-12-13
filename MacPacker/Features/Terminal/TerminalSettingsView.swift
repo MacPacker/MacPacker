@@ -108,24 +108,29 @@ struct TerminalSettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Every agent MacPacker knows; one that is not on this Mac is greyed out,
+    /// as it has no folder to put the skill in.
     private func agentRow(_ agent: AgentSkillAgent) -> some View {
-        let installed = skillFolders[agent.rawValue]
+        let skillFolder = skillFolders[agent.rawValue]
+        let onThisMac = agent.isInstalled
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: agent.displayName).fontWeight(.medium)
-                Text(verbatim: installed.map { $0.appendingPathComponent(AgentSkill.name).path } ?? agent.displayPath)
+                    .foregroundStyle(onThisMac ? Color.primary : Color.secondary)
+                Text(verbatim: skillFolder.map { $0.appendingPathComponent(AgentSkill.name).path } ?? agent.displayPath)
                     .font(.subheadline)
-                    .foregroundStyle(installed == nil ? Color.secondary : Color.green)
+                    .foregroundStyle(skillFolder == nil ? Color.secondary : Color.green)
                     .textSelection(.enabled)
             }
             Spacer()
-            if installed == nil {
+            if skillFolder == nil {
                 Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.terminalInstall) }
             } else {
                 Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.terminalReinstall) }
                 Button { run { try SkillInstaller.uninstall(for: agent) } } label: { Text(.terminalUninstall) }
             }
         }
+        .disabled(!onThisMac)
         .padding(.vertical, 3)
     }
 

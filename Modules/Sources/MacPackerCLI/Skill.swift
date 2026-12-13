@@ -36,13 +36,10 @@ struct Skill: ParsableCommand {
             throw CLIFailure(message: "Unknown agent '\(unknown)'. Use \(AgentSkillAgent.allCases.map(\.id).joined(separator: ", ")) or all.", code: ExitStatus.usage)
         }
         return AgentSkillAgent.allCases.compactMap { agent in
-            let folder = agent.skillsFolder(home: home)
-            // "detected": every agent whose folder (or its parent, ~/.cursor
-            // and the like) is there; the shared ~/.agents always
-            let detected = agent == .general
-                || FileManager.default.fileExists(atPath: folder.deletingLastPathComponent().path)
-            let chosen = wanted.contains("all") || wanted.contains(agent.id) || (wanted.contains("detected") && detected)
-            return chosen ? (agent.name, folder) : nil
+            // "detected": every agent on this Mac, as Settings shows them
+            let chosen = wanted.contains("all") || wanted.contains(agent.id)
+                || (wanted.contains("detected") && agent.isInstalled(home: home))
+            return chosen ? (agent.name, agent.skillsFolder(home: home)) : nil
         }
     }
 

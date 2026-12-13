@@ -26,7 +26,7 @@ extension AgentSkillAgent {
 
     var skillsFolder: URL { skillsFolder(home: FileManager.realHome) }
     var displayPath: String { "~/" + skillsPath }
-    var exists: Bool { FileManager.default.fileExists(atPath: skillsFolder.path) }
+    var isInstalled: Bool { isInstalled(home: FileManager.realHome) }
 }
 
 @MainActor
@@ -65,7 +65,7 @@ enum SkillInstaller {
         let folder: URL
         if let agent {
             guard let skills = AgentSkill.skillsFolder(for: agent, chosen: granted, home: FileManager.realHome) else {
-                throw CLIInstaller.Failure.place(String(localized: .terminalErrorWrongSkillsFolder(agent.displayName, agent.displayPath)))
+                throw CLIInstaller.Failure.place(String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath)))
             }
             folder = skills
         } else {
@@ -97,8 +97,9 @@ enum SkillInstaller {
     }
 
     /// Opens right on the agent's skills folder, so the click is a
-    /// confirmation. A folder that does not exist yet opens on the nearest
-    /// folder above it, and the install makes the rest.
+    /// confirmation. A skills folder that does not exist yet opens on the
+    /// nearest folder above it — the agent's own, as Settings offers only the
+    /// agents on this Mac — and the install makes the rest.
     private static func chooseFolder(for agent: AgentSkillAgent?) throws -> URL {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -113,9 +114,7 @@ enum SkillInstaller {
                 start = start.deletingLastPathComponent()
             }
             panel.directoryURL = start
-            panel.message = agent.exists
-                ? String(localized: .terminalConfirmSkillsFolder(agent.displayName, agent.displayPath))
-                : String(localized: .terminalCreateSkillsFolder(agent.displayPath))
+            panel.message = String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath))
         } else {
             panel.directoryURL = FileManager.realHome
             panel.message = String(localized: .terminalChooseSkillsFolder)
