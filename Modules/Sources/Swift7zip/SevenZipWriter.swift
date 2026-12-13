@@ -72,14 +72,15 @@ extension SevenZipArchive {
                 "\(existing.lastPathComponent) already exists. Pick another name, or move the old volumes away first.")
         }
         let actualDest: URL
-        // Where an in-place write is built, when that is a folder of its own
-        // to be removed afterwards.
+        // The temporary folder that macOS created for this save, if it gave us
+        // one. We delete it when the save is done.
         var replacementFolder: URL?
         if inPlace {
-            // Built apart and then moved over the source, which needs both on
-            // one volume: the temporary folder of the source's volume (#486).
-            // The system temp directory where that cannot be had — then a move
-            // across volumes copies beside the source first.
+            // We build the new archive in a temporary folder on the same drive
+            // as the original, so that we can swap it in with a rename. A rename
+            // only works within one drive (#486). If macOS gives us no such
+            // folder, we use the system temp folder instead. In that case
+            // replaceItem copies the file next to the original before it swaps.
             replacementFolder = try? FileManager.default.url(
                 for: .itemReplacementDirectory, in: .userDomainMask,
                 appropriateFor: destination, create: true)
@@ -216,9 +217,11 @@ extension SevenZipArchive {
         }
     }
 
-    /// Moves `item` over `destination`. A move across volumes fails with
-    /// `EXDEV`; then `item` is copied beside `destination` first, and that copy
-    /// moved over it, so the archive is still replaced in one step.
+    /// Replaces `destination` with `item`. If the two files are on different
+    /// drives, macOS refuses the move with `EXDEV`. In that case we first copy
+    /// `item` into the folder of `destination` and then replace with the copy.
+    /// The original is still replaced in a single step, so it is never left
+    /// half written.
     static func replaceItem(at destination: URL, withItemAt item: URL) throws {
         let fm = FileManager.default
         do {
@@ -878,7 +881,8 @@ private func withArrayOfCStrings<R>(
 }
 
 private extension NSError {
-    /// `EXDEV`, here or in an error underneath: a move that crosses volumes.
+    /// Whether this error, or an error it wraps, is `EXDEV`. macOS reports
+    /// `EXDEV` when a move would cross from one drive to another.
     var isCrossDeviceLink: Bool {
         if domain == NSPOSIXErrorDomain && code == Int(EXDEV) { return true }
         return (userInfo[NSUnderlyingErrorKey] as? NSError)?.isCrossDeviceLink ?? false

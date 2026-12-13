@@ -2,8 +2,8 @@
 //  CrossVolumeSaveTests.swift
 //  Modules
 //
-//  An archive edited in place on another volume than the temporary folder —
-//  an external drive, a network share — is saved like any other (#486).
+//  These tests check that MacPacker can save an edited archive that is on a
+//  different drive than the temporary folder, such as an external drive (#486).
 //
 
 import Testing
@@ -11,8 +11,8 @@ import Foundation
 @testable import Swift7zip
 @testable import Core
 
-/// A small disk image of its own, attached for one test: a volume that is not
-/// the one the temporary folder is on.
+/// A small disk image that one test creates and attaches. It gives the test a
+/// second drive, separate from the drive that holds the temporary folder.
 private struct ScratchVolume {
     let image: URL
     let mountPoint: URL
@@ -42,8 +42,8 @@ extension AllCoreTests {
         @Test func anArchiveOnAnotherVolumeIsSavedInPlace() throws {
             let volume = try ScratchVolume()
             defer { volume.detach() }
-            // the very situation of the report: the archive and the temporary
-            // folder are on two volumes
+            // Make sure the test has the setup from the report: the archive and
+            // the temporary folder are on different drives.
             try #require(try volumeID(of: volume.mountPoint) != volumeID(of: FileManager.default.temporaryDirectory))
 
             let src = volume.mountPoint.appendingPathComponent("src")
@@ -71,15 +71,16 @@ extension AllCoreTests {
             let names = Set(listing.split(separator: "\n").map(String.init))
             #expect(names == ["keep.txt", "added.txt"])
             try run("/usr/bin/unzip", ["-t", archive.path])
-            // nothing of the save is left lying around next to the archive
+            // Make sure the save left no temporary files next to the archive.
             let left = try FileManager.default.contentsOfDirectory(atPath: volume.mountPoint.path)
                 .filter { !$0.hasPrefix(".") || $0.hasPrefix(".test.zip") }
             #expect(Set(left) == ["src", "test.zip", "added.txt"])
         }
 
-        /// Where the archive could only be built in the app's own temporary
-        /// folder — a volume the sandbox gives no temporary folder on — the move
-        /// over the original crosses volumes, and still replaces it.
+        /// Sometimes macOS gives the app no temporary folder on the archive's
+        /// drive. Then the app builds the new archive in its own temporary folder,
+        /// which is on another drive. This test checks that the new file still
+        /// replaces the original in that case.
         @Test func aFileFromAnotherVolumeReplacesTheArchive() throws {
             let volume = try ScratchVolume()
             defer { volume.detach() }
