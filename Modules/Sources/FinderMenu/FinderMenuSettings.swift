@@ -5,6 +5,7 @@
 //  Created by Stephan Arenswald on 17.08.26.
 //
 
+import FinderSync
 import Foundation
 
 /// Which Finder menu items are shown, shared between the app (writes) and the
@@ -59,6 +60,25 @@ public enum FinderMenuSettings {
 
     public static func toolbarIcon(in defaults: UserDefaults = defaults) -> ToolbarIcon {
         defaults.string(forKey: toolbarIconKey).flatMap(ToolbarIcon.init(rawValue:)) ?? .colored
+    }
+
+    /// Whether MacPacker should build a menu for this Finder menu kind.
+    ///
+    /// Right-clicking the empty background of the Desktop or a Finder window
+    /// sends `.contextualMenuForContainer` — on the Desktop, Finder can pass
+    /// `~/Desktop` itself in `selectedItemURLs()`, which would offer to
+    /// compress the entire Desktop into itself. MacPacker's actions only apply
+    /// to selected items (including the Desktop folder when right-clicked in
+    /// Finder, or any file/folder on the Desktop) and the Finder toolbar button.
+    public static func showsMenu(for menuKind: FIMenuKind) -> Bool {
+        switch menuKind {
+        case .contextualMenuForItems, .toolbarItemMenu:
+            true
+        case .contextualMenuForContainer, .contextualMenuForSidebar:
+            false
+        @unknown default:
+            false
+        }
     }
 
     /// The items to build a menu from, in catalog order, filtered by what the

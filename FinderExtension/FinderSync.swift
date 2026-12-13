@@ -151,6 +151,10 @@ class FinderSync: FIFinderSync {
     nonisolated(unsafe) private static var menuShownAt = Date()
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
+        guard FinderMenuSettings.showsMenu(for: menuKind) else {
+            return NSMenu()
+        }
+
         Self.menuShownAt = Date()
         let allItems = FIFinderSyncController.default().selectedItemURLs() ?? []
         // archive actions only make sense for files; compression takes everything
