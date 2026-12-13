@@ -37,6 +37,8 @@ and are relative to its top level, exactly as `list --json` prints them.
   named after the archive. `--no-smart` puts them straight into the output
   folder; `--to-folder` always makes that folder; `--here` extracts next to
   the archive.
+- `-i` entries keep the folders they are in: `-i docs/a.txt` writes
+  `<folder>/docs/a.txt`.
 - Split archives: pass any volume; the others are found next to it.
 - Tarballs (`.tar.gz`, `.tar.xz`, …) extract in one step.
 
@@ -44,23 +46,29 @@ and are relative to its top level, exactly as `list --json` prints them.
 
 Never put a password into a command line that is logged or shown. Prefer the
 environment: `MACPACKER_PASSWORD='…' macpacker extract secret.7z -o out`.
-Without a terminal, a missing or wrong password fails at once with exit code 2
-and "Wrong password" or "Password entry was cancelled" — ask the user for the
-password, never guess.
+Without a terminal, a missing password fails at once with exit code 2 and
+"password needed", a wrong one with "Wrong password" — ask the user for the
+password, never guess. `--ask-password` needs a terminal, so it fails too.
+Each archive of a command is tried with the password given; one it does not
+fit fails on its own and the others still go through.
 
 ## Creating
 
-`create` options: `-t zip|7z` (default from the extension), `-l 0-9` level,
+`create` options: `-t zip|7z` (default from the extension, else zip), `-l 0-9` level,
 `-m` method, `-p`/`MACPACKER_PASSWORD` to encrypt (zip uses AES-256),
 `--encrypt-names` (7z: hide file names), `--volume-size 100m` to split,
 `--for-windows` (zip without Mac-specific data), `--exclude-mac-data`,
 `--each` (one archive per input, with `-o <folder>`), `--contents` (a folder's
-contents without the folder itself). MacPacker writes only zip and 7z.
+contents without the folder itself). MacPacker writes only zip and 7z. Adding to
+an existing archive keeps its format and applies the options to what is added;
+an encrypted archive needs its password for that too.
 
 ## Exit codes (same as 7-Zip)
 
 0 ok · 1 warning (some entries could not be checked) · 2 error (unreadable,
-damaged, wrong password) · 7 command-line error · 255 cancelled.
+damaged, wrong or missing password) · 7 command-line error · 255 cancelled
+(Ctrl-C stops the archive being written, removes what it wrote, and starts no
+further archive).
 
 ## 7-Zip spelling
 

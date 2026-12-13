@@ -16,33 +16,51 @@ let arguments = SevenZipSyntax.rewrite(Array(CommandLine.arguments.dropFirst()))
 Task { @MainActor in
     let code: Int32
     do {
-        var command = try MacPackerCommand.parseAsRoot(arguments)
+        let command = try MacPackerCommand.parseAsRoot(arguments)
+        code = await run(command)
+    } catch {
+        code = parserExit(error)
+    }
+    // this run's temporary folders (nested and compound archives unpack there)
+    try? FileManager.default.removeItem(at: CacheCleaner.launchFolder)
+    exit(code)
+}
+
+@MainActor
+func run(_ command: ParsableCommand) async -> Int32 {
+    var command = command
+    do {
         if var asyncCommand = command as? AsyncParsableCommand {
             try await asyncCommand.run()
         } else {
             try command.run()
         }
-        code = ExitStatus.ok
+        return ExitStatus.ok
     } catch let failure as CLIFailure {
         // empty when every item already said what went wrong
         if !failure.message.isEmpty { Terminal.error(failure.message) }
-        code = failure.code
+        return failure.code
+    } catch where MacPackerCommand.exitCode(for: error) != .failure {
+        // help, which runs as a command of its own, and usage errors
+        return parserExit(error)
     } catch {
-        // help, version and usage errors are ArgumentParser's to word
-        let parserCode = MacPackerCommand.exitCode(for: error).rawValue
-        let message = MacPackerCommand.fullMessage(for: error)
-        if parserCode == ExitCode.success.rawValue {
-            if !message.isEmpty { print(message) }
-            code = ExitStatus.ok
-        } else {
-            if !message.isEmpty { FileHandle.standardError.write(Data((message + "\n").utf8)) }
-            // 7-Zip's code for a command-line error, so scripts written for 7z read it alike
-            code = parserCode == ExitCode.validationFailure.rawValue ? ExitStatus.usage : parserCode
-        }
+        // a file that could not be written, a folder that could not be made
+        Terminal.error(error.localizedDescription)
+        return ExitStatus.fatal
     }
-    // this run's temporary folders (nested and compound archives unpack there)
-    try? FileManager.default.removeItem(at: CacheCleaner.launchFolder)
-    exit(code)
+}
+
+/// Help, version and usage errors are ArgumentParser's to word.
+func parserExit(_ error: Error) -> Int32 {
+    let parserCode = MacPackerCommand.exitCode(for: error).rawValue
+    let message = MacPackerCommand.fullMessage(for: error)
+    if parserCode == ExitCode.success.rawValue {
+        if !message.isEmpty { print(message) }
+        return ExitStatus.ok
+    }
+    if !message.isEmpty { FileHandle.standardError.write(Data((message + "\n").utf8)) }
+    // 7-Zip's code for a command-line error, so scripts written for 7z read it alike
+    return parserCode == ExitCode.validationFailure.rawValue ? ExitStatus.usage : parserCode
 }
 
 RunLoop.main.run()

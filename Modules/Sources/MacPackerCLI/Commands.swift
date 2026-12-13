@@ -79,12 +79,14 @@ struct Extract: AsyncParsableCommand {
         if flat { throw ValidationError("7z e (extract without paths) is not supported yet; use x.") }
         if here && output != nil { throw ValidationError("--here and --output exclude each other.") }
         if !entries.isEmpty && archives.count > 1 { throw ValidationError("--entry needs exactly one archive.") }
+        if !entries.isEmpty && toFolder { throw ValidationError("--entry and --to-folder exclude each other.") }
     }
 
     func run() async throws {
         let session = try await Session(output: outputOptions, engine: engineOptions, password: passwordOptions.resolve(for: archives[0]))
         var worst = ExitStatus.ok
         for path in archives {
+            try await session.next()
             let url = URL(commandLinePath: path)
             try requireExisting(url)
             let target = here ? url.deletingLastPathComponent() : URL(commandLinePath: output ?? ".")
@@ -108,38 +110,69 @@ struct Extract: AsyncParsableCommand {
             result = await session.actions.extract(url, into: target, smart: smart)
         }
         session.progress.clear()
-        let outcome = PasswordPrompt.rejected ? .failed("Wrong password") : result.outcome
+        let outcome = session.passwords.explain(result.outcome)
         report(outcome, verb: "Extracted", url: url, detail: result.added.map(\.lastPathComponent))
         return code(for: outcome)
     }
 
+    /// The entries named, each in the folders it is in inside the archive:
+    /// docs/a.txt lands in <target>/docs/a.txt, beside src/a.txt.
     @MainActor
     private func extractEntries(_ url: URL, to target: URL, session: Session) async -> Int32 {
-        guard let state = try? await opened(url, in: session) else { return ExitStatus.fatal }
+        let state: ArchiveState
+        do {
+            state = try await opened(url, in: session)
+        } catch {
+            Terminal.error((error as? CLIFailure)?.message ?? error.localizedDescription)
+            return ExitStatus.fatal
+        }
         if let reason = state.openError {
             Terminal.error("\(url.lastPathComponent): \(reason)")
             return ExitStatus.fatal
         }
-        var items: [ArchiveItem] = []
+        // by the folder they are in, in the order named
+        var groups: [(folder: [String], items: [ArchiveItem])] = []
         for path in entries {
             guard let item = Listing.item(atPath: path, in: state) else {
                 Terminal.error("\(url.lastPathComponent): no entry \(path)")
                 return ExitStatus.fatal
             }
-            items.append(item)
-        }
-        state.extract(items: items, to: target, smart: false)
-        await session.waitForJobs()
-        session.progress.clear()
-        let outcome = session.center.jobs.last.map { job -> ArchiveActionOutcome in
-            switch job.state {
-            case .done: .done
-            case .cancelled: .cancelled
-            case .failed(let reason): .failed(reason)
-            case .running: .failed("still running")
+            let folder = Array(path.split(separator: "/").map(String.init).dropLast())
+            if let index = groups.firstIndex(where: { $0.folder == folder }) {
+                groups[index].items.append(item)
+            } else {
+                groups.append((folder, [item]))
             }
-        } ?? .failed("nothing was extracted")
-        report(outcome, verb: "Extracted", url: url, detail: entries)
+        }
+        var written: [String] = []
+        var outcome = ArchiveActionOutcome.done
+        for group in groups where outcome == .done {
+            let folder = group.folder.reduce(target) { $0.appendingPathComponent($1, isDirectory: true) }
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            } catch {
+                outcome = .failed(error.localizedDescription)
+                break
+            }
+            let before = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            let jobsBefore = Set(session.center.jobs.map(\.id))
+            state.extract(items: group.items, to: folder, smart: false)
+            await session.waitForJobs()
+            outcome = session.center.jobs.last { !jobsBefore.contains($0.id) }.map { job -> ArchiveActionOutcome in
+                switch job.state {
+                case .done: .done
+                case .cancelled: .cancelled
+                case .failed(let reason): .failed(reason)
+                case .running: .failed("still running")
+                }
+            } ?? .failed("nothing was extracted")
+            // what is new there, as the extraction named it
+            let added = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !before.contains($0) }
+            written += added.sorted().map { (group.folder + [$0]).joined(separator: "/") }
+        }
+        session.progress.clear()
+        outcome = session.passwords.explain(outcome)
+        report(outcome, verb: "Extracted", url: url, detail: written)
         return code(for: outcome)
     }
 }
@@ -162,6 +195,7 @@ struct Test: AsyncParsableCommand {
         var worst = ExitStatus.ok
         var report: [[String: Any]] = []
         for path in archives {
+            try await session.next()
             let url = URL(commandLinePath: path)
             try requireExisting(url)
             let tested = await session.actions.test(url)
@@ -184,7 +218,7 @@ struct Test: AsyncParsableCommand {
                     "archiveDamage": result.archiveDamage?.rawValue ?? NSNull()
                 ])
             } else {
-                let outcome = await PasswordPrompt.rejected ? .failed("Wrong password") : tested.outcome
+                let outcome = await session.passwords.explain(tested.outcome)
                 status = code(for: outcome)
                 if case .failed(let reason) = outcome {
                     if !json { Terminal.error("\(url.lastPathComponent): \(reason)") }
@@ -244,19 +278,21 @@ struct Create: AsyncParsableCommand {
     }
 
     func run() async throws {
-        let password = try passwordOptions.resolve(for: "the new archive")
-        let session = try await Session(output: outputOptions, password: password)
+        let session = try await Session(output: outputOptions)
+        let catalog = session.services.catalog
 
         if each {
             let inputs = paths.map(URL.init(commandLinePath:))
             try inputs.forEach(requireExisting)
-            let ext = format.map { $0 == "7z" ? "7z" : "zip" } ?? "zip"
+            let format = try Self.format(named: self.format, archive: nil, forWindows: forWindows, catalog: catalog)
+            let opts = try options(format, password: passwordOptions.resolveNew(for: "the new archives"))
             var worst = ExitStatus.ok
             for input in inputs {
+                try await session.next()
                 let target = output.map(URL.init(commandLinePath:)) ?? input.deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-                let dest = CompressDestination.unique(named: CompressDestination.name(files: [input], target: target, ext: ext), in: target)
-                let outcome = await session.actions.compress([input], to: dest, options: try options(for: dest, password: password))
+                let dest = CompressDestination.unique(named: CompressDestination.name(files: [input], target: target, ext: format.rawValue), in: target)
+                let outcome = await session.actions.compress([input], to: dest, options: opts)
                 await session.progress.clear()
                 await report(outcome, verb: "Created", url: dest, detail: [])
                 worst = max(worst, code(for: outcome))
@@ -266,7 +302,6 @@ struct Create: AsyncParsableCommand {
         }
 
         var archive = URL(commandLinePath: paths[0])
-        if archive.pathExtension.isEmpty { archive.appendPathExtension(format == "7z" ? "7z" : "zip") }
         let inputs = paths.dropFirst().map(URL.init(commandLinePath:))
         try inputs.forEach(requireExisting)
 
@@ -274,8 +309,10 @@ struct Create: AsyncParsableCommand {
             try await addToExisting(archive, inputs: inputs, session: session)
             return
         }
+        let format = try Self.format(named: self.format, archive: archive, forWindows: forWindows, catalog: catalog)
+        if archive.pathExtension.isEmpty { archive.appendPathExtension(format.rawValue) }
+        let opts = try options(format, password: passwordOptions.resolveNew(for: archive.lastPathComponent))
         let outcome: ArchiveActionOutcome
-        let opts = try options(for: archive, password: password)
         if contents {
             outcome = await session.actions.compressContents(of: inputs[0], to: archive, options: opts)
         } else {
@@ -286,27 +323,63 @@ struct Create: AsyncParsableCommand {
         if outcome != .done { throw CLIFailure(message: "The archive was not written", code: code(for: outcome)) }
     }
 
+    /// Adds to an archive that exists, as 7z a does, in its own format: what
+    /// the options say goes for what is added.
     @MainActor
     private func addToExisting(_ archive: URL, inputs: [URL], session: Session) async throws {
+        if volumeSize != nil {
+            throw CLIFailure(message: "\(archive.lastPathComponent) exists, and an archive is split into volumes only when it is written new.", code: ExitStatus.usage)
+        }
+        session.passwords.given = try passwordOptions.resolve(for: archive.lastPathComponent)
         let state = try await opened(archive, in: session)
-        guard state.canBeEdited else {
+        if let reason = state.openError { throw CLIFailure(message: "\(archive.lastPathComponent): \(reason)") }
+        guard state.canBeEdited, let type = state.type, let written = session.services.catalog.writtenFormat(of: type) else {
             throw CLIFailure(message: "\(archive.lastPathComponent) exists and MacPacker cannot change this kind of archive.")
         }
-        guard await state.add(urls: inputs).value else {
+        if format != nil, try Self.format(named: format, archive: nil, forWindows: false, catalog: session.services.catalog) != written {
+            throw CLIFailure(message: "\(archive.lastPathComponent) is a \(written.rawValue) archive, and --format says \(format ?? "").", code: ExitStatus.usage)
+        }
+        let opts = try options(written, password: session.passwords.given)
+        let added = contents ? try FileManager.default.contentsOfDirectory(at: inputs[0], includingPropertiesForKeys: nil) : inputs
+        guard await state.add(urls: added).value else {
             throw CLIFailure(message: state.error ?? "Could not add the files")
         }
-        await state.save()?.value
+        await state.save(options: opts)?.value
         session.progress.clear()
         if let error = state.saveError ?? state.error { throw CLIFailure(message: error) }
-        Terminal.info("Updated \(archive.path): added \(inputs.count) item(s)")
+        Terminal.info("Updated \(archive.path): added \(added.count) item(s)")
     }
 
-    private func options(for archive: URL, password: String?) throws -> CompressionOptions {
-        let name = (format ?? archive.pathExtension).lowercased()
-        guard let fmt = CompressionOptions.Format(rawValue: name == "7zip" ? "7z" : name) else {
-            throw CLIFailure(message: "MacPacker writes zip and 7z, not '\(name)'.", code: ExitStatus.usage)
+    /// The format to write: `name` — a format's extension or its id, in any
+    /// case — else the archive's extension, else a new archive's.
+    static func format(named name: String?, archive: URL?, forWindows: Bool, catalog: ArchiveTypeCatalog) throws -> CompressionOptions.Format {
+        let writes = CompressionOptions.Format.allCases.map(\.rawValue).joined(separator: " and ")
+        var named: CompressionOptions.Format?
+        if let name {
+            let lower = name.lowercased()
+            named = catalog.writtenFormat(forExtension: lower)
+                ?? catalog.getType(for: lower).flatMap(catalog.writtenFormat(of:))
+            guard named != nil else {
+                throw CLIFailure(message: "MacPacker writes \(writes), not '\(name)'.", code: ExitStatus.usage)
+            }
         }
-        var opts = CompressionOptions(format: forWindows ? .zip : fmt, level: level ?? 5)
+        let ext = archive?.pathExtension ?? ""
+        let byExtension = ext.isEmpty ? nil : catalog.writtenFormat(forExtension: ext)
+        if let named, let byExtension, named != byExtension {
+            throw CLIFailure(message: "\(archive?.lastPathComponent ?? "") is named as \(byExtension.rawValue), and --format says \(named.rawValue).", code: ExitStatus.usage)
+        }
+        if named == nil, byExtension == nil, !ext.isEmpty {
+            throw CLIFailure(message: "MacPacker writes \(writes), not '\(ext)': name the archive for one, or give --format.", code: ExitStatus.usage)
+        }
+        let format = named ?? byExtension ?? .newArchive
+        if forWindows && format != .zip {
+            throw CLIFailure(message: "--for-windows writes zip, not \(format.rawValue).", code: ExitStatus.usage)
+        }
+        return format
+    }
+
+    private func options(_ format: CompressionOptions.Format, password: String?) throws -> CompressionOptions {
+        var opts = CompressionOptions(format: format, level: level ?? 5)
         if let method {
             guard let m = CompressionOptions.Method(rawValue: method.lowercased()),
                   CompressionOptions.methods(for: opts.format).contains(m) else {
@@ -325,7 +398,7 @@ struct Create: AsyncParsableCommand {
             opts.encryption = .aes256
         }
         if let password, opts.format == .zip, !CompressionOptions.isValidZipPassword(password, encryption: opts.encryption) {
-            throw CLIFailure(message: "A zip password must be printable ASCII (and at most 99 characters for AES).", code: ExitStatus.usage)
+            throw CLIFailure(message: "A zip password must be printable ASCII (and at most \(CompressionOptions.zipAESPasswordLimit) characters for AES).", code: ExitStatus.usage)
         }
         opts.encryptFileNames = encryptNames
         opts.solidMode = solid
@@ -395,11 +468,18 @@ struct Info: AsyncParsableCommand {
         let session = try await Session(output: output, engine: engineOptions, password: passwordOptions.resolve(for: archives.first ?? ""))
         var all: [[String: Any]] = []
         for path in archives {
+            try await session.next()
             let url = URL(commandLinePath: path)
             try requireExisting(url)
-            let state = try await opened(url, in: session)
-            let entries = await Listing.entries(of: state, includeHidden: true)
-            let summary = await Listing.summary(of: state, url: url, entries: entries)
+            let summary: [String: Any]
+            do {
+                let state = try await opened(url, in: session)
+                let entries = await Listing.entries(of: state, includeHidden: true)
+                summary = await Listing.summary(of: state, url: url, entries: entries)
+                await state.clean()
+            } catch let failure as CLIFailure where failure.code == ExitStatus.fatal {
+                summary = ["archive": url.path, "error": failure.message]
+            }
             all.append(summary)
             if !json {
                 for key in ["archive", "format", "compound", "engine", "files", "folders", "size", "packedSize", "encrypted", "editable", "nameEncoding", "error"] {
@@ -426,7 +506,7 @@ struct Formats: AsyncParsableCommand {
         if json {
             Terminal.json(types.map { type in [
                 "id": type.id, "name": type.name, "extensions": type.extensions,
-                "writes": CompressionOptions.Format(rawValue: type.id) != nil || type.id == "7zip",
+                "writes": catalog.writtenFormat(of: type) != nil,
                 "engines": type.engines.map { ["id": $0.id, "default": $0.default ?? false, "capabilities": $0.capabilities] }
             ] })
             return
@@ -464,6 +544,12 @@ struct Open: ParsableCommand {
 @MainActor
 func opened(_ url: URL, in session: Session, encoding: String? = nil) async throws -> ArchiveState {
     let state = await session.actions.open(url)
+    // only when it kept the archive from opening: a zip lists its names
+    // without the password its files need
+    if state.root == nil, let failure = session.passwords.failure {
+        state.clean()
+        throw CLIFailure(message: "\(url.lastPathComponent): \(failure)")
+    }
     if let encoding {
         guard let chosen = ArchiveNameEncoding.allCases.first(where: { $0.rawValue.lowercased() == encoding.lowercased() }) else {
             let known = ArchiveNameEncoding.allCases.map(\.rawValue).joined(separator: ", ")
@@ -485,6 +571,6 @@ func report(_ outcome: ArchiveActionOutcome, verb: String, url: URL, detail: [St
     case .cancelled:
         Terminal.error("\(url.lastPathComponent): cancelled")
     case .failed(let reason):
-        Terminal.error("\(url.lastPathComponent): \(PasswordPrompt.describe(reason))")
+        Terminal.error("\(url.lastPathComponent): \(reason)")
     }
 }

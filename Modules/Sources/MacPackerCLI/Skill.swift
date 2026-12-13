@@ -18,14 +18,6 @@ struct Skill: ParsableCommand {
         subcommands: [Install.self, Uninstall.self, Show.self],
         defaultSubcommand: Show.self)
 
-    /// Agents and the skills folder each reads, relative to home.
-    static let agents: [(id: String, name: String, path: String)] = [
-        ("general", "General agents", ".agents/skills"),
-        ("claude", "Claude Code", ".claude/skills"),
-        ("codex", "Codex", ".codex/skills"),
-        ("cursor", "Cursor", ".cursor/skills"),
-    ]
-
     static var text: Data {
         get throws {
             guard let data = EmbeddedSection.data(segment: "__TEXT", section: "__mp_skill") else {
@@ -36,25 +28,22 @@ struct Skill: ParsableCommand {
     }
 
     static func folders(agents: [String], path: String?) throws -> [(name: String, folder: URL)] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
         if let path { return [("custom", URL(commandLinePath: path))] }
+        let home = FileManager.default.homeDirectoryForCurrentUser
         let wanted = agents.isEmpty ? ["detected"] : agents.map { $0.lowercased() }
-        var result: [(String, URL)] = []
-        for agent in Self.agents {
-            let folder = home.appendingPathComponent(agent.path, isDirectory: true)
+        let known = Set(AgentSkillAgent.allCases.map(\.id) + ["all", "detected"])
+        if let unknown = wanted.first(where: { !known.contains($0) }) {
+            throw CLIFailure(message: "Unknown agent '\(unknown)'. Use \(AgentSkillAgent.allCases.map(\.id).joined(separator: ", ")) or all.", code: ExitStatus.usage)
+        }
+        return AgentSkillAgent.allCases.compactMap { agent in
+            let folder = agent.skillsFolder(home: home)
             // "detected": every agent whose folder (or its parent, ~/.cursor
             // and the like) is there; the shared ~/.agents always
-            let detected = agent.id == "general"
+            let detected = agent == .general
                 || FileManager.default.fileExists(atPath: folder.deletingLastPathComponent().path)
-            if wanted.contains("all") || wanted.contains(agent.id) || (wanted.contains("detected") && detected) {
-                result.append((agent.name, folder))
-            }
+            let chosen = wanted.contains("all") || wanted.contains(agent.id) || (wanted.contains("detected") && detected)
+            return chosen ? (agent.name, folder) : nil
         }
-        let known = Set(Self.agents.map(\.id) + ["all", "detected"])
-        if let unknown = wanted.first(where: { !known.contains($0) }) {
-            throw CLIFailure(message: "Unknown agent '\(unknown)'. Use \(Self.agents.map(\.id).joined(separator: ", ")) or all.", code: ExitStatus.usage)
-        }
-        return result
     }
 
     struct Install: ParsableCommand {
@@ -66,10 +55,8 @@ struct Skill: ParsableCommand {
         func run() throws {
             let text = try Skill.text
             for (name, folder) in try Skill.folders(agents: agents, path: path) {
-                let skillFolder = folder.appendingPathComponent("macpacker", isDirectory: true)
-                try FileManager.default.createDirectory(at: skillFolder, withIntermediateDirectories: true)
-                try text.write(to: skillFolder.appendingPathComponent("SKILL.md"))
-                print("\(name): \(skillFolder.path)/SKILL.md")
+                let file = try AgentSkill.install(text, into: folder)
+                print("\(name): \(file.path)")
             }
         }
     }
@@ -82,10 +69,9 @@ struct Skill: ParsableCommand {
 
         func run() throws {
             for (name, folder) in try Skill.folders(agents: agents, path: path) {
-                let skillFolder = folder.appendingPathComponent("macpacker", isDirectory: true)
-                guard FileManager.default.fileExists(atPath: skillFolder.appendingPathComponent("SKILL.md").path) else { continue }
-                try FileManager.default.removeItem(at: skillFolder)
-                print("\(name): removed \(skillFolder.path)")
+                if try AgentSkill.uninstall(from: folder) {
+                    print("\(name): removed \(folder.appendingPathComponent(AgentSkill.name).path)")
+                }
             }
         }
     }

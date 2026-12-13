@@ -67,7 +67,7 @@ enum Listing {
 
     static func print(_ rows: [Row], archive: URL, state: ArchiveState, json: Bool, details: Bool) throws {
         if let error = state.openError {
-            throw CLIFailure(message: "\(archive.lastPathComponent): \(PasswordPrompt.describe(error))")
+            throw CLIFailure(message: "\(archive.lastPathComponent): \(error)")
         }
         if json {
             var summary = summary(of: state, url: archive, entries: rows)

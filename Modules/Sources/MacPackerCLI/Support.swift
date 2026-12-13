@@ -89,14 +89,18 @@ struct PasswordOptions: ParsableArguments {
     /// The password to use, if any: the option, then MACPACKER_PASSWORD, then a
     /// prompt when asked for one up front.
     func resolve(for name: String) throws -> String? {
+        try given ?? (askPassword ? PasswordPrompt.ask(for: name) : nil)
+    }
+
+    /// The password for a new archive: typed twice when asked for, as one typo
+    /// would lock the archive for good.
+    func resolveNew(for name: String) throws -> String? {
+        try given ?? (askPassword ? PasswordPrompt.askNew(for: name) : nil)
+    }
+
+    private var given: String? {
         if let password { return password }
         if let env = ProcessInfo.processInfo.environment["MACPACKER_PASSWORD"], !env.isEmpty { return env }
-        if askPassword {
-            guard let typed = PasswordPrompt.read("Password for \(name): ") else {
-                throw CLIFailure(message: "No password given", code: ExitStatus.cancelled)
-            }
-            return typed
-        }
         return nil
     }
 }
@@ -140,36 +144,92 @@ struct PinnedEngineSelector: ArchiveEngineSelectorProtocol {
 // MARK: Password prompt
 
 enum PasswordPrompt {
-    /// Whether the password given on the command line was wrong: Core then
-    /// reports the prompt it could not show as cancelled.
-    @MainActor static var rejected = false
+    /// The longest password the prompt takes, in bytes. A longer one is
+    /// refused rather than cut, as getpass(3) cuts at 128 without a word.
+    static let limit = 1024
 
-    @MainActor static func describe(_ reason: String) -> String {
-        rejected ? "Wrong password" : reason
+    /// Reads a password from the terminal without echo; nil when nothing was
+    /// typed or there is no terminal. Not when input comes from elsewhere
+    /// either: an agent's command or a script would wait on a prompt in the
+    /// terminal it was started from.
+    static func read(_ prompt: String) throws -> String? {
+        guard Terminal.stdinIsTTY else { return nil }
+        // one byte more than the limit, so that a password over it shows
+        var buffer = [CChar](repeating: 0, count: limit + 2)
+        guard let raw = readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) else { return nil }
+        return try accept(String(cString: raw))
     }
 
-    /// Reads a password from the terminal without echo; nil without a terminal
-    /// or when nothing was typed.
-    static func read(_ prompt: String) -> String? {
-        guard Terminal.stdinIsTTY else { return nil }
-        guard let raw = getpass(prompt) else { return nil }
-        let typed = String(cString: raw)
+    static func accept(_ typed: String) throws -> String? {
+        guard typed.utf8.count <= limit else {
+            throw CLIFailure(message: "The password is longer than \(limit) bytes.")
+        }
         return typed.isEmpty ? nil : typed
     }
 
-    /// The provider Core asks whenever an archive wants a password. The given
-    /// one is tried first; a repeat request means it was wrong, and then the
-    /// terminal is asked — if there is one.
-    static func provider(given: String?, interactive: Bool) -> ArchivePasswordUserProvider {
-        return { request in
-            if request.attempt == 1, let given { return given }
-            guard interactive else {
-                if request.attempt > 1 { await MainActor.run { rejected = true } }
-                return nil
-            }
-            let again = request.attempt > 1 ? "Wrong password. " : ""
-            return read("\(again)Password for \(request.url.lastPathComponent): ")
+    static func ask(for name: String, interactive: Bool = Terminal.stdinIsTTY, read: (String) throws -> String? = read) throws -> String {
+        guard interactive else {
+            throw CLIFailure(message: "--ask-password needs a terminal: give the password with -p or MACPACKER_PASSWORD.")
         }
+        guard let typed = try read("Password for \(name): ") else { throw cancelled }
+        return typed
+    }
+
+    static func askNew(for name: String, interactive: Bool = Terminal.stdinIsTTY, read: (String) throws -> String? = read) throws -> String {
+        let typed = try ask(for: name, interactive: interactive, read: read)
+        guard let again = try read("Repeat the password: ") else { throw cancelled }
+        guard typed == again else { throw CLIFailure(message: "The passwords do not match.") }
+        return typed
+    }
+
+    private static var cancelled: CLIFailure { CLIFailure(message: "No password given", code: ExitStatus.cancelled) }
+}
+
+/// The password of the archive being worked on: the one given is tried first,
+/// then the terminal is asked — if there is one. What went wrong is kept per
+/// archive: one archive's wrong password is not the next one's.
+@MainActor
+final class PasswordTries {
+    var given: String?
+    let interactive: Bool
+    /// What kept the archive from opening, when it was its password: Core
+    /// reports a prompt it could not show as cancelled.
+    private(set) var failure: String?
+
+    init(given: String?, interactive: Bool) {
+        self.given = given
+        self.interactive = interactive
+    }
+
+    func reset() {
+        failure = nil
+    }
+
+    var provider: ArchivePasswordUserProvider {
+        { [self] request in await answer(request) }
+    }
+
+    private func answer(_ request: ArchivePasswordRequest) -> String? {
+        if request.attempt == 1, let given { return given }
+        guard interactive else {
+            failure = given == nil && request.attempt == 1
+                ? "password needed (give it with -p, --ask-password or MACPACKER_PASSWORD)"
+                : "Wrong password"
+            return nil
+        }
+        let again = request.attempt > 1 ? "Wrong password. " : ""
+        do {
+            return try PasswordPrompt.read("\(again)Password for \(request.url.lastPathComponent): ")
+        } catch {
+            failure = (error as? CLIFailure)?.message
+            return nil
+        }
+    }
+
+    /// `outcome`, or why the password kept it from being done.
+    func explain(_ outcome: ArchiveActionOutcome) -> ArchiveActionOutcome {
+        guard outcome != .done, let failure else { return outcome }
+        return .failed(failure)
     }
 }
 
@@ -226,6 +286,7 @@ struct Session {
     let actions: ArchiveActions
     let center: ExtractionProgressCenter
     let progress: ProgressLine
+    let passwords: PasswordTries
 
     init(output: OutputOptions, engine: EngineOptions? = nil, password: String? = nil) throws {
         output.apply()
@@ -238,14 +299,25 @@ struct Session {
             engineSelector: try engine?.selector(services) ?? services.engineSelector,
             progressCenter: center
         )
-        actions.passwordProvider = PasswordPrompt.provider(given: password, interactive: Terminal.stdinIsTTY)
+        // an agent's command has no terminal: it learns at once that the
+        // password is missing, rather than waiting on a prompt nobody sees
+        let passwords = PasswordTries(given: password, interactive: Terminal.stdinIsTTY)
+        actions.passwordProvider = passwords.provider
         // not sandboxed: every path the user names can be read
         actions.folderAccessProvider = { _ in true }
         self.services = services
         self.actions = actions
         self.center = center
         self.progress = ProgressLine(center: center, enabled: !output.noProgress)
-        Interrupt.cancelJobs(of: center)
+        self.passwords = passwords
+        Interrupt.handle(jobsOf: center)
+    }
+
+    /// Before each archive of a batch: none after Ctrl-C, and none with the
+    /// last one's password trouble.
+    func next() throws {
+        try Interrupt.check()
+        passwords.reset()
     }
 
     /// Waits until every job of the progress center has ended.
@@ -310,26 +382,40 @@ func code(for outcome: ArchiveActionOutcome) -> Int32 {
 
 // MARK: Ctrl-C
 
-/// Ctrl-C cancels the running jobs the way the progress window's Stop does,
-/// so a half-written archive is removed rather than left behind. A second
-/// Ctrl-C quits at once.
+/// Ctrl-C stops the running jobs the way the progress window's Stop does, so
+/// a half-written archive or extraction is removed rather than left behind,
+/// and what is left of a batch is not started. With no job running there is
+/// nothing to take back, and it quits at once; so does a second Ctrl-C.
 @MainActor
 enum Interrupt {
     private static var source: DispatchSourceSignal?
-    private static var count = 0
+    private(set) static var requested = false
 
-    static func cancelJobs(of center: ExtractionProgressCenter) {
+    static func handle(jobsOf center: ExtractionProgressCenter) {
         signal(SIGINT, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
         source.setEventHandler {
             MainActor.assumeIsolated {
-                count += 1
-                if count > 1 { exit(ExitStatus.cancelled) }
+                let running = center.jobs.filter { !$0.isFinished }
+                if requested || running.isEmpty { quit() }
+                requested = true
                 Terminal.status("\r\u{1B}[K")
-                for job in center.jobs where !job.isFinished { center.requestCancel(job.id) }
+                for job in running { center.requestCancel(job.id) }
             }
         }
         source.resume()
         Self.source = source
+    }
+
+    static func check() throws {
+        // the archive that was stopped said so already
+        if requested { throw CLIFailure(message: "", code: ExitStatus.cancelled) }
+    }
+
+    private static func quit() -> Never {
+        Terminal.status("\r\u{1B}[K")
+        Terminal.error("cancelled")
+        try? FileManager.default.removeItem(at: CacheCleaner.launchFolder)
+        exit(ExitStatus.cancelled)
     }
 }

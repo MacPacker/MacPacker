@@ -32,6 +32,7 @@ enum SevenZipSyntax {
         guard let first = args.first else { return args }
         var out: [String] = []
         var rest = args[...]
+        let sevenZipForm = commands[first] != nil
         if let command = commands[first] {
             out.append(command)
             if first == "e" { out.append("--flat") }
@@ -47,9 +48,10 @@ enum SevenZipSyntax {
                 out.append(arg)
                 continue
             }
-            // 7z's bare -p asks for the password; MacPacker's -p takes one. A
-            // bare -p at the end can only mean the first.
-            if arg == "-p", offset == rest.count - 1 {
+            // 7z's bare -p asks for the password; MacPacker's -p takes one. In
+            // 7z's form it is 7z's, wherever it is: `7z a -p backup.7z docs`.
+            // In MacPacker's, a bare -p at the end can only mean the first.
+            if arg == "-p", sevenZipForm || offset == rest.count - 1 {
                 out.append("--ask-password")
                 continue
             }

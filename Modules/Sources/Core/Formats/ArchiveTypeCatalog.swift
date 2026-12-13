@@ -122,6 +122,11 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
     /// the catalog has no format for it, or the writer none for that format.
     public func writtenFormat(forExtension ext: String) -> CompressionOptions.Format? {
         guard let type = getType(where: { $0.extensions.contains(ext.lowercased()) }) else { return nil }
-        return CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
+        return writtenFormat(of: type)
+    }
+
+    /// The format the writer writes `type` in; `nil` when it writes none.
+    public func writtenFormat(of type: ArchiveTypeDto) -> CompressionOptions.Format? {
+        CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
     }
 }

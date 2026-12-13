@@ -733,9 +733,6 @@ let package = Package(
                 .swiftLanguageMode(.v5),
             ],
             linkerSettings: [
-                // Installed inside MacPacker.app/Contents/MacOS it finds the
-                // app's frameworks (XADMaster, UniversalDetector) there.
-                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
                 // The format catalog, linked in: the tool is one file that the
                 // app's "Install command-line tool" copies anywhere.
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__mp_catalog",
@@ -744,6 +741,19 @@ let package = Package(
                 // bundles the same file for Settings ▸ AI & CLI.
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__mp_skill",
                               "-Xlinker", "../MacPacker/Features/AICLI/MacPackerSkill.md"]),
+            ]
+        ),
+        // The command-line tool: its parsing in-process, and every command run
+        // as the built `macpacker`, which `swift test` builds next to the tests.
+        .testTarget(
+            name: "MacPackerCLITests",
+            dependencies: [
+                "MacPackerCLI",
+                "Core",
+                "Swift7zip"
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
             ]
         ),
         .testTarget(
