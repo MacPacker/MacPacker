@@ -24,6 +24,31 @@ func makeTempDir() throws -> URL {
     return url
 }
 
+/// Writes a change into `source` itself, the way ArchiveSaver does for a Save:
+/// 7-Zip writes the new archive to a work file in ArchiveSaver's work folder,
+/// and SafeFileReplacer swaps it in. `destination` must be `source`. It is there so that a call reads like a
+/// call of `SevenZipArchive.writeArchive`.
+func writeArchiveInPlace(
+    source: URL,
+    destination: URL,
+    items: [ArchiveUpdateItem],
+    options: CompressionOptions = .init(),
+    sourcePassword: String? = nil,
+    rewrite: Bool = false,
+    readSourceNames: (SevenZipArchive) -> Void = { _ in },
+    progress: SevenZipArchive.WriteProgressHandler? = nil
+) throws {
+    precondition(source.standardizedFileURL == destination.standardizedFileURL)
+    let folder = try ArchiveSaver.workFolder(for: source)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let workFile = folder.appendingPathComponent(source.lastPathComponent)
+    try SevenZipArchive.writeArchive(
+        source: source, destination: workFile, items: items, options: options,
+        sourcePassword: sourcePassword, rewrite: rewrite, replacesSource: true,
+        readSourceNames: readSourceNames, progress: progress)
+    try SafeFileReplacer.swap(source, with: workFile)
+}
+
 /// Runs a CLI tool and returns stdout. Used to build/verify fixtures with
 /// the system zip tools so our writer is verified independently.
 @discardableResult
@@ -262,7 +287,7 @@ extension AllCoreTests {
             // find the source index of folder/one.txt with our reader
             let victim = try #require(try SevenZipArchive(url: archive).entries.first { $0.path == "folder/one.txt" })
 
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: archive,
                 destination: archive,
                 items: [.remove(sourceIndex: victim.index)],
@@ -297,7 +322,7 @@ extension AllCoreTests {
             }
             #expect(doomed.count == 3) // folder/, one.txt, two.txt
 
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: archive,
                 destination: archive,
                 items: doomed.map { .remove(sourceIndex: $0.index) },
@@ -431,7 +456,7 @@ extension AllCoreTests {
             let small = try #require(try SevenZipArchive(url: archive).entries.first { $0.path == "small.txt" })
             let sink = ProgressSink()
 
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: archive,
                 destination: archive,
                 items: [.remove(sourceIndex: small.index)],
@@ -467,7 +492,7 @@ extension AllCoreTests {
             let before = try Data(contentsOf: archive)
 
             do {
-                try SevenZipArchive.writeArchive(
+                try writeArchiveInPlace(
                     source: archive,
                     destination: archive,
                     items: [.remove(sourceIndex: small.index)],
@@ -490,7 +515,7 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let archive = try makeSystemFixture(kind, in: dir)
 
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: archive,
                 destination: archive,
                 items: [.addData(archivePath: "added.txt", data: Data("added".utf8))],
@@ -2255,7 +2280,7 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let source = try makeSource(format, in: dir)
 
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: source, destination: source,
                 items: [.addData(archivePath: "new.txt", data: Data(Self.alpha.utf8))],
                 options: .init(format: format, method: .lzma))
@@ -2286,7 +2311,7 @@ extension AllCoreTests {
             let packed = try #require(try SevenZipArchive(url: source).entries.first { $0.path == "a.txt" }).packedSize
 
             let b = try #require(try SevenZipArchive(url: source).entries.first { $0.path == "b.txt" })
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: source, destination: source,
                 items: [.remove(sourceIndex: b.index)],
                 options: .init(format: .sevenZ))

@@ -13,10 +13,15 @@ extension SevenZipArchive {
     /// When creating a new archive (`source` is `nil`), only `add`
     /// variants are valid (there are no source entries to remove or move).
     ///
-    /// If `source` and `destination` are the same URL, the archive
-    /// is written to a temporary file and atomically replaced. If they
-    /// differ (Save As), the archive is written again from its contents,
-    /// so every entry takes `options` and the result is in their format.
+    /// This function only writes the new archive to `destination`. It never
+    /// writes to `source`, and `destination` must be a different file. When the
+    /// new archive is meant to replace the source, the caller passes
+    /// `replacesSource` and moves the result into place afterwards.
+    ///
+    /// With `replacesSource`, the new archive is an update of the source: the
+    /// entries it keeps are copied as they are. Without it (Save As), the
+    /// archive is written again from its contents, so every entry takes
+    /// `options` and the result is in their format.
     /// An encrypted source needs `sourcePassword` for that. Without a password
     /// in `options` it is copied as it is instead, and refused for a change of
     /// format: rebuilt, it would come out unencrypted.
@@ -29,11 +34,12 @@ extension SevenZipArchive {
     /// decrypt the source.
     ///
     /// `rewrite` makes a Save As onto the source's own file one too: written
-    /// again with `options`, not updated.
+    /// again with `options`, not updated. It only matters with `replacesSource`.
     ///
     /// - Parameters:
     ///   - source: URL of the source archive, or `nil` to create new.
-    ///   - destination: URL where the output archive will be written.
+    ///   - destination: URL where the output archive will be written. It must
+    ///     not be the same file as `source`.
     ///   - items: The diff to apply (removals, moves, additions).
     ///   - options: Compression options. Defaults to 7z format, level 5.
     ///   - readSourceNames: Called with the opened source, to give its entries
@@ -53,13 +59,18 @@ extension SevenZipArchive {
         options: CompressionOptions = .init(),
         sourcePassword: String? = nil,
         rewrite: Bool = false,
+        replacesSource: Bool = false,
         readSourceNames: (SevenZipArchive) -> Void = { _ in },
         progress: WriteProgressHandler? = nil
     ) throws {
         var options = options
         let items = options.excludeMacData ? items.excludingMacData() : items
-        let inPlace = source != nil
-            && source!.standardizedFileURL == destination.standardizedFileURL
+        // 7-Zip reads the source while it writes the new archive, so it can't
+        // write over the file it reads.
+        if let source, source.standardizedFileURL == destination.standardizedFileURL {
+            throw SevenZipError.writeFailed("An archive can't be written over the file it is read from")
+        }
+        let inPlace = source != nil && replacesSource
         if inPlace && (options.volumeSize ?? 0) > 0 {
             throw SevenZipError.writeFailed("An archive can't be split into volumes in place")
         }
@@ -71,17 +82,6 @@ extension SevenZipArchive {
             throw SevenZipError.writeFailed(
                 "\(existing.lastPathComponent) already exists. Pick another name, or move the old volumes away first.")
         }
-        let actualDest: URL
-        if inPlace {
-            // Write to the system temp directory (always writable, even
-            // in a sandboxed app) rather than next to the source file.
-            actualDest = FileManager.default.temporaryDirectory
-                .appendingPathComponent(
-                    UUID().uuidString + "." + destination.pathExtension)
-        } else {
-            actualDest = destination
-        }
-
         // Everything macOS keeps outside a file's contents travels as an extra
         // entry per file, packed into a scratch directory that lives exactly as
         // long as this write does. A Save As extracts the source into it too.
@@ -194,21 +194,11 @@ extension SevenZipArchive {
         try performUpdate(
             source: rebuild ? nil : source,
             sourcePassword: sourcePassword,
-            destination: actualDest,
+            destination: destination,
             resolvedItems: resolved,
             options: options,
             progress: writeProgress
         )
-
-        if inPlace {
-            let fm = FileManager.default
-            do {
-                _ = try fm.replaceItemAt(destination, withItemAt: actualDest)
-            } catch {
-                try? fm.removeItem(at: actualDest)
-                throw error
-            }
-        }
     }
 
     /// A file next to `destination` named like one of its volumes — `x.zip.001`,

@@ -523,7 +523,7 @@ extension AllCoreTests {
             let hello = try #require(try SevenZipArchive(url: source, password: "password").entries
                 .first { $0.path == "hello world.txt" })
             let remove = { (password: String?) in
-                try SevenZipArchive.writeArchive(
+                try writeArchiveInPlace(
                     source: source, destination: source, items: [.remove(sourceIndex: hello.index)],
                     options: .init(format: sevenZ ? .sevenZ : .zip), sourcePassword: password)
             }
@@ -892,7 +892,7 @@ extension AllCoreTests {
                 destination: zip, items: [.addData(archivePath: "a.txt", data: Data("a".utf8))],
                 options: .init(format: .zip))
             expectError("writeFailed") {
-                try SevenZipArchive.writeArchive(
+                try writeArchiveInPlace(
                     source: zip, destination: zip, items: [.addData(archivePath: "b.txt", data: Data("b".utf8))],
                     options: .init(format: .zip, volumeSize: 1 << 20))
             }
