@@ -656,7 +656,9 @@ let package = Package(
                 .define("LzmaDec_InitDicAndState", to: "XAD_LzmaDec_InitDicAndState"),
                 .define("LzmaDecode", to: "XAD_LzmaDecode"),
                 .define("LzmaProps_Decode", to: "XAD_LzmaProps_Decode"),
-                .unsafeFlags(["-fno-objc-arc", "-w"]),
+                // Upstream builds with `char` unsigned (GCC_CHAR_IS_UNSIGNED_CHAR)
+                // and its byte comparisons rely on it (XADMasterBuildTests).
+                .unsafeFlags(["-fno-objc-arc", "-w", "-funsigned-char"]),
             ],
             linkerSettings: [
                 .linkedLibrary("z"),
