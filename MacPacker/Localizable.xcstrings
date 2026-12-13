@@ -86,13 +86,13 @@
       }
     },
     "aiCliCreateSkillsFolder": {
-      "comment": "Message in the folder panel when the agent's skills folder is missing. The argument is the folder path.",
+      "comment": "Message in the folder panel when the agent's skills folder is missing; the panel then shows the nearest folder above it, and installing there creates the missing folders. The argument is the folder path.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ does not exist yet. Create it with New Folder, then click Install Here."
+            "value": "%@ does not exist yet. Click Install Here to create it."
           }
         }
       }
@@ -153,6 +153,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't unpack the download: %@"
+          }
+        }
+      }
+    },
+    "aiCliErrorWrongSkillsFolder": {
+      "comment": "Error when the folder chosen in the panel is not the agent's skills folder, nor a folder above it. Arguments: agent name (e.g. Claude Code), the skills folder's path (e.g. ~/.claude/skills), not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ reads skills from %2$@."
           }
         }
       }

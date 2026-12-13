@@ -6,6 +6,7 @@
 //  agent skill that teaches AI agents to use it.
 //
 
+import Core
 import SwiftUI
 
 struct AICLISettingsView: View {
@@ -44,7 +45,7 @@ struct AICLISettingsView: View {
             Divider()
 
             row(Text(.aiCliAgentSkill)) {
-                ForEach(SkillAgent.allCases) { agent in
+                ForEach(AgentSkillAgent.allCases) { agent in
                     agentRow(agent)
                 }
                 HStack {
@@ -57,7 +58,7 @@ struct AICLISettingsView: View {
                     }
                 }
                 .padding(.top, 4)
-                status(skillFolders["custom"].map { Text(.aiCliInstalledIn($0.appendingPathComponent(SkillInstaller.skillName).path)) },
+                status(skillFolders["custom"].map { Text(.aiCliInstalledIn($0.appendingPathComponent(AgentSkill.name).path)) },
                        hideWhenMissing: true)
                 note(Text(.aiCliSkillTerminalHint))
             }
@@ -71,6 +72,8 @@ struct AICLISettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        // one install at a time: a second panel would open over the first
+        .disabled(isWorking)
         .padding()
     }
 
@@ -105,12 +108,12 @@ struct AICLISettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func agentRow(_ agent: SkillAgent) -> some View {
+    private func agentRow(_ agent: AgentSkillAgent) -> some View {
         let installed = skillFolders[agent.rawValue]
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: agent.name).fontWeight(.medium)
-                Text(verbatim: installed.map { $0.appendingPathComponent(SkillInstaller.skillName).path } ?? agent.displayPath)
+                Text(verbatim: agent.displayName).fontWeight(.medium)
+                Text(verbatim: installed.map { $0.appendingPathComponent(AgentSkill.name).path } ?? agent.displayPath)
                     .font(.subheadline)
                     .foregroundStyle(installed == nil ? Color.secondary : Color.green)
                     .textSelection(.enabled)
@@ -128,7 +131,7 @@ struct AICLISettingsView: View {
 
     private static func installedSkillFolders() -> [String: URL] {
         var folders: [String: URL] = [:]
-        for agent in SkillAgent.allCases {
+        for agent in AgentSkillAgent.allCases {
             folders[agent.rawValue] = SkillInstaller.installedFolder(for: agent)
         }
         folders["custom"] = SkillInstaller.installedFolder(for: nil)

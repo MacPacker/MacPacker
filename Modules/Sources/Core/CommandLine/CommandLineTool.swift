@@ -1,0 +1,83 @@
+//
+//  CommandLineTool.swift
+//  Core
+//
+//  The `macpacker` command-line tool as Settings ▸ AI & CLI installs it: put
+//  into a folder on PATH, or taken out of it, and where a download of it is.
+//
+
+import Foundation
+
+public enum CommandLineTool {
+    public static let name = "macpacker"
+
+    public enum Failure: LocalizedError, Equatable {
+        /// A link into Homebrew's Cellar: Homebrew's to replace or remove.
+        case homebrew(URL)
+        /// A folder by the tool's name.
+        case folder(URL)
+
+        public var errorDescription: String? {
+            switch self {
+            case .homebrew(let url): "\(url.path) belongs to Homebrew"
+            case .folder(let url): "\(url.path) is a folder"
+            }
+        }
+    }
+
+    /// Copies `tool` into `folder` as `macpacker`, executable, in place of an
+    /// earlier copy. Never in place of a folder, nor of Homebrew's link.
+    @discardableResult
+    public static func place(_ tool: URL, in folder: URL) throws -> URL {
+        let destination = folder.appendingPathComponent(name, isDirectory: false)
+        if try removable(destination) {
+            try FileManager.default.removeItem(at: destination)
+        }
+        try FileManager.default.copyItem(at: tool, to: destination)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: destination.path)
+        return destination
+    }
+
+    /// Removes `macpacker` from `folder`, as long as it is a file or a link of
+    /// our own. Returns whether there was one.
+    @discardableResult
+    public static func remove(from folder: URL) throws -> Bool {
+        let destination = folder.appendingPathComponent(name, isDirectory: false)
+        guard try removable(destination) else { return false }
+        try FileManager.default.removeItem(at: destination)
+        return true
+    }
+
+    /// Whether something is at `destination` that is ours to replace.
+    private static func removable(_ destination: URL) throws -> Bool {
+        // not following a link: a link to a folder is replaced, the folder stays
+        guard let type = (try? FileManager.default.attributesOfItem(atPath: destination.path))?[.type] as? FileAttributeType else {
+            return false
+        }
+        if type == .typeSymbolicLink,
+           let target = try? FileManager.default.destinationOfSymbolicLink(atPath: destination.path),
+           target.contains("Cellar/") {
+            throw Failure.homebrew(destination)
+        }
+        if type == .typeDirectory { throw Failure.folder(destination) }
+        return true
+    }
+
+    // MARK: Downloads
+
+    /// The tool's zip on the GitHub release tagged `tag`; its checksum is the
+    /// same URL with `.sha256`.
+    public static func downloadURL(tag: String) -> URL {
+        URL(string: "https://github.com/sarensw/MacPacker/releases/download/\(tag)/macpacker-cli.zip")!
+    }
+
+    /// The newest release, pre-releases included: a TestFlight build has no
+    /// release of its own version until that version is released.
+    public static let newestReleaseQuery = URL(string: "https://api.github.com/repos/sarensw/MacPacker/releases?per_page=1")!
+
+    /// The tag of the newest release in GitHub's answer to `newestReleaseQuery`.
+    public static func newestTag(in answer: Data) -> String? {
+        struct Release: Decodable { let tag_name: String }
+        return (try? JSONDecoder().decode([Release].self, from: answer))?.first?.tag_name
+    }
+}

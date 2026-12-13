@@ -1,0 +1,125 @@
+//
+//  AgentSkill.swift
+//  Core
+//
+//  The agent skill that teaches AI agents the `macpacker` command: which
+//  agents read skills from where, and putting the skill into a skills folder
+//  or taking it out. Settings ▸ AI & CLI and `macpacker skill` both go through
+//  here; only how they get to a folder differs (the app asks with a panel).
+//
+
+import Foundation
+
+/// An AI agent whose skills folder MacPacker knows.
+public enum AgentSkillAgent: String, CaseIterable, Identifiable, Sendable {
+    /// The shared folder of the open skills format; `npx skills -g` installs here.
+    case general
+    case claude
+    case codex
+    case cursor
+
+    public var id: String { rawValue }
+
+    /// The agent's name. The app shows its own translated words for `general`.
+    public var name: String {
+        switch self {
+        case .general: "General agents"
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        case .cursor: "Cursor"
+        }
+    }
+
+    /// Where the agent reads skills from, relative to the home folder.
+    public var skillsPath: String {
+        switch self {
+        case .general: ".agents/skills"
+        case .claude: ".claude/skills"
+        case .codex: ".codex/skills"
+        case .cursor: ".cursor/skills"
+        }
+    }
+
+    public func skillsFolder(home: URL) -> URL {
+        home.appendingPathComponent(skillsPath, isDirectory: true)
+    }
+}
+
+public enum AgentSkill {
+    /// The skill's folder inside a skills folder.
+    public static let name = "macpacker"
+    static let fileName = "SKILL.md"
+
+    public enum Failure: LocalizedError, Equatable {
+        /// What is called `macpacker` in the skills folder is not the skill:
+        /// a file, or a folder holding more than it. The name is matched without
+        /// case on most Macs, so a project folder `MacPacker` counts.
+        case notTheSkill(URL)
+
+        public var errorDescription: String? {
+            switch self {
+            case .notTheSkill(let url): "\(url.path) holds more than MacPacker's skill"
+            }
+        }
+    }
+
+    public static func file(in skillsFolder: URL) -> URL {
+        skillsFolder.appendingPathComponent(name, isDirectory: true).appendingPathComponent(fileName)
+    }
+
+    public static func isInstalled(in skillsFolder: URL) -> Bool {
+        FileManager.default.fileExists(atPath: file(in: skillsFolder).path)
+    }
+
+    /// Writes `skill` as `skillsFolder/macpacker/SKILL.md`, making the folders
+    /// that are missing. A `macpacker` there that holds anything else is left as
+    /// it is, and the install refused.
+    @discardableResult
+    public static func install(_ skill: Data, into skillsFolder: URL) throws -> URL {
+        let folder = skillsFolder.appendingPathComponent(name, isDirectory: true)
+        try requireOnlyTheSkill(in: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let target = folder.appendingPathComponent(fileName)
+        try skill.write(to: target, options: .atomic)
+        return target
+    }
+
+    /// Removes the skill's folder from `skillsFolder`, but only while it holds
+    /// the skill and nothing else. Returns whether there was a skill to remove.
+    @discardableResult
+    public static func uninstall(from skillsFolder: URL) throws -> Bool {
+        guard isInstalled(in: skillsFolder) else { return false }
+        let folder = skillsFolder.appendingPathComponent(name, isDirectory: true)
+        try requireOnlyTheSkill(in: folder)
+        try FileManager.default.removeItem(at: folder)
+        return true
+    }
+
+    /// The skills folder to install into for `agent`, given the folder the user
+    /// chose in a panel that opened on it, or — while it does not exist yet — on
+    /// the nearest folder above it: that folder itself, or one above it up to
+    /// home, which then holds the path still to be made. Any other folder is
+    /// not where the agent looks: `nil`.
+    public static func skillsFolder(for agent: AgentSkillAgent, chosen: URL, home: URL) -> URL? {
+        func components(_ url: URL) -> [String] { url.resolvingSymlinksInPath().standardizedFileURL.pathComponents }
+        let expected = components(agent.skillsFolder(home: home))
+        let picked = components(chosen)
+        guard picked.count >= components(home).count,
+              picked.count <= expected.count,
+              Array(expected.prefix(picked.count)) == picked
+        else { return nil }
+        return agent.skillsFolder(home: home).resolvingSymlinksInPath().standardizedFileURL
+    }
+
+    /// Nothing at `folder`, or a folder holding the skill alone.
+    private static func requireOnlyTheSkill(in folder: URL) throws {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory) else { return }
+        guard isDirectory.boolValue else { throw Failure.notTheSkill(folder) }
+        let contents = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        // Finder leaves a .DS_Store in a folder it has shown
+        guard contents.allSatisfy({ $0 == fileName || $0 == ".DS_Store" }) else {
+            throw Failure.notTheSkill(folder)
+        }
+    }
+}
