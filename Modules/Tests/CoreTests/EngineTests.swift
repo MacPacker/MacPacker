@@ -1050,12 +1050,12 @@ extension AllCoreTests {
             let icon = try #require(try archive.entries.first { $0.path.hasSuffix("Resources/icon.png") })
 
             let edited = inPlace ? source : tempDir.appendingPathComponent("edited.\(format.rawValue)")
-            try SevenZipArchive.writeArchive(
-                source: source,
-                destination: edited,
-                items: [.remove(sourceIndex: icon.index)],
-                options: .init(format: format)
-            )
+            let removal: [ArchiveUpdateItem] = [.remove(sourceIndex: icon.index)]
+            if inPlace {
+                try writeArchiveInPlace(source: source, destination: edited, items: removal, options: .init(format: format))
+            } else {
+                try SevenZipArchive.writeArchive(source: source, destination: edited, items: removal, options: .init(format: format))
+            }
 
             // Read the result with a tool that has no opinion about sidecars.
             let raw = try systemEntries(edited)

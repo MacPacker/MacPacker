@@ -531,7 +531,7 @@ extension AllCoreTests {
             #expect(chmod(photos.path, mode) == 0)
             let outer = try archive("outer.zip", of: ["top.txt"], in: dir)
             if !unsaved {
-                try SevenZipArchive.writeArchive(
+                try writeArchiveInPlace(
                     source: outer, destination: outer, items: [.addFile(archivePath: "photos.zip", diskPath: photos)])
             }
             let state = makeState()
@@ -626,7 +626,7 @@ extension AllCoreTests {
             let locked = try copyOfFixture("password", "zip_aes256.zip", in: dir)
             let outer = try archive("outer.zip", of: ["top.txt"], in: dir)
             if !unsaved {
-                try SevenZipArchive.writeArchive(
+                try writeArchiveInPlace(
                     source: outer, destination: outer, items: [.addFile(archivePath: "zip_aes256.zip", diskPath: locked)])
             }
             let state = makeState()
@@ -719,7 +719,7 @@ extension AllCoreTests {
             let photos = try archive("photos.zip", of: ["p1.txt"], in: dir)
             let outer = try archive("outer.zip", of: ["top.txt"], in: dir)
             if !unsaved {
-                try SevenZipArchive.writeArchive(
+                try writeArchiveInPlace(
                     source: outer, destination: outer, items: [.addFile(archivePath: "photos.zip", diskPath: photos)])
             }
             let state = makeState()
@@ -809,7 +809,7 @@ extension AllCoreTests {
                 at: dir.appendingPathComponent("source/listed/empty"), withIntermediateDirectories: true)
             let outer = dir.appendingPathComponent("outer.zip")
             try run("/usr/bin/zip", ["-r", outer.path, "listed"], cwd: dir.appendingPathComponent("source"))
-            try SevenZipArchive.writeArchive(
+            try writeArchiveInPlace(
                 source: outer, destination: outer,
                 items: [.addData(archivePath: "named/b.txt", data: Data("b".utf8)),
                         .addData(archivePath: "named/only/c.txt", data: Data("c".utf8))])

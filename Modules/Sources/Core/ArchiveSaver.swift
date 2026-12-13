@@ -53,6 +53,8 @@ final actor ArchiveSaver {
     /// Set to stop the write. 7-Zip is told at its next progress report, and
     /// removes what it had written.
     private let cancel: ExtractionCancelFlag?
+    /// The engine that writes the archive. Tests pass a fake one.
+    private let writer: ArchiveWriting
 
     /// How often the source's password is asked for before the save gives up.
     static let passwordPrompts = 5
@@ -70,7 +72,8 @@ final actor ArchiveSaver {
         passwordResolver: @escaping ArchivePasswordResolver,
         folderAccessProvider: ArchiveFolderAccessUserProvider?,
         onProgress: @escaping @MainActor @Sendable (_ completed: UInt64, _ total: UInt64, _ at: Date) -> Void,
-        cancel: ExtractionCancelFlag? = nil
+        cancel: ExtractionCancelFlag? = nil,
+        writer: ArchiveWriting = SevenZipArchiveWriter()
     ) {
         self.source = source
         self.splitArchiveName = splitArchiveName
@@ -85,6 +88,7 @@ final actor ArchiveSaver {
         self.folderAccessProvider = folderAccessProvider
         self.onProgress = onProgress
         self.cancel = cancel
+        self.writer = writer
     }
 
     func save() async throws -> Saved {
@@ -197,22 +201,28 @@ final actor ArchiveSaver {
         }
         defer { for f in accessedFiles { f.stopAccessingSecurityScopedResource() } }
 
-        // a Save updates what it writes to: the source, or its copy
+        // A Save updates the file it writes to: the source, or its copy.
         let updated = isSaveAs || source == nil ? source : target
-        let (target, items, options, rewrite) = (target, items, options, isSaveAs)
-        let sourceNameEncoding = sourceNameEncoding
-        let progress = progressHandler()
+        let job = ArchiveWriteJob(
+            source: updated,
+            replacesSource: updated?.standardizedFileURL == target.standardizedFileURL,
+            rewrite: isSaveAs,
+            items: items,
+            options: options,
+            sourcePassword: sourcePassword,
+            sourceNameEncoding: sourceNameEncoding,
+            progress: progressHandler()
+        )
+        let (target, writer) = (target, writer)
         let work: @Sendable () throws -> Void = {
-            try SevenZipArchive.writeArchive(
-                source: updated,
-                destination: target,
-                items: items,
-                options: options,
-                sourcePassword: sourcePassword,
-                rewrite: rewrite,
-                readSourceNames: { Archive7ZipEngine.readNames(of: $0, chosen: sourceNameEncoding) },
-                progress: progress
-            )
+            // The engine can't write over the archive it reads. When the new
+            // archive replaces the old one, the engine writes it to a work file,
+            // and SafeFileReplacer swaps that file in once it is complete.
+            if job.replacesSource {
+                try SafeFileReplacer.replace(target) { try writer.write(job, to: $0) }
+            } else {
+                try writer.write(job, to: target)
+            }
         }
         try await Sandbox.access(url: target) {
             try await runBlocking(work)

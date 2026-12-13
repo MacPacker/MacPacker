@@ -13,10 +13,15 @@ extension SevenZipArchive {
     /// When creating a new archive (`source` is `nil`), only `add`
     /// variants are valid (there are no source entries to remove or move).
     ///
-    /// If `source` and `destination` are the same URL, the archive
-    /// is written to a temporary file and atomically replaced. If they
-    /// differ (Save As), the archive is written again from its contents,
-    /// so every entry takes `options` and the result is in their format.
+    /// This function only writes the new archive to `destination`. It never
+    /// writes to `source`, and `destination` must be a different file. When the
+    /// new archive is meant to replace the source, the caller passes
+    /// `replacesSource` and moves the result into place afterwards.
+    ///
+    /// With `replacesSource`, the new archive is an update of the source: the
+    /// entries it keeps are copied as they are. Without it (Save As), the
+    /// archive is written again from its contents, so every entry takes
+    /// `options` and the result is in their format.
     /// An encrypted source needs `sourcePassword` for that. Without a password
     /// in `options` it is copied as it is instead, and refused for a change of
     /// format: rebuilt, it would come out unencrypted.
@@ -29,11 +34,12 @@ extension SevenZipArchive {
     /// decrypt the source.
     ///
     /// `rewrite` makes a Save As onto the source's own file one too: written
-    /// again with `options`, not updated.
+    /// again with `options`, not updated. It only matters with `replacesSource`.
     ///
     /// - Parameters:
     ///   - source: URL of the source archive, or `nil` to create new.
-    ///   - destination: URL where the output archive will be written.
+    ///   - destination: URL where the output archive will be written. It must
+    ///     not be the same file as `source`.
     ///   - items: The diff to apply (removals, moves, additions).
     ///   - options: Compression options. Defaults to 7z format, level 5.
     ///   - readSourceNames: Called with the opened source, to give its entries
@@ -53,13 +59,18 @@ extension SevenZipArchive {
         options: CompressionOptions = .init(),
         sourcePassword: String? = nil,
         rewrite: Bool = false,
+        replacesSource: Bool = false,
         readSourceNames: (SevenZipArchive) -> Void = { _ in },
         progress: WriteProgressHandler? = nil
     ) throws {
         var options = options
         let items = options.excludeMacData ? items.excludingMacData() : items
-        let inPlace = source != nil
-            && source!.standardizedFileURL == destination.standardizedFileURL
+        // 7-Zip reads the source while it writes the new archive, so it can't
+        // write over the file it reads.
+        if let source, source.standardizedFileURL == destination.standardizedFileURL {
+            throw SevenZipError.writeFailed("An archive can't be written over the file it is read from")
+        }
+        let inPlace = source != nil && replacesSource
         if inPlace && (options.volumeSize ?? 0) > 0 {
             throw SevenZipError.writeFailed("An archive can't be split into volumes in place")
         }
@@ -71,27 +82,6 @@ extension SevenZipArchive {
             throw SevenZipError.writeFailed(
                 "\(existing.lastPathComponent) already exists. Pick another name, or move the old volumes away first.")
         }
-        let actualDest: URL
-        // The temporary folder that macOS created for this save, if it gave us
-        // one. We delete it when the save is done.
-        var replacementFolder: URL?
-        if inPlace {
-            // We build the new archive in a temporary folder on the same drive
-            // as the original, so that we can swap it in with a rename. A rename
-            // only works within one drive (#486). If macOS gives us no such
-            // folder, we use the system temp folder instead. In that case
-            // replaceItem copies the file next to the original before it swaps.
-            replacementFolder = try? FileManager.default.url(
-                for: .itemReplacementDirectory, in: .userDomainMask,
-                appropriateFor: destination, create: true)
-            actualDest = (replacementFolder ?? FileManager.default.temporaryDirectory)
-                .appendingPathComponent(
-                    UUID().uuidString + "." + destination.pathExtension)
-        } else {
-            actualDest = destination
-        }
-        defer { if let replacementFolder { try? FileManager.default.removeItem(at: replacementFolder) } }
-
         // Everything macOS keeps outside a file's contents travels as an extra
         // entry per file, packed into a scratch directory that lives exactly as
         // long as this write does. A Save As extracts the source into it too.
@@ -204,35 +194,11 @@ extension SevenZipArchive {
         try performUpdate(
             source: rebuild ? nil : source,
             sourcePassword: sourcePassword,
-            destination: actualDest,
+            destination: destination,
             resolvedItems: resolved,
             options: options,
             progress: writeProgress
         )
-
-        if inPlace {
-            let fm = FileManager.default
-            defer { try? fm.removeItem(at: actualDest) }
-            try replaceItem(at: destination, withItemAt: actualDest)
-        }
-    }
-
-    /// Replaces `destination` with `item`. If the two files are on different
-    /// drives, macOS refuses the move with `EXDEV`. In that case we first copy
-    /// `item` into the folder of `destination` and then replace with the copy.
-    /// The original is still replaced in a single step, so it is never left
-    /// half written.
-    static func replaceItem(at destination: URL, withItemAt item: URL) throws {
-        let fm = FileManager.default
-        do {
-            _ = try fm.replaceItemAt(destination, withItemAt: item)
-        } catch let error as NSError where error.isCrossDeviceLink {
-            let beside = destination.deletingLastPathComponent()
-                .appendingPathComponent("." + destination.lastPathComponent + "." + UUID().uuidString)
-            defer { try? fm.removeItem(at: beside) }
-            try fm.copyItem(at: item, to: beside)
-            _ = try fm.replaceItemAt(destination, withItemAt: beside)
-        }
     }
 
     /// A file next to `destination` named like one of its volumes — `x.zip.001`,
@@ -878,13 +844,4 @@ private func withArrayOfCStrings<R>(
         ptr.map { UnsafePointer($0) }
     }
     return try body(constPtrs)
-}
-
-private extension NSError {
-    /// Whether this error, or an error it wraps, is `EXDEV`. macOS reports
-    /// `EXDEV` when a move would cross from one drive to another.
-    var isCrossDeviceLink: Bool {
-        if domain == NSPOSIXErrorDomain && code == Int(EXDEV) { return true }
-        return (userInfo[NSUnderlyingErrorKey] as? NSError)?.isCrossDeviceLink ?? false
-    }
 }
