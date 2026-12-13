@@ -215,18 +215,42 @@ final actor ArchiveSaver {
         )
         let (target, writer) = (target, writer)
         let work: @Sendable () throws -> Void = {
-            // The engine can't write over the archive it reads. When the new
-            // archive replaces the old one, the engine writes it to a work file,
-            // and SafeFileReplacer swaps that file in once it is complete.
-            if job.replacesSource {
-                try SafeFileReplacer.replace(target) { try writer.write(job, to: $0) }
-            } else {
+            guard job.replacesSource else {
                 try writer.write(job, to: target)
+                return
             }
+            // The engine can't write over the archive it reads. So the engine
+            // writes the new archive to a work file, and we swap that file in
+            // once it is complete. We delete the work folder in every case:
+            // after the swap, after an error, and after a cancelled write.
+            let folder = try Self.workFolder(for: target)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let workFile = folder.appendingPathComponent(target.lastPathComponent)
+            try writer.write(job, to: workFile)
+            try SafeFileReplacer.swap(target, with: workFile)
         }
         try await Sandbox.access(url: target) {
             try await runBlocking(work)
         }
+    }
+
+    /// A new, empty folder for the work file of a save that replaces `original`.
+    ///
+    /// We ask macOS for a temporary folder on the same drive as `original`, so
+    /// that the swap is a quick rename (#486). macOS also lets a sandboxed app
+    /// use that folder for a file it may write to. If macOS gives us no such
+    /// folder, we use a new folder in the system temp folder instead. This is
+    /// blocking file work, so call it off the cooperative pool.
+    nonisolated static func workFolder(for original: URL) throws -> URL {
+        let fm = FileManager.default
+        if let folder = try? fm.url(
+            for: .itemReplacementDirectory, in: .userDomainMask,
+            appropriateFor: original, create: true) {
+            return folder
+        }
+        let folder = fm.temporaryDirectory.appendingPathComponent("MacPacker-save-\(UUID().uuidString)")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
     }
 
     /// 7-Zip's byte progress. The callback fires on the writing (GCD) thread:

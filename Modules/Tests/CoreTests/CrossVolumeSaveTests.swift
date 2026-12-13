@@ -4,8 +4,8 @@
 //
 //  These tests check that MacPacker can save an edited archive that is on a
 //  different drive than the temporary folder, such as an external drive (#486).
-//  They also check how ArchiveSaver and SafeFileReplacer share the work: the
-//  engine writes a complete archive to a work file, and Core swaps it in.
+//  They also check the save flow in ArchiveSaver: the engine writes a complete
+//  archive to a work file, and ArchiveSaver swaps it in with SafeFileReplacer.
 //
 
 import Testing
@@ -154,22 +154,19 @@ extension AllCoreTests {
             #expect(try volume.visibleNames() == ["test.zip"])
         }
 
-        /// The work file is on the archive's drive while the engine writes it.
+        /// ArchiveSaver picks a work folder on the archive's drive.
         @Test func theWorkFolderIsOnTheArchivesDrive() throws {
             let volume = try ScratchVolume()
             defer { volume.detach() }
             let archive = volume.mountPoint.appendingPathComponent("test.zip")
             try "old".write(to: archive, atomically: true, encoding: .utf8)
 
-            var workDrive: NSObject?
-            try SafeFileReplacer.replace(archive) { workFile in
-                try "new".write(to: workFile, atomically: false, encoding: .utf8)
-                workDrive = try volumeID(of: workFile)
-            }
+            let folder = try ArchiveSaver.workFolder(for: archive)
+            defer { try? FileManager.default.removeItem(at: folder) }
 
-            #expect(workDrive != nil)
-            #expect(workDrive == (try volumeID(of: archive)))
-            #expect(try String(contentsOf: archive, encoding: .utf8) == "new")
+            #expect(try volumeID(of: folder) != nil)
+            #expect(try volumeID(of: folder) == volumeID(of: archive))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
         }
 
         /// When the engine fails or is cancelled, the original stays as it was,

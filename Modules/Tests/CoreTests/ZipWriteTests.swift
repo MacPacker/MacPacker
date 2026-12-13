@@ -25,8 +25,8 @@ func makeTempDir() throws -> URL {
 }
 
 /// Writes a change into `source` itself, the way ArchiveSaver does for a Save:
-/// 7-Zip writes the new archive to a work file, and SafeFileReplacer swaps it
-/// in. `destination` must be `source`. It is there so that a call reads like a
+/// 7-Zip writes the new archive to a work file in ArchiveSaver's work folder,
+/// and SafeFileReplacer swaps it in. `destination` must be `source`. It is there so that a call reads like a
 /// call of `SevenZipArchive.writeArchive`.
 func writeArchiveInPlace(
     source: URL,
@@ -39,12 +39,14 @@ func writeArchiveInPlace(
     progress: SevenZipArchive.WriteProgressHandler? = nil
 ) throws {
     precondition(source.standardizedFileURL == destination.standardizedFileURL)
-    try SafeFileReplacer.replace(source) { workFile in
-        try SevenZipArchive.writeArchive(
-            source: source, destination: workFile, items: items, options: options,
-            sourcePassword: sourcePassword, rewrite: rewrite, replacesSource: true,
-            readSourceNames: readSourceNames, progress: progress)
-    }
+    let folder = try ArchiveSaver.workFolder(for: source)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let workFile = folder.appendingPathComponent(source.lastPathComponent)
+    try SevenZipArchive.writeArchive(
+        source: source, destination: workFile, items: items, options: options,
+        sourcePassword: sourcePassword, rewrite: rewrite, replacesSource: true,
+        readSourceNames: readSourceNames, progress: progress)
+    try SafeFileReplacer.swap(source, with: workFile)
 }
 
 /// Runs a CLI tool and returns stdout. Used to build/verify fixtures with
