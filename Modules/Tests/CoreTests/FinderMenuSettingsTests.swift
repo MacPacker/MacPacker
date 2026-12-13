@@ -10,6 +10,7 @@
 //
 
 import Core
+import FinderSync
 import Foundation
 import Testing
 @testable import FinderMenu
@@ -33,6 +34,14 @@ extension AllCoreTests {
                 defaults.set(true, forKey: FinderMenuSettings.key(for: item))
             }
             return defaults
+        }
+
+        @Test("Only item context menus and the toolbar button show MacPacker actions")
+        func menuKindFiltering() {
+            #expect(FinderMenuSettings.showsMenu(for: .contextualMenuForItems))
+            #expect(FinderMenuSettings.showsMenu(for: .toolbarItemMenu))
+            #expect(!FinderMenuSettings.showsMenu(for: .contextualMenuForContainer))
+            #expect(!FinderMenuSettings.showsMenu(for: .contextualMenuForSidebar))
         }
 
         @Test("An unwritten key falls back to the item's own default")

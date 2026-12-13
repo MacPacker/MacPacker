@@ -24,6 +24,35 @@
           {
             "type": "fix",
             "title": {
+                "en": "Finder menu appears on empty Desktop background",
+                "zh-Hans": "在桌面空白处右键时出现 Finder 菜单",
+                "fr": "Le menu Finder apparaît sur le fond vide du Bureau",
+                "de": "Finder-Menü erscheint auf leerem Schreibtisch",
+                "it": "Il menu Finder appare sullo sfondo vuoto della Scrivania",
+                "ja": "デスクトップの空白部分で Finder メニューが表示される",
+                "fa": "منوی Finder روی پس‌زمینه خالی میزکار ظاهر می‌شود",
+                "pl": "Menu Finder pojawia się na pustym tle Biurka",
+                "pt-BR": "Menu do Finder aparece no fundo vazio da Mesa",
+                "ru": "Меню Finder появляется на пустом фоне рабочего стола",
+                "uk": "Меню Finder з’являється на порожньому тлі робочого столу",
+                "es-MX": "El menú de Finder aparece en el fondo vacío del Escritorio",
+                "ko": "데스크탑 빈 배경에 Finder 메뉴가 표시됨",
+                "nl": "Finder-menu verschijnt op lege Bureaublad-achtergrond",
+                "tr": "Boş Masaüstü arka planında Finder menüsü görünüyor",
+                "vi": "Menu Finder xuất hiện trên nền trống của Màn hình nền",
+                "ar": "ظهور قائمة Finder على خلفية سطح المكتب الفارغة",
+                "ca": "El menú del Finder apareix al fons buit de l’Escriptori",
+                "el": "Το μενού Finder εμφανίζεται στο κενό φόντο του Γραφείου εργασίας",
+                "nb": "Finder-menyen vises på tom bakgrunn på Skrivebordet",
+                "zh-TW": "在桌面空白處右鍵時出現 Finder 選單",
+                "hi": "खाली डेस्कटॉप बैकग्राउंड पर Finder मेनू दिखता है",
+                "cs": "Nabídka Finder se zobrazuje na prázdném pozadí Plochy"
+            },
+            "issues": ["485"]
+          },
+          {
+            "type": "fix",
+            "title": {
                 "en": "Edited archives save on external drives",
                 "zh-Hans": "已编辑的压缩包可保存到外置驱动器",
                 "fr": "Les archives modifiées s’enregistrent sur disques externes",
