@@ -35382,6 +35382,18 @@
         }
       }
     },
+    "terminalHomebrewHint": {
+      "comment": "Below that status: MacPacker leaves a tool that Homebrew installed to Homebrew, so Settings offers no Install, Update or Uninstall for it. Homebrew is a product name: keep it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Homebrew to update or remove it."
+          }
+        }
+      }
+    },
     "terminalInstall": {
       "comment": "Button that installs the command-line tool or the AI agent skill; a folder panel follows.",
       "extractionState": "manual",
@@ -35414,6 +35426,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Installed in %@"
+          }
+        }
+      }
+    },
+    "terminalInstalledWithHomebrew": {
+      "comment": "Status of the command-line tool in Settings ▸ CLI when Homebrew installed it rather than MacPacker. Argument: the tool's path, e.g. /opt/homebrew/bin/macpacker, not translated. Homebrew is a product name: keep it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed with Homebrew in %@"
           }
         }
       }

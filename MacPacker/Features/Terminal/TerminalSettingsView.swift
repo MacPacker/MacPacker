@@ -12,6 +12,7 @@ import SwiftUI
 struct TerminalSettingsView: View {
     @State private var toolFolder: URL? = CLIInstaller.installedFolder
     @State private var toolVersion: String? = CLIInstaller.installedVersion
+    @State private var homebrewTool: URL? = CommandLineTool.homebrewInstall()
     @State private var skillFolders: [String: URL] = Self.installedSkillFolders()
     @State private var isWorking = false
     @State private var errorMessage: String?
@@ -19,26 +20,33 @@ struct TerminalSettingsView: View {
     var body: some View {
         VStack(spacing: 8) {
             row(Text(.terminalCommandLineTool)) {
-                HStack {
-                    if toolFolder == nil {
-                        Button { run { try await CLIInstaller.install(reusingLocation: false) } } label: {
-                            Text(.terminalInstall)
+                if let homebrewTool {
+                    // Homebrew's to update and remove: an install of ours
+                    // would only get in its way
+                    status(Text(.terminalInstalledWithHomebrew(homebrewTool.path)))
+                    note(Text(.terminalHomebrewHint))
+                } else {
+                    HStack {
+                        if toolFolder == nil {
+                            Button { run { try await CLIInstaller.install(reusingLocation: false) } } label: {
+                                Text(.terminalInstall)
+                            }
+                        } else {
+                            Button { run { try await CLIInstaller.install() } } label: {
+                                Text(.terminalUpdate)
+                            }
+                            Button { run { try CLIInstaller.uninstall() } } label: {
+                                Text(.terminalUninstall)
+                            }
                         }
-                    } else {
-                        Button { run { try await CLIInstaller.install() } } label: {
-                            Text(.terminalUpdate)
-                        }
-                        Button { run { try CLIInstaller.uninstall() } } label: {
-                            Text(.terminalUninstall)
-                        }
+                        if isWorking { ProgressView().controlSize(.small) }
                     }
-                    if isWorking { ProgressView().controlSize(.small) }
-                }
-                status(toolFolder.map { folder in
-                    Text(.terminalInstalledIn(folder.appendingPathComponent(CLIInstaller.toolName).path))
-                })
-                if let toolVersion, toolVersion != CLIInstaller.appVersion {
-                    note(Text(.terminalUpdateAvailable(toolVersion, CLIInstaller.appVersion)))
+                    status(toolFolder.map { folder in
+                        Text(.terminalInstalledIn(folder.appendingPathComponent(CLIInstaller.toolName).path))
+                    })
+                    if let toolVersion, toolVersion != CLIInstaller.appVersion {
+                        note(Text(.terminalUpdateAvailable(toolVersion, CLIInstaller.appVersion)))
+                    }
                 }
             }
 
@@ -75,6 +83,8 @@ struct TerminalSettingsView: View {
         // one install at a time: a second panel would open over the first
         .disabled(isWorking)
         .padding()
+        // brew and the agents install outside the app
+        .onAppear(perform: refresh)
     }
 
     // MARK: Layout, as on the Extensions tab
@@ -145,15 +155,20 @@ struct TerminalSettingsView: View {
 
     // MARK: Actions
 
+    private func refresh() {
+        toolFolder = CLIInstaller.installedFolder
+        toolVersion = CLIInstaller.installedVersion
+        homebrewTool = CommandLineTool.homebrewInstall()
+        skillFolders = Self.installedSkillFolders()
+    }
+
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
         errorMessage = nil
         isWorking = true
         Task { @MainActor in
             defer {
                 isWorking = false
-                toolFolder = CLIInstaller.installedFolder
-                toolVersion = CLIInstaller.installedVersion
-                skillFolders = Self.installedSkillFolders()
+                refresh()
             }
             do {
                 try await action()

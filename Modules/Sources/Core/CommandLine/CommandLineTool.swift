@@ -12,7 +12,7 @@ public enum CommandLineTool {
     public static let name = "macpacker"
 
     public enum Failure: LocalizedError, Equatable {
-        /// A link into Homebrew's Cellar: Homebrew's to replace or remove.
+        /// Homebrew's link: Homebrew's to replace or remove.
         case homebrew(URL)
         /// A folder by the tool's name.
         case folder(URL)
@@ -48,17 +48,30 @@ public enum CommandLineTool {
         return true
     }
 
+    /// The `macpacker` Homebrew installed, if there is one: Settings leaves it
+    /// to Homebrew. Homebrew's two standard places, Apple silicon's first.
+    // ponytail: a custom HOMEBREW_PREFIX goes unseen here; place/remove still
+    // refuse its link
+    public static func homebrewInstall(
+        prefixes: [URL] = ["/opt/homebrew", "/usr/local"].map { URL(fileURLWithPath: $0) }
+    ) -> URL? {
+        prefixes.map { $0.appendingPathComponent("bin/\(name)", isDirectory: false) }.first(where: isHomebrewLink)
+    }
+
+    /// A link into Homebrew's Cellar (a formula) or Caskroom (a cask). A
+    /// sandboxed app may read the link, though not what it points at.
+    static func isHomebrewLink(_ url: URL) -> Bool {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path) else { return false }
+        return target.contains("Cellar/") || target.contains("Caskroom/")
+    }
+
     /// Whether something is at `destination` that is ours to replace.
     private static func removable(_ destination: URL) throws -> Bool {
         // not following a link: a link to a folder is replaced, the folder stays
         guard let type = (try? FileManager.default.attributesOfItem(atPath: destination.path))?[.type] as? FileAttributeType else {
             return false
         }
-        if type == .typeSymbolicLink,
-           let target = try? FileManager.default.destinationOfSymbolicLink(atPath: destination.path),
-           target.contains("Cellar/") {
-            throw Failure.homebrew(destination)
-        }
+        if isHomebrewLink(destination) { throw Failure.homebrew(destination) }
         if type == .typeDirectory { throw Failure.folder(destination) }
         return true
     }

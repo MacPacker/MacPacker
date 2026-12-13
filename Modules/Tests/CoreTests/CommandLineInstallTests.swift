@@ -143,17 +143,43 @@ extension AllCoreTests {
             #expect(text(project.appending(component: "README.md")) == "mine")
         }
 
-        @Test func homebrewsLinkIsHomebrews() throws {
+        /// Homebrew's links, as a formula and as a cask makes them.
+        static let homebrewTargets = ["../Cellar/macpacker/1.4.0/bin/macpacker",
+                                      "/opt/homebrew/Caskroom/macpacker-cli/1.5.0/macpacker"]
+
+        @Test(arguments: homebrewTargets)
+        func homebrewsLinkIsHomebrews(target: String) throws {
             let folder = try makeFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let download = folder.appending(component: "download")
             try Data("tool".utf8).write(to: download)
             let link = folder.appending(component: "macpacker")
-            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../Cellar/macpacker/1.4.0/bin/macpacker")
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: target)
 
             #expect(throws: CommandLineTool.Failure.homebrew(link)) { try CommandLineTool.place(download, in: folder) }
             #expect(throws: CommandLineTool.Failure.homebrew(link)) { try CommandLineTool.remove(from: folder) }
-            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == "../Cellar/macpacker/1.4.0/bin/macpacker")
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == target)
+        }
+
+        /// Settings looks for Homebrew's `macpacker` in Homebrew's places: a
+        /// copy of our own there, or a link of the user's, is not it.
+        @Test(arguments: homebrewTargets)
+        func homebrewsInstallIsFound(target: String) throws {
+            let ours = try makeFolder(), homebrews = try makeFolder()
+            defer { try? FileManager.default.removeItem(at: ours); try? FileManager.default.removeItem(at: homebrews) }
+            for prefix in [ours, homebrews] {
+                try FileManager.default.createDirectory(at: prefix.appending(component: "bin"), withIntermediateDirectories: true)
+            }
+            try Data("tool".utf8).write(to: ours.appending(path: "bin/macpacker"))
+            #expect(CommandLineTool.homebrewInstall(prefixes: [ours, homebrews]) == nil)
+
+            let link = homebrews.appending(path: "bin/macpacker")
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/Users/me/tools/macpacker")
+            #expect(CommandLineTool.homebrewInstall(prefixes: [ours, homebrews]) == nil)
+
+            try FileManager.default.removeItem(at: link)
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: target)
+            #expect(CommandLineTool.homebrewInstall(prefixes: [ours, homebrews])?.path == link.path)
         }
 
         /// A link of the user's own is replaced by the tool; what it pointed
