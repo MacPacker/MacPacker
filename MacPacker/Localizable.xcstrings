@@ -1,294 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "aiCliAgentGeneral": {
-      "comment": "Name of the row for the shared skills folder (~/.agents/skills) that several AI agents read.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "General agents"
-          }
-        }
-      }
-    },
-    "aiCliAgentSkill": {
-      "comment": "Label of the settings section that installs the macpacker skill for AI coding agents (Claude Code, Codex, Cursor). Agent skills are files that teach an AI agent a tool.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent Skills"
-          }
-        }
-      }
-    },
-    "aiCliChooseCustomFolder": {
-      "comment": "Button that installs the AI agent skill into a skills folder the user picks.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose Custom Folder…"
-          }
-        }
-      }
-    },
-    "aiCliChooseSkillsFolder": {
-      "comment": "Message in the folder panel for installing the AI agent skill. The path is not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose your AI agent's skills folder, for Claude Code ~/.claude/skills."
-          }
-        }
-      }
-    },
-    "aiCliChooseToolFolder": {
-      "comment": "Message in the folder panel for installing the command-line tool. PATH is the shell's search path and not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a folder in your PATH for the macpacker command."
-          }
-        }
-      }
-    },
-    "aiCliCommandLineTool": {
-      "comment": "Label of the settings row that installs the macpacker command for Terminal.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Command-line tool"
-          }
-        }
-      }
-    },
-    "aiCliConfirmSkillsFolder": {
-      "comment": "Message in the folder panel when it opens on an agent's skills folder. Arguments: agent name (e.g. Claude Code), folder path.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This is %1$@'s skills folder (%2$@). Click Install Here."
-          }
-        }
-      }
-    },
-    "aiCliCreateSkillsFolder": {
-      "comment": "Message in the folder panel when the agent's skills folder is missing; the panel then shows the nearest folder above it, and installing there creates the missing folders. The argument is the folder path.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ does not exist yet. Click Install Here to create it."
-          }
-        }
-      }
-    },
-    "aiCliErrorChecksum": {
-      "comment": "Error when the downloaded command-line tool fails its integrity check.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The download didn't match its checksum and was discarded."
-          }
-        }
-      }
-    },
-    "aiCliErrorDownload": {
-      "comment": "Error. The argument is the technical reason.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't download the command-line tool: %@"
-          }
-        }
-      }
-    },
-    "aiCliErrorNotWritable": {
-      "comment": "Error when the chosen folder belongs to the system. The argument is the folder's path; the paths in the text are not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ can only be changed by an administrator. Choose a folder you own, such as /opt/homebrew/bin or ~/.local/bin."
-          }
-        }
-      }
-    },
-    "aiCliErrorPlace": {
-      "comment": "Error. The argument is the technical reason.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't install: %@"
-          }
-        }
-      }
-    },
-    "aiCliErrorUnpack": {
-      "comment": "Error. The argument is the technical reason.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't unpack the download: %@"
-          }
-        }
-      }
-    },
-    "aiCliErrorWrongSkillsFolder": {
-      "comment": "Error when the folder chosen in the panel is not the agent's skills folder, nor a folder above it. Arguments: agent name (e.g. Claude Code), the skills folder's path (e.g. ~/.claude/skills), not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ reads skills from %2$@."
-          }
-        }
-      }
-    },
-    "aiCliInstall": {
-      "comment": "Button that installs the command-line tool or the AI agent skill; a folder panel follows.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Install…"
-          }
-        }
-      }
-    },
-    "aiCliInstallHere": {
-      "comment": "Confirm button of the folder panel in which the user picks where to install the command-line tool or skill.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Install Here"
-          }
-        }
-      }
-    },
-    "aiCliInstalledIn": {
-      "comment": "Status when installed. The argument is the full path of the installed file or folder.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installed in %@"
-          }
-        }
-      }
-    },
-    "aiCliNotInstalled": {
-      "comment": "Status next to the command-line tool or skill when it is not installed.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not installed"
-          }
-        }
-      }
-    },
-    "aiCliReinstall": {
-      "comment": "Button that installs the AI agent skill again over the installed one.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinstall"
-          }
-        }
-      }
-    },
-    "aiCliReinstallCustom": {
-      "comment": "Button that installs the AI agent skill again into the custom folder chosen earlier.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinstall in Custom Folder"
-          }
-        }
-      }
-    },
-    "aiCliSkillTerminalHint": {
-      "comment": "Hint below the AI agent rows. The command is not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Or in Terminal, with the command-line tool installed: macpacker skill install"
-          }
-        }
-      }
-    },
-    "aiCliUninstall": {
-      "comment": "Button that removes the installed command-line tool or skill.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uninstall"
-          }
-        }
-      }
-    },
-    "aiCliUpdate": {
-      "comment": "Button that installs the newest command-line tool or skill over the installed one.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update"
-          }
-        }
-      }
-    },
-    "aiCliUpdateAvailable": {
-      "comment": "Shown when the installed command-line tool is older or newer than the app. Arguments: installed version, app version.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %1$@ is installed; this MacPacker comes with %2$@."
-          }
-        }
-      }
-    },
     "analyzeArchiveTitle": {
       "comment": "Title of the sheet showing the technical report about an archive (Settings › Advanced › Analyze Archive…).",
       "extractionState": "manual",
@@ -25854,18 +25566,6 @@
         }
       }
     },
-    "settingsAiCli": {
-      "comment": "Title of the settings tab where the command-line tool and the AI agent skill are installed. CLI = command-line interface.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI & CLI"
-          }
-        }
-      }
-    },
     "settingsAnalyzeArchive": {
       "comment": "Button in Settings › Advanced, below Export Logs. Opens a file panel; MacPacker then examines the chosen archive without opening it in a window, and shows a technical report about it that the user can copy into a bug report.",
       "extractionState": "manual",
@@ -33510,6 +33210,18 @@
         }
       }
     },
+    "settingsTerminal": {
+      "comment": "Title of the settings tab where the command-line tool and the agent skill are installed. CLI = command-line interface; keep it as short as the English.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI"
+          }
+        }
+      }
+    },
     "settingsToolbarIconColored": {
       "comment": "Choice for the icon of the MacPacker button in Finder's toolbar: the colored app icon",
       "extractionState": "manual",
@@ -35522,6 +35234,294 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yearly support"
+          }
+        }
+      }
+    },
+    "terminalAgentGeneral": {
+      "comment": "Name of the row for the shared skills folder (~/.agents/skills) that several AI agents read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General agents"
+          }
+        }
+      }
+    },
+    "terminalAgentSkill": {
+      "comment": "Label of the settings section that installs the macpacker skill for AI coding agents (Claude Code, Codex, Cursor). Agent skills are files that teach an AI agent a tool.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Skills"
+          }
+        }
+      }
+    },
+    "terminalChooseCustomFolder": {
+      "comment": "Button that installs the AI agent skill into a skills folder the user picks.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Custom Folder…"
+          }
+        }
+      }
+    },
+    "terminalChooseSkillsFolder": {
+      "comment": "Message in the folder panel for installing the AI agent skill. The path is not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your AI agent's skills folder, for Claude Code ~/.claude/skills."
+          }
+        }
+      }
+    },
+    "terminalChooseToolFolder": {
+      "comment": "Message in the folder panel for installing the command-line tool. PATH is the shell's search path and not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a folder in your PATH for the macpacker command."
+          }
+        }
+      }
+    },
+    "terminalCommandLineTool": {
+      "comment": "Label of the settings row that installs the macpacker command for Terminal.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command-line tool"
+          }
+        }
+      }
+    },
+    "terminalConfirmSkillsFolder": {
+      "comment": "Message in the folder panel when it opens on an agent's skills folder. Arguments: agent name (e.g. Claude Code), folder path.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is %1$@'s skills folder (%2$@). Click Install Here."
+          }
+        }
+      }
+    },
+    "terminalCreateSkillsFolder": {
+      "comment": "Message in the folder panel when the agent's skills folder is missing; the panel then shows the nearest folder above it, and installing there creates the missing folders. The argument is the folder path.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ does not exist yet. Click Install Here to create it."
+          }
+        }
+      }
+    },
+    "terminalErrorChecksum": {
+      "comment": "Error when the downloaded command-line tool fails its integrity check.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download didn't match its checksum and was discarded."
+          }
+        }
+      }
+    },
+    "terminalErrorDownload": {
+      "comment": "Error. The argument is the technical reason.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't download the command-line tool: %@"
+          }
+        }
+      }
+    },
+    "terminalErrorNotWritable": {
+      "comment": "Error when the chosen folder belongs to the system. The argument is the folder's path; the paths in the text are not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can only be changed by an administrator. Choose a folder you own, such as /opt/homebrew/bin or ~/.local/bin."
+          }
+        }
+      }
+    },
+    "terminalErrorPlace": {
+      "comment": "Error. The argument is the technical reason.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't install: %@"
+          }
+        }
+      }
+    },
+    "terminalErrorUnpack": {
+      "comment": "Error. The argument is the technical reason.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't unpack the download: %@"
+          }
+        }
+      }
+    },
+    "terminalErrorWrongSkillsFolder": {
+      "comment": "Error when the folder chosen in the panel is not the agent's skills folder, nor a folder above it. Arguments: agent name (e.g. Claude Code), the skills folder's path (e.g. ~/.claude/skills), not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ reads skills from %2$@."
+          }
+        }
+      }
+    },
+    "terminalInstall": {
+      "comment": "Button that installs the command-line tool or the AI agent skill; a folder panel follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install…"
+          }
+        }
+      }
+    },
+    "terminalInstallHere": {
+      "comment": "Confirm button of the folder panel in which the user picks where to install the command-line tool or skill.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Here"
+          }
+        }
+      }
+    },
+    "terminalInstalledIn": {
+      "comment": "Status when installed. The argument is the full path of the installed file or folder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed in %@"
+          }
+        }
+      }
+    },
+    "terminalNotInstalled": {
+      "comment": "Status next to the command-line tool or skill when it is not installed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not installed"
+          }
+        }
+      }
+    },
+    "terminalReinstall": {
+      "comment": "Button that installs the AI agent skill again over the installed one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinstall"
+          }
+        }
+      }
+    },
+    "terminalReinstallCustom": {
+      "comment": "Button that installs the AI agent skill again into the custom folder chosen earlier.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinstall in Custom Folder"
+          }
+        }
+      }
+    },
+    "terminalSkillHint": {
+      "comment": "Hint below the AI agent rows. The command is not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or in Terminal, with the command-line tool installed: macpacker skill install"
+          }
+        }
+      }
+    },
+    "terminalUninstall": {
+      "comment": "Button that removes the installed command-line tool or skill.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall"
+          }
+        }
+      }
+    },
+    "terminalUpdate": {
+      "comment": "Button that installs the newest command-line tool or skill over the installed one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
+          }
+        }
+      }
+    },
+    "terminalUpdateAvailable": {
+      "comment": "Shown when the installed command-line tool is older or newer than the app. Arguments: installed version, app version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %1$@ is installed; this MacPacker comes with %2$@."
           }
         }
       }

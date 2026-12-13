@@ -1,15 +1,15 @@
 //
-//  AICLISettingsView.swift
+//  TerminalSettingsView.swift
 //  MacPacker
 //
-//  Settings ▸ AI & CLI: installs the `macpacker` command-line tool and the
+//  Settings ▸ CLI: installs the `macpacker` command-line tool and the
 //  agent skill that teaches AI agents to use it.
 //
 
 import Core
 import SwiftUI
 
-struct AICLISettingsView: View {
+struct TerminalSettingsView: View {
     @State private var toolFolder: URL? = CLIInstaller.installedFolder
     @State private var toolVersion: String? = CLIInstaller.installedVersion
     @State private var skillFolders: [String: URL] = Self.installedSkillFolders()
@@ -18,49 +18,49 @@ struct AICLISettingsView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            row(Text(.aiCliCommandLineTool)) {
+            row(Text(.terminalCommandLineTool)) {
                 HStack {
                     if toolFolder == nil {
                         Button { run { try await CLIInstaller.install(reusingLocation: false) } } label: {
-                            Text(.aiCliInstall)
+                            Text(.terminalInstall)
                         }
                     } else {
                         Button { run { try await CLIInstaller.install() } } label: {
-                            Text(.aiCliUpdate)
+                            Text(.terminalUpdate)
                         }
                         Button { run { try CLIInstaller.uninstall() } } label: {
-                            Text(.aiCliUninstall)
+                            Text(.terminalUninstall)
                         }
                     }
                     if isWorking { ProgressView().controlSize(.small) }
                 }
                 status(toolFolder.map { folder in
-                    Text(.aiCliInstalledIn(folder.appendingPathComponent(CLIInstaller.toolName).path))
+                    Text(.terminalInstalledIn(folder.appendingPathComponent(CLIInstaller.toolName).path))
                 })
                 if let toolVersion, toolVersion != CLIInstaller.appVersion {
-                    note(Text(.aiCliUpdateAvailable(toolVersion, CLIInstaller.appVersion)))
+                    note(Text(.terminalUpdateAvailable(toolVersion, CLIInstaller.appVersion)))
                 }
             }
 
             Divider()
 
-            row(Text(.aiCliAgentSkill)) {
+            row(Text(.terminalAgentSkill)) {
                 ForEach(AgentSkillAgent.allCases) { agent in
                     agentRow(agent)
                 }
                 HStack {
                     let custom = skillFolders["custom"]
                     Button { run { try SkillInstaller.install(for: nil) } } label: {
-                        Text(custom == nil ? .aiCliChooseCustomFolder : .aiCliReinstallCustom)
+                        Text(custom == nil ? .terminalChooseCustomFolder : .terminalReinstallCustom)
                     }
                     if custom != nil {
-                        Button { run { try SkillInstaller.uninstall(for: nil) } } label: { Text(.aiCliUninstall) }
+                        Button { run { try SkillInstaller.uninstall(for: nil) } } label: { Text(.terminalUninstall) }
                     }
                 }
                 .padding(.top, 4)
-                status(skillFolders["custom"].map { Text(.aiCliInstalledIn($0.appendingPathComponent(AgentSkill.name).path)) },
+                status(skillFolders["custom"].map { Text(.terminalInstalledIn($0.appendingPathComponent(AgentSkill.name).path)) },
                        hideWhenMissing: true)
-                note(Text(.aiCliSkillTerminalHint))
+                note(Text(.terminalSkillHint))
             }
 
             if let errorMessage {
@@ -94,7 +94,7 @@ struct AICLISettingsView: View {
             Circle()
                 .frame(width: 6, height: 6)
                 .foregroundStyle(installed == nil ? Color.secondary : Color.green)
-            (installed ?? Text(.aiCliNotInstalled))
+            (installed ?? Text(.terminalNotInstalled))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
@@ -120,10 +120,10 @@ struct AICLISettingsView: View {
             }
             Spacer()
             if installed == nil {
-                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.aiCliInstall) }
+                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.terminalInstall) }
             } else {
-                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.aiCliReinstall) }
-                Button { run { try SkillInstaller.uninstall(for: agent) } } label: { Text(.aiCliUninstall) }
+                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.terminalReinstall) }
+                Button { run { try SkillInstaller.uninstall(for: agent) } } label: { Text(.terminalUninstall) }
             }
         }
         .padding(.vertical, 3)

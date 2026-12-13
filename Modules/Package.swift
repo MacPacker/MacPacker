@@ -738,9 +738,9 @@ let package = Package(
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__mp_catalog",
                               "-Xlinker", "Sources/Core/Formats/Catalog.json"]),
                 // The agent skill `macpacker skill install` writes; the app
-                // bundles the same file for Settings ▸ AI & CLI.
+                // bundles the same file for Settings ▸ CLI.
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__mp_skill",
-                              "-Xlinker", "../MacPacker/Features/AICLI/MacPackerSkill.md"]),
+                              "-Xlinker", "../MacPacker/Features/Terminal/MacPackerSkill.md"]),
             ]
         ),
         // The command-line tool: its parsing in-process, and every command run

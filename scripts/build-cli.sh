@@ -1,8 +1,8 @@
 #!/bin/bash
 # ── macpacker command-line tool: the release build ───────────────────────────
 # Builds `macpacker` universal (arm64 + x86_64) in Release and writes
-# macpacker-cli.zip and macpacker-cli.zip.sha256, the two files Settings ▸
-# AI & CLI downloads from a GitHub release, into the output folder.
+# macpacker-cli.zip and macpacker-cli.zip.sha256, the two files Settings ▸ CLI
+# downloads from a GitHub release, into the output folder.
 #
 #   scripts/build-cli.sh [output folder]          default: build/cli
 #

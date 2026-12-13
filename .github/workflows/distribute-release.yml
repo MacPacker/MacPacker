@@ -68,7 +68,7 @@ jobs:
       create-discussion: true
       discussion-category: Announcements
 
-  # The command-line tool on the release: Settings ▸ AI & CLI installs the one
+  # The command-line tool on the release: Settings ▸ CLI installs the one
   # of the app's own tag. Built, signed and notarized by scripts/build-cli.sh;
   # workflows-apple knows nothing of it.
   cli:

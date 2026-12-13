@@ -21,7 +21,7 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "cli")
 /// An agent whose skills folder MacPacker knows, as Settings shows it.
 extension AgentSkillAgent {
     var displayName: String {
-        self == .general ? String(localized: .aiCliAgentGeneral) : name
+        self == .general ? String(localized: .terminalAgentGeneral) : name
     }
 
     var skillsFolder: URL { skillsFolder(home: FileManager.realHome) }
@@ -65,7 +65,7 @@ enum SkillInstaller {
         let folder: URL
         if let agent {
             guard let skills = AgentSkill.skillsFolder(for: agent, chosen: granted, home: FileManager.realHome) else {
-                throw CLIInstaller.Failure.place(String(localized: .aiCliErrorWrongSkillsFolder(agent.displayName, agent.displayPath)))
+                throw CLIInstaller.Failure.place(String(localized: .terminalErrorWrongSkillsFolder(agent.displayName, agent.displayPath)))
             }
             folder = skills
         } else {
@@ -106,7 +106,7 @@ enum SkillInstaller {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
         panel.showsHiddenFiles = true
-        panel.prompt = String(localized: .aiCliInstallHere)
+        panel.prompt = String(localized: .terminalInstallHere)
         if let agent {
             var start = agent.skillsFolder
             while !FileManager.default.fileExists(atPath: start.path), start.path != "/" {
@@ -114,11 +114,11 @@ enum SkillInstaller {
             }
             panel.directoryURL = start
             panel.message = agent.exists
-                ? String(localized: .aiCliConfirmSkillsFolder(agent.displayName, agent.displayPath))
-                : String(localized: .aiCliCreateSkillsFolder(agent.displayPath))
+                ? String(localized: .terminalConfirmSkillsFolder(agent.displayName, agent.displayPath))
+                : String(localized: .terminalCreateSkillsFolder(agent.displayPath))
         } else {
             panel.directoryURL = FileManager.realHome
-            panel.message = String(localized: .aiCliChooseSkillsFolder)
+            panel.message = String(localized: .terminalChooseSkillsFolder)
         }
         guard panel.runModal() == .OK, let chosen = panel.url else { throw CLIInstaller.Failure.cancelled }
         return chosen

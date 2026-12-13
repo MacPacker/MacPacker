@@ -4,7 +4,7 @@
 //
 //  `macpacker skill install`: writes the agent skill that teaches AI agents
 //  this command into their skills folders. The tool is not sandboxed, so it
-//  needs no folder grants — the app's Settings ▸ AI & CLI does the same with
+//  needs no folder grants — the app's Settings ▸ CLI does the same with
 //  a panel per folder.
 //
 

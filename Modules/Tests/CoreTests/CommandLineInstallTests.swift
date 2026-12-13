@@ -2,7 +2,7 @@
 //  CommandLineInstallTests.swift
 //  Modules
 //
-//  Settings ▸ AI & CLI and `macpacker skill` put the tool and the agent skill
+//  Settings ▸ CLI and `macpacker skill` put the tool and the agent skill
 //  into folders that are the user's: on PATH, in an agent's settings. What is
 //  there already and is not ours stays as it is.
 //

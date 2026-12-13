@@ -2,7 +2,7 @@
 //  CommandLineTool.swift
 //  Core
 //
-//  The `macpacker` command-line tool as Settings ▸ AI & CLI installs it: put
+//  The `macpacker` command-line tool as Settings ▸ CLI installs it: put
 //  into a folder on PATH, or taken out of it, and where a download of it is.
 //
 

@@ -11,7 +11,7 @@ formats by content, not by extension, and never overwrites existing files: a
 name that is taken gets a free one (`name 2`).
 
 Check it is installed with `macpacker --version`. If it is missing, MacPacker
-installs it from Settings ▸ AI & CLI.
+installs it from Settings ▸ CLI.
 
 ## Commands
 

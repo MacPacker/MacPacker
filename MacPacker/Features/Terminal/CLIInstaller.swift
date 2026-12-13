@@ -57,11 +57,11 @@ enum CLIInstaller {
         var errorDescription: String? {
             switch self {
             case .cancelled: nil
-            case .notFound: String(localized: .aiCliErrorDownload("HTTP 404"))
-            case .download(let why): String(localized: .aiCliErrorDownload(why))
-            case .checksum: String(localized: .aiCliErrorChecksum)
-            case .unpack(let why): String(localized: .aiCliErrorUnpack(why))
-            case .place(let why): String(localized: .aiCliErrorPlace(why))
+            case .notFound: String(localized: .terminalErrorDownload("HTTP 404"))
+            case .download(let why): String(localized: .terminalErrorDownload(why))
+            case .checksum: String(localized: .terminalErrorChecksum)
+            case .unpack(let why): String(localized: .terminalErrorUnpack(why))
+            case .place(let why): String(localized: .terminalErrorPlace(why))
             }
         }
     }
@@ -122,7 +122,7 @@ enum CLIInstaller {
         } catch where (error as NSError).code == NSFileWriteNoPermissionError {
             // /usr/local/bin is root's on a Mac without Homebrew, and the
             // panel's grant is not root
-            throw Failure.place(String(localized: .aiCliErrorNotWritable(folder.path)))
+            throw Failure.place(String(localized: .terminalErrorNotWritable(folder.path)))
         } catch {
             throw Failure.place(error.localizedDescription)
         }
@@ -247,8 +247,8 @@ enum CLIInstaller {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        panel.prompt = String(localized: .aiCliInstallHere)
-        panel.message = String(localized: .aiCliChooseToolFolder)
+        panel.prompt = String(localized: .terminalInstallHere)
+        panel.message = String(localized: .terminalChooseToolFolder)
         panel.directoryURL = candidateFolders.first
         guard panel.runModal() == .OK, let chosen = panel.url else { throw Failure.cancelled }
         return chosen

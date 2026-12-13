@@ -4,7 +4,7 @@
 //
 //  The agent skill that teaches AI agents the `macpacker` command: which
 //  agents read skills from where, and putting the skill into a skills folder
-//  or taking it out. Settings ▸ AI & CLI and `macpacker skill` both go through
+//  or taking it out. Settings ▸ CLI and `macpacker skill` both go through
 //  here; only how they get to a folder differs (the app asks with a panel).
 //
 
