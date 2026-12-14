@@ -15,9 +15,17 @@ public enum CompressDestination {
 
     /// The archive name for a selection: one item → its own stem, several → the
     /// folder they sit in. `ext` is the format extension without a dot ("zip", "7z").
+    ///
+    /// A folder's stem is its whole name: "A vs. B" and "Photos.2024" have no
+    /// extension (#481). A file or package loses only what `pathExtension`
+    /// calls one, as NSString does; `URL.deletingPathExtension()` also cuts
+    /// "Notes vs. Plan" at its last period.
     public static func name(files: [URL], target: URL, ext: String = "zip") -> String {
         if files.count == 1, let only = files.first {
-            return only.deletingPathExtension().lastPathComponent + "." + ext
+            let name = only.lastPathComponent
+            let values = try? only.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            let isFolder = values?.isDirectory == true && values?.isPackage != true
+            return (isFolder ? name : (name as NSString).deletingPathExtension) + "." + ext
         }
         return target.lastPathComponent + "." + ext
     }

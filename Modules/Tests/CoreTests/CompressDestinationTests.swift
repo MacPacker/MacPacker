@@ -36,6 +36,38 @@ extension AllCoreTests {
             #expect(name == "Photos.zip")
         }
 
+        /// A period in a folder's name starts no extension: "A vs. B" and
+        /// "Photos.2024" keep their whole name (#481). The URLs carry no
+        /// trailing slash, as Finder hands them over, so only the disk can tell.
+        @Test func folderWithAPeriodKeepsItsWholeName() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            for folder in ["A vs. B", "Photos.2024"] {
+                let url = URL(fileURLWithPath: dir.path + "/" + folder, isDirectory: false)
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+                #expect(CompressDestination.name(files: [url], target: dir) == folder + ".zip")
+            }
+        }
+
+        /// A package is a file to the user: "Tool.app" loses its extension, as
+        /// "report.pdf" does.
+        @Test func packageLosesItsExtension() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let app = dir.appendingPathComponent("Tool.app")
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: false)
+            #expect(CompressDestination.name(files: [app], target: dir) == "Tool.zip")
+        }
+
+        /// No extension, no cut: `URL.deletingPathExtension()` takes ". Plan"
+        /// off "Notes vs. Plan", though `pathExtension` finds none there.
+        @Test func fileWithoutAnExtensionKeepsItsWholeName() {
+            let name = CompressDestination.name(
+                files: urls("/tmp/work/Notes vs. Plan"),
+                target: URL(fileURLWithPath: "/tmp/work"))
+            #expect(name == "Notes vs. Plan.zip")
+        }
+
         /// Only the last extension goes: "notes.tar.gz" → "notes.tar.zip", which
         /// is what Finder's own compress does too.
         @Test func onlyTheLastExtensionIsStripped() {
