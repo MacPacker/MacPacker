@@ -110,6 +110,35 @@
                 "cs": "Škodlivé archivy mohly zapisovat mimo složku"
             },
             "issues": ["482"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Compressed folder names stop at a period",
+                "zh-Hans": "压缩后的文件夹名称在句点处被截断",
+                "fr": "Les noms des dossiers compressés s’arrêtent au point",
+                "de": "Namen komprimierter Ordner enden am Punkt",
+                "it": "I nomi delle cartelle compresse si fermano al punto",
+                "ja": "圧縮したフォルダの名前がピリオドで途切れる",
+                "fa": "نام پوشه‌های فشرده‌شده در نقطه قطع می‌شود",
+                "pl": "Nazwy skompresowanych folderów urywają się na kropce",
+                "pt-BR": "Nomes de pastas comprimidas são cortados no ponto",
+                "ru": "Имена сжатых папок обрезаются на точке",
+                "uk": "Назви стиснених тек обрізаються на крапці",
+                "es-MX": "Los nombres de carpetas comprimidas se cortan en el punto",
+                "ko": "압축한 폴더 이름이 마침표에서 잘림",
+                "nl": "Namen van gecomprimeerde mappen stoppen bij een punt",
+                "tr": "Sıkıştırılan klasör adları noktada kesiliyor",
+                "vi": "Tên thư mục nén bị cắt tại dấu chấm",
+                "ar": "قطع أسماء المجلدات المضغوطة عند النقطة",
+                "ca": "Els noms de carpetes comprimides es tallen al punt",
+                "el": "Τα ονόματα συμπιεσμένων φακέλων κόβονται στην τελεία",
+                "nb": "Navn på komprimerte mapper stopper ved punktum",
+                "zh-TW": "壓縮後的資料夾名稱在句點處被截斷",
+                "hi": "कंप्रेस किए गए फ़ोल्डर के नाम डॉट पर कट जाते हैं",
+                "cs": "Názvy komprimovaných složek končí u tečky"
+            },
+            "issues": ["481"]
           }
         ]
       },

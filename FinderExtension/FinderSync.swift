@@ -275,11 +275,14 @@ class FinderSync: FIFinderSync {
         }
     }
 
-    /// Same naming rule as the main app's compress handler: one item → its
-    /// stem, several → the surrounding folder's name.
+    /// Same naming rule as `CompressDestination.name` in the app: one item →
+    /// its stem (a folder's whole name), several → the surrounding folder's name.
     private func compressedArchiveName(for items: [URL], pathExtension: String) -> String {
         if items.count == 1, let only = items.first {
-            return only.deletingPathExtension().lastPathComponent + "." + pathExtension
+            let name = only.lastPathComponent
+            let values = try? only.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            let isFolder = values?.isDirectory == true && values?.isPackage != true
+            return (isFolder ? name : (name as NSString).deletingPathExtension) + "." + pathExtension
         }
         let target = FIFinderSyncController.default().targetedURL()
         return (target?.lastPathComponent ?? "Archive") + "." + pathExtension
