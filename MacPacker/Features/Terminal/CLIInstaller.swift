@@ -40,7 +40,7 @@ enum CLIInstaller {
     static let toolName = "macpacker"
 
     private static let bookmarkKey = "cliInstallFolderBookmark"
-    private static let versionKey = "cliInstalledVersion"
+    private static let installedByKey = "cliInstalledByVersion"
     /// Debug builds only: where the zip comes from instead, e.g. a local
     /// server: `defaults write <bundle id> cliDownloadURL http://127.0.0.1:8765/macpacker-cli.zip`
     private static let downloadOverrideKey = "cliDownloadURL"
@@ -49,20 +49,16 @@ enum CLIInstaller {
         case cancelled
         /// The release has no such file: reported as a download failure.
         case notFound
-        case download(String)
-        case checksum
-        case unpack(String)
-        case place(String)
+        /// Any step of an install, with its reason: the system's words
+        /// mostly, which macOS has translated already.
+        case install(String)
         case remove(String)
 
         var errorDescription: String? {
             switch self {
             case .cancelled: nil
-            case .notFound: String(localized: .terminalErrorDownload("HTTP 404"))
-            case .download(let why): String(localized: .terminalErrorDownload(why))
-            case .checksum: String(localized: .terminalErrorChecksum)
-            case .unpack(let why): String(localized: .terminalErrorUnpack(why))
-            case .place(let why): String(localized: .terminalErrorPlace(why))
+            case .notFound: String(localized: .terminalErrorInstall("HTTP 404"))
+            case .install(let why): String(localized: .terminalErrorInstall(why))
             case .remove(let why): String(localized: .terminalErrorUninstall(why))
             }
         }
@@ -101,8 +97,11 @@ enum CLIInstaller {
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent(toolName).path) ? folder : nil
     }
 
-    static var installedVersion: String? {
-        installedFolder == nil ? nil : UserDefaults.standard.string(forKey: versionKey)
+    /// The MacPacker version that installed the tool: another one means the
+    /// app was updated since. Not the tool's own: a TestFlight build installs
+    /// the newest release's, which never equals its own.
+    static var installedByVersion: String? {
+        installedFolder == nil ? nil : UserDefaults.standard.string(forKey: installedByKey)
     }
 
     /// The folder of a `macpacker` on PATH that this MacPacker does not
@@ -126,15 +125,13 @@ enum CLIInstaller {
         defer { if accessed { folder.stopAccessingSecurityScopedResource() } }
 
         do {
+            // a folder of root's, such as /usr/local/bin on a Mac without
+            // Homebrew, fails here: the panel's grant is not root
             try CommandLineTool.place(staged, in: folder)
-        } catch where (error as NSError).code == NSFileWriteNoPermissionError {
-            // /usr/local/bin is root's on a Mac without Homebrew, and the
-            // panel's grant is not root
-            throw Failure.place(String(localized: .terminalErrorNotWritable(folder.path)))
         } catch {
-            throw Failure.place(error.localizedDescription)
+            throw Failure.install(error.localizedDescription)
         }
-        remember(folder, version: version)
+        remember(folder)
         log.notice("Installed the command-line tool", context: ["folder": folder.path, "version": version])
     }
 
@@ -152,7 +149,7 @@ enum CLIInstaller {
             throw Failure.remove(error.localizedDescription)
         }
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
-        UserDefaults.standard.removeObject(forKey: versionKey)
+        UserDefaults.standard.removeObject(forKey: installedByKey)
         log.notice("Removed the command-line tool", context: ["folder": folder.path])
     }
 
@@ -180,17 +177,17 @@ enum CLIInstaller {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .split(separator: " ").first.map(String.init) ?? ""
         } catch Failure.notFound {
-            throw Failure.download("\(zipURL.lastPathComponent): HTTP 404")
+            throw Failure.install("\(zipURL.lastPathComponent): HTTP 404")
         } catch let failure as Failure {
             throw failure
         } catch {
-            throw Failure.download(error.localizedDescription)
+            throw Failure.install(error.localizedDescription)
         }
         // verify before unpacking: a damaged or substituted download is never
         // written anywhere, let alone made executable
         let digest = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
         guard !expected.isEmpty, digest.caseInsensitiveCompare(expected) == .orderedSame else {
-            throw Failure.checksum
+            throw Failure.install(String(localized: .archiveTestChecksumMismatch))
         }
 
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("cli-\(UUID().uuidString)", isDirectory: true)
@@ -204,15 +201,15 @@ enum CLIInstaller {
             actions.folderAccessProvider = { _ in true }
             let unpacked = await actions.extract(zip, into: work, smart: false)
             try? FileManager.default.removeItem(at: zip)
-            if case .failed(let why) = unpacked.outcome { throw Failure.unpack(why) }
+            if case .failed(let why) = unpacked.outcome { throw Failure.install(why) }
             let tool = work.appendingPathComponent(toolName)
             guard FileManager.default.fileExists(atPath: tool.path) else {
-                throw Failure.unpack("no \(toolName) in the download")
+                throw Failure.install("no \(toolName) in the download")
             }
             return (tool, version)
         } catch {
             try? FileManager.default.removeItem(at: work)
-            throw (error as? Failure) ?? Failure.unpack(error.localizedDescription)
+            throw (error as? Failure) ?? Failure.install(error.localizedDescription)
         }
     }
 
@@ -233,7 +230,7 @@ enum CLIInstaller {
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             if http.statusCode == 404 { throw Failure.notFound }
-            throw Failure.download("\(url.lastPathComponent): HTTP \(http.statusCode)")
+            throw Failure.install("\(url.lastPathComponent): HTTP \(http.statusCode)")
         }
         return data
     }
@@ -276,8 +273,8 @@ enum CLIInstaller {
         return chosen
     }
 
-    private static func remember(_ folder: URL, version: String) {
-        UserDefaults.standard.set(version, forKey: versionKey)
+    private static func remember(_ folder: URL) {
+        UserDefaults.standard.set(appVersion, forKey: installedByKey)
         if let data = try? folder.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
             UserDefaults.standard.set(data, forKey: bookmarkKey)
         }

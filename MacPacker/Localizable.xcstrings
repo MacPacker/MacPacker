@@ -8940,7 +8940,7 @@
       }
     },
     "archiveTestChecksumMismatch": {
-      "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged.",
+      "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged. Also the reason after \"Couldn't install:\" in Settings ▸ CLI, when the downloaded command-line tool doesn't match its checksum.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -35274,38 +35274,14 @@
         }
       }
     },
-    "terminalChooseCustomFolder": {
-      "comment": "Button that installs the AI agent skill into a skills folder the user picks.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose Custom Folder…"
-          }
-        }
-      }
-    },
-    "terminalChooseSkillsFolder": {
-      "comment": "Message in the folder panel for installing the AI agent skill. The path is not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose your AI agent's skills folder, for Claude Code ~/.claude/skills."
-          }
-        }
-      }
-    },
     "terminalChooseToolFolder": {
-      "comment": "Message in the folder panel for installing the command-line tool. PATH is the shell's search path and not translated.",
+      "comment": "Message in the folder panel for installing the command-line tool. PATH is the shell's search path for commands and not translated.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a folder in your PATH for the macpacker command."
+            "value": "Choose a folder in your PATH."
           }
         }
       }
@@ -35322,44 +35298,8 @@
         }
       }
     },
-    "terminalErrorChecksum": {
-      "comment": "Error when the downloaded command-line tool fails its integrity check.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The download didn't match its checksum and was discarded."
-          }
-        }
-      }
-    },
-    "terminalErrorDownload": {
-      "comment": "Error. The argument is the technical reason.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't download the command-line tool: %@"
-          }
-        }
-      }
-    },
-    "terminalErrorNotWritable": {
-      "comment": "Error when the chosen folder belongs to the system. The argument is the folder's path; the paths in the text are not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ can only be changed by an administrator. Choose a folder you own, such as /opt/homebrew/bin or ~/.local/bin."
-          }
-        }
-      }
-    },
-    "terminalErrorPlace": {
-      "comment": "Error. The argument is the technical reason.",
+    "terminalErrorInstall": {
+      "comment": "Error in Settings ▸ CLI when installing the command-line tool or the agent skill fails. Argument: the reason, mostly the system's, already translated by macOS.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -35371,7 +35311,7 @@
       }
     },
     "terminalErrorUninstall": {
-      "comment": "Error in Settings ▸ CLI when removing the command-line tool fails. Argument: the system's reason, already translated by macOS.",
+      "comment": "Error in Settings ▸ CLI when removing the command-line tool or the agent skill fails. Argument: the system's reason, already translated by macOS.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -35382,32 +35322,8 @@
         }
       }
     },
-    "terminalErrorUnpack": {
-      "comment": "Error. The argument is the technical reason.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't unpack the download: %@"
-          }
-        }
-      }
-    },
-    "terminalHomebrewHint": {
-      "comment": "Below that status: MacPacker leaves a tool that Homebrew installed to Homebrew, so Settings offers no Install, Update or Uninstall for it. Homebrew is a product name: keep it.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use Homebrew to update or remove it."
-          }
-        }
-      }
-    },
     "terminalInstall": {
-      "comment": "Button that installs the command-line tool or the AI agent skill; a folder panel follows.",
+      "comment": "Button that installs the command-line tool or the agent skill; a folder panel follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -35430,80 +35346,20 @@
         }
       }
     },
-    "terminalInstalledIn": {
-      "comment": "Status when installed. The argument is the full path of the installed file or folder.",
+    "terminalManagedByHomebrew": {
+      "comment": "Shown in Settings ▸ CLI instead of the Update and Uninstall buttons when Homebrew installed the command-line tool: Homebrew updates and removes it. Homebrew is a product name: keep it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installed in %@"
-          }
-        }
-      }
-    },
-    "terminalInstalledWithHomebrew": {
-      "comment": "Status of the command-line tool in Settings ▸ CLI when Homebrew installed it rather than MacPacker. Argument: the tool's path, e.g. /opt/homebrew/bin/macpacker, not translated. Homebrew is a product name: keep it.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installed with Homebrew in %@"
-          }
-        }
-      }
-    },
-    "terminalNotInstalled": {
-      "comment": "Status next to the command-line tool or skill when it is not installed.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not installed"
-          }
-        }
-      }
-    },
-    "terminalReinstall": {
-      "comment": "Button that installs the AI agent skill again over the installed one.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinstall"
-          }
-        }
-      }
-    },
-    "terminalReinstallCustom": {
-      "comment": "Button that installs the AI agent skill again into the custom folder chosen earlier.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinstall in Custom Folder"
-          }
-        }
-      }
-    },
-    "terminalSkillHint": {
-      "comment": "Hint below the AI agent rows. The command is not translated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Or in Terminal, with the command-line tool installed: macpacker skill install"
+            "value": "Managed by Homebrew"
           }
         }
       }
     },
     "terminalUninstall": {
-      "comment": "Button that removes the installed command-line tool or skill.",
+      "comment": "Button that removes the installed command-line tool or agent skill, and the confirm button of the folder panel that may follow.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -35515,25 +35371,13 @@
       }
     },
     "terminalUpdate": {
-      "comment": "Button that installs the newest command-line tool or skill over the installed one.",
+      "comment": "Button that replaces the installed command-line tool or agent skill with the one of this MacPacker version.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Update"
-          }
-        }
-      }
-    },
-    "terminalUpdateAvailable": {
-      "comment": "Shown when the installed command-line tool is older or newer than the app. Arguments: installed version, app version.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %1$@ is installed; this MacPacker comes with %2$@."
           }
         }
       }

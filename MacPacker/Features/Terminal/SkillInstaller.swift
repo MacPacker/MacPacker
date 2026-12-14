@@ -8,7 +8,8 @@
 //
 //  One row per agent, each with the folder that agent reads, so nobody has to
 //  know where it lives. Sandboxed like the CLI install: the folder panel opens
-//  right on that folder, the click is the grant, a bookmark keeps it.
+//  right on that folder, the click is the grant, a bookmark keeps it. Any
+//  other folder is `macpacker skill install --path`'s.
 //
 
 import AppKit
@@ -35,13 +36,13 @@ enum SkillInstaller {
         Bundle.main.url(forResource: "MacPackerSkill", withExtension: "md")
     }
 
-    private static func bookmarkKey(_ agent: AgentSkillAgent?) -> String {
-        "agentSkillFolderBookmark." + (agent?.rawValue ?? "custom")
+    private static func bookmarkKey(_ agent: AgentSkillAgent) -> String {
+        "agentSkillFolderBookmark." + agent.rawValue
     }
 
-    /// The skills folder the skill was installed into for `agent` (nil: the
-    /// custom folder), if it is still there.
-    static func installedFolder(for agent: AgentSkillAgent?) -> URL? {
+    /// The skills folder the skill was installed into for `agent`, if it is
+    /// still there.
+    static func installedFolder(for agent: AgentSkillAgent) -> URL? {
         guard let data = UserDefaults.standard.data(forKey: bookmarkKey(agent)) else { return nil }
         var stale = false
         guard let folder = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
@@ -52,55 +53,48 @@ enum SkillInstaller {
         return AgentSkill.isInstalled(in: folder) ? folder : nil
     }
 
-    /// Installs for `agent`, or into a folder the user picks when nil.
-    static func install(for agent: AgentSkillAgent?) throws {
+    static func install(for agent: AgentSkillAgent) throws {
         guard let source = bundledSkill, let skill = try? Data(contentsOf: source) else {
-            throw CLIInstaller.Failure.place("MacPackerSkill.md is missing")
+            throw CLIInstaller.Failure.install("MacPackerSkill.md is missing")
         }
         // the grant: the remembered folder, or the one chosen, which may be
         // above the skills folder while that does not exist yet
         let granted = try installedFolder(for: agent) ?? chooseFolder(for: agent)
         let accessed = granted.startAccessingSecurityScopedResource()
         defer { if accessed { granted.stopAccessingSecurityScopedResource() } }
-        let folder: URL
-        if let agent {
-            guard let skills = AgentSkill.skillsFolder(for: agent, chosen: granted, home: FileManager.realHome) else {
-                throw CLIInstaller.Failure.place(String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath)))
-            }
-            folder = skills
-        } else {
-            folder = granted
+        guard let folder = AgentSkill.skillsFolder(for: agent, chosen: granted, home: FileManager.realHome) else {
+            throw CLIInstaller.Failure.install(String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath)))
         }
         do {
             try AgentSkill.install(skill, into: folder)
         } catch {
-            throw CLIInstaller.Failure.place(error.localizedDescription)
+            throw CLIInstaller.Failure.install(error.localizedDescription)
         }
         // made while the grant above it is held: it carries the grant on
         if let data = try? folder.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
             UserDefaults.standard.set(data, forKey: bookmarkKey(agent))
         }
-        log.notice("Installed the agent skill", context: ["agent": agent?.rawValue ?? "custom", "folder": folder.path])
+        log.notice("Installed the agent skill", context: ["agent": agent.rawValue, "folder": folder.path])
     }
 
-    static func uninstall(for agent: AgentSkillAgent?) throws {
+    static func uninstall(for agent: AgentSkillAgent) throws {
         guard let folder = installedFolder(for: agent) else { return }
         let accessed = folder.startAccessingSecurityScopedResource()
         defer { if accessed { folder.stopAccessingSecurityScopedResource() } }
         do {
             try AgentSkill.uninstall(from: folder)
         } catch {
-            throw CLIInstaller.Failure.place(error.localizedDescription)
+            throw CLIInstaller.Failure.remove(error.localizedDescription)
         }
         UserDefaults.standard.removeObject(forKey: bookmarkKey(agent))
-        log.notice("Removed the agent skill", context: ["agent": agent?.rawValue ?? "custom", "folder": folder.path])
+        log.notice("Removed the agent skill", context: ["agent": agent.rawValue, "folder": folder.path])
     }
 
     /// Opens right on the agent's skills folder, so the click is a
     /// confirmation. A skills folder that does not exist yet opens on the
     /// nearest folder above it — the agent's own, as Settings offers only the
     /// agents on this Mac — and the install makes the rest.
-    private static func chooseFolder(for agent: AgentSkillAgent?) throws -> URL {
+    private static func chooseFolder(for agent: AgentSkillAgent) throws -> URL {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -108,17 +102,12 @@ enum SkillInstaller {
         panel.canCreateDirectories = true
         panel.showsHiddenFiles = true
         panel.prompt = String(localized: .terminalInstallHere)
-        if let agent {
-            var start = agent.skillsFolder
-            while !FileManager.default.fileExists(atPath: start.path), start.path != "/" {
-                start = start.deletingLastPathComponent()
-            }
-            panel.directoryURL = start
-            panel.message = String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath))
-        } else {
-            panel.directoryURL = FileManager.realHome
-            panel.message = String(localized: .terminalChooseSkillsFolder)
+        var start = agent.skillsFolder
+        while !FileManager.default.fileExists(atPath: start.path), start.path != "/" {
+            start = start.deletingLastPathComponent()
         }
+        panel.directoryURL = start
+        panel.message = String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath))
         guard panel.runModal() == .OK, let chosen = panel.url else { throw CLIInstaller.Failure.cancelled }
         return chosen
     }
