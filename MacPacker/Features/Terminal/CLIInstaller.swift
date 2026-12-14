@@ -53,6 +53,7 @@ enum CLIInstaller {
         case checksum
         case unpack(String)
         case place(String)
+        case remove(String)
 
         var errorDescription: String? {
             switch self {
@@ -62,6 +63,7 @@ enum CLIInstaller {
             case .checksum: String(localized: .terminalErrorChecksum)
             case .unpack(let why): String(localized: .terminalErrorUnpack(why))
             case .place(let why): String(localized: .terminalErrorPlace(why))
+            case .remove(let why): String(localized: .terminalErrorUninstall(why))
             }
         }
     }
@@ -103,17 +105,23 @@ enum CLIInstaller {
         installedFolder == nil ? nil : UserDefaults.standard.string(forKey: versionKey)
     }
 
+    /// The folder of a `macpacker` on PATH that this MacPacker does not
+    /// remember installing. Update and Uninstall ask for it in the panel first.
+    static var foundFolder: URL? {
+        CommandLineTool.existingCopy(in: toolFolders)?.deletingLastPathComponent()
+    }
+
     // MARK: Install, update, uninstall
 
     /// Downloads the tool, checks it, and writes it into the folder the user
     /// points at — or the remembered one, so an update is a single click. It
     /// stays quarantined: it is notarized, and Gatekeeper checks it once, on
     /// its first run.
-    static func install(reusingLocation: Bool = true) async throws {
+    static func install(reusingLocation: Bool = true, startingIn start: URL? = nil) async throws {
         let (staged, version) = try await download()
         defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
         let remembered = reusingLocation ? installedFolder : nil
-        let folder = try remembered ?? chooseFolder()
+        let folder = try remembered ?? chooseFolder(startingIn: start)
         let accessed = folder.startAccessingSecurityScopedResource()
         defer { if accessed { folder.stopAccessingSecurityScopedResource() } }
 
@@ -130,14 +138,18 @@ enum CLIInstaller {
         log.notice("Installed the command-line tool", context: ["folder": folder.path, "version": version])
     }
 
-    static func uninstall() throws {
-        guard let folder = installedFolder else { return }
+    /// Removes the tool from the remembered folder, or from a copy's folder
+    /// `start` once the panel grants it.
+    static func uninstall(startingIn start: URL? = nil) throws {
+        guard let folder = try installedFolder
+            ?? start.map({ try chooseFolder(startingIn: $0, prompt: String(localized: .terminalUninstall), message: nil) })
+        else { return }
         let accessed = folder.startAccessingSecurityScopedResource()
         defer { if accessed { folder.stopAccessingSecurityScopedResource() } }
         do {
             try CommandLineTool.remove(from: folder)
         } catch {
-            throw Failure.place(error.localizedDescription)
+            throw Failure.remove(error.localizedDescription)
         }
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
         UserDefaults.standard.removeObject(forKey: versionKey)
@@ -226,12 +238,17 @@ enum CLIInstaller {
         return data
     }
 
+    /// The folders on PATH the tool is put into, those that exist.
+    private static var toolFolders: [URL] {
+        (["/opt/homebrew/bin", "/usr/local/bin"].map { URL(fileURLWithPath: $0) }
+            + [".local/bin", "bin"].map { FileManager.realHome.appendingPathComponent($0) })
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// Folders on PATH, those the user owns first: the panel's grant does not
     /// confer root, so a root-owned /usr/local/bin would only fail.
     private static var candidateFolders: [URL] {
-        let candidates = ["/opt/homebrew/bin", "/usr/local/bin"].map { URL(fileURLWithPath: $0) }
-            + [".local/bin", "bin"].map { FileManager.realHome.appendingPathComponent($0) }
-        let existing = candidates.filter { FileManager.default.fileExists(atPath: $0.path) }
+        let existing = toolFolders
         return existing.filter(ownedByUser) + existing.filter { !ownedByUser($0) } + [FileManager.realHome]
     }
 
@@ -240,16 +257,21 @@ enum CLIInstaller {
         return (owner as? NSNumber)?.uint32Value == getuid()
     }
 
-    /// Opens on the first good candidate, so the click is a confirmation.
-    private static func chooseFolder() throws -> URL {
+    /// Opens on `start`, or the first good candidate, so the click is a
+    /// confirmation.
+    private static func chooseFolder(
+        startingIn start: URL?,
+        prompt: String = String(localized: .terminalInstallHere),
+        message: String? = String(localized: .terminalChooseToolFolder)
+    ) throws -> URL {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        panel.prompt = String(localized: .terminalInstallHere)
-        panel.message = String(localized: .terminalChooseToolFolder)
-        panel.directoryURL = candidateFolders.first
+        panel.prompt = prompt
+        panel.message = message
+        panel.directoryURL = start ?? candidateFolders.first
         guard panel.runModal() == .OK, let chosen = panel.url else { throw Failure.cancelled }
         return chosen
     }

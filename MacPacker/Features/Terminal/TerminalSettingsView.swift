@@ -10,7 +10,9 @@ import Core
 import SwiftUI
 
 struct TerminalSettingsView: View {
-    @State private var toolFolder: URL? = CLIInstaller.installedFolder
+    /// Where the tool is: the folder this MacPacker installed it into, or one
+    /// with a copy it does not remember installing
+    @State private var toolFolder: URL? = CLIInstaller.installedFolder ?? CLIInstaller.foundFolder
     @State private var toolVersion: String? = CLIInstaller.installedVersion
     @State private var homebrewTool: URL? = CommandLineTool.homebrewInstall()
     @State private var skillFolders: [String: URL] = Self.installedSkillFolders()
@@ -32,10 +34,10 @@ struct TerminalSettingsView: View {
                                 Text(.terminalInstall)
                             }
                         } else {
-                            Button { run { try await CLIInstaller.install() } } label: {
+                            Button { run { try await CLIInstaller.install(startingIn: toolFolder) } } label: {
                                 Text(.terminalUpdate)
                             }
-                            Button { run { try CLIInstaller.uninstall() } } label: {
+                            Button { run { try CLIInstaller.uninstall(startingIn: toolFolder) } } label: {
                                 Text(.terminalUninstall)
                             }
                         }
@@ -164,7 +166,7 @@ struct TerminalSettingsView: View {
     // MARK: Actions
 
     private func refresh() {
-        toolFolder = CLIInstaller.installedFolder
+        toolFolder = CLIInstaller.installedFolder ?? CLIInstaller.foundFolder
         toolVersion = CLIInstaller.installedVersion
         homebrewTool = CommandLineTool.homebrewInstall()
         skillFolders = Self.installedSkillFolders()

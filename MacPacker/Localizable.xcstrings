@@ -35370,6 +35370,18 @@
         }
       }
     },
+    "terminalErrorUninstall": {
+      "comment": "Error in Settings ▸ CLI when removing the command-line tool fails. Argument: the system's reason, already translated by macOS.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't uninstall: %@"
+          }
+        }
+      }
+    },
     "terminalErrorUnpack": {
       "comment": "Error. The argument is the technical reason.",
       "extractionState": "manual",

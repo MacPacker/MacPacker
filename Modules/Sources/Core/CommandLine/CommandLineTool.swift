@@ -58,6 +58,13 @@ public enum CommandLineTool {
         prefixes.map { $0.appendingPathComponent("bin/\(name)", isDirectory: false) }.first(where: isHomebrewLink)
     }
 
+    /// The first `macpacker` in `folders` that is ours to replace: one Settings
+    /// no longer remembers installing, or a download put there by hand.
+    /// Homebrew's link and a folder of that name are not.
+    public static func existingCopy(in folders: [URL]) -> URL? {
+        folders.map { $0.appendingPathComponent(name, isDirectory: false) }.first { (try? removable($0)) == true }
+    }
+
     /// A path as Settings shows it: under the home folder as `~/…`, as the
     /// agents' skills folders read. NSString's tilde abbreviation would take a
     /// sandboxed app's container for home.

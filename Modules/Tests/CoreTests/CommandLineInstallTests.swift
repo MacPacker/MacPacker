@@ -99,6 +99,20 @@ extension AllCoreTests {
             }
         }
 
+        /// Settings shows a `macpacker` it did not install itself, as long as it
+        /// is ours to replace: not Homebrew's link, not a folder of that name.
+        @Test func anExistingCopyIsFound() throws {
+            let empty = try makeFolder(), homebrews = try makeFolder(), project = try makeFolder(), ours = try makeFolder()
+            defer { for folder in [empty, homebrews, project, ours] { try? FileManager.default.removeItem(at: folder) } }
+            try FileManager.default.createSymbolicLink(atPath: homebrews.appending(component: "macpacker").path,
+                                                       withDestinationPath: "../Cellar/macpacker/1.4.0/bin/macpacker")
+            try FileManager.default.createDirectory(at: project.appending(component: "macpacker"), withIntermediateDirectories: true)
+            #expect(CommandLineTool.existingCopy(in: [empty, homebrews, project]) == nil)
+
+            try Data("tool".utf8).write(to: ours.appending(component: "macpacker"))
+            #expect(CommandLineTool.existingCopy(in: [empty, homebrews, project, ours])?.path == ours.appending(component: "macpacker").path)
+        }
+
         /// Settings shows paths under the home folder with `~`, and only those:
         /// a sibling home whose name starts the same is not under it.
         @Test func pathsUnderHomeAreShownWithATilde() {
