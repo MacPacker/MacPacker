@@ -96,12 +96,12 @@ public enum CommandLineTool {
     /// The tool's zip on the GitHub release tagged `tag`; its checksum is the
     /// same URL with `.sha256`.
     public static func downloadURL(tag: String) -> URL {
-        URL(string: "https://github.com/sarensw/MacPacker/releases/download/\(tag)/macpacker-cli.zip")!
+        URL(string: "https://github.com/MacPacker/MacPacker/releases/download/\(tag)/macpacker-cli.zip")!
     }
 
     /// The newest release, pre-releases included: a TestFlight build has no
     /// release of its own version until that version is released.
-    public static let newestReleaseQuery = URL(string: "https://api.github.com/repos/sarensw/MacPacker/releases?per_page=1")!
+    public static let newestReleaseQuery = URL(string: "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=1")!
 
     /// The tag of the newest release in GitHub's answer to `newestReleaseQuery`.
     public static func newestTag(in answer: Data) -> String? {

@@ -231,8 +231,11 @@ extension AllCoreTests {
             #expect(CommandLineTool.newestTag(in: answer) == "v1.4.1-beta.2")
             #expect(CommandLineTool.newestTag(in: Data("[]".utf8)) == nil)
             #expect(CommandLineTool.newestTag(in: Data(#"{"message":"API rate limit exceeded"}"#.utf8)) == nil)
+            // the repository's home: the old one answers with a redirect
             #expect(CommandLineTool.downloadURL(tag: "v1.4.1-beta.2").absoluteString
-                    == "https://github.com/sarensw/MacPacker/releases/download/v1.4.1-beta.2/macpacker-cli.zip")
+                    == "https://github.com/MacPacker/MacPacker/releases/download/v1.4.1-beta.2/macpacker-cli.zip")
+            #expect(CommandLineTool.newestReleaseQuery.absoluteString
+                    == "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=1")
         }
     }
 }
