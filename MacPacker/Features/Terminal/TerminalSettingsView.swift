@@ -49,7 +49,7 @@ struct TerminalSettingsView: View {
                     if isWorking { ProgressView().controlSize(.small) }
                 }
                 if let tool = homebrewTool ?? toolFolder?.appendingPathComponent(CLIInstaller.toolName) {
-                    pathBox(tool)
+                    path(shown(tool))
                 }
             }
 
@@ -89,15 +89,18 @@ struct TerminalSettingsView: View {
         }
     }
 
-    /// What is installed where, as Helm shows its tool: the path alone,
-    /// monospaced in a box, `~/` for the home folder.
-    private func pathBox(_ url: URL) -> some View {
-        Text(verbatim: CommandLineTool.displayPath(url, home: FileManager.realHome))
-            .font(.system(.subheadline, design: .monospaced))
+    /// What is installed where, or where it would go: the path alone, plain
+    /// text. A box beside the grey buttons read as one more button.
+    private func path(_ path: String) -> some View {
+        Text(verbatim: path)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
             .textSelection(.enabled)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+    }
+
+    /// `~/.claude/skills/macpacker`, as the agents' folders read.
+    private func shown(_ url: URL) -> String {
+        CommandLineTool.displayPath(url, home: FileManager.realHome)
     }
 
     /// Every agent MacPacker knows; one that is not on this Mac is greyed out,
@@ -110,13 +113,7 @@ struct TerminalSettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: agent.displayName).fontWeight(.medium)
                     .foregroundStyle(onThisMac ? Color.primary : Color.secondary)
-                if let skillFolder {
-                    pathBox(skillFolder.appendingPathComponent(AgentSkill.name))
-                } else {
-                    Text(verbatim: agent.displayPath)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                path(skillFolder.map { shown($0.appendingPathComponent(AgentSkill.name)) } ?? agent.displayPath)
             }
             Spacer()
             if skillFolder == nil {
