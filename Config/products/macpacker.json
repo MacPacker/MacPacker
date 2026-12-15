@@ -139,6 +139,35 @@
                 "cs": "Názvy komprimovaných složek končí u tečky"
             },
             "issues": ["481"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Column view compresses a folder into itself",
+                "zh-Hans": "分栏视图中文件夹被压缩到自身内部",
+                "fr": "La présentation par colonnes compresse un dossier dans lui-même",
+                "de": "Spaltendarstellung komprimiert Ordner in sich selbst",
+                "it": "La vista colonna comprime una cartella dentro sé stessa",
+                "ja": "カラム表示でフォルダが自身の中に圧縮される",
+                "fa": "Column View پوشه را درون خودش فشرده می‌کند",
+                "pl": "Widok kolumnowy kompresuje folder do jego wnętrza",
+                "pt-BR": "Visualização por colunas comprime a pasta nela mesma",
+                "ru": "В виде столбцов папка сжимается в саму себя",
+                "uk": "Перегляд стовпчиками стискає теку в саму себе",
+                "es-MX": "Visualización como columnas comprime la carpeta dentro de ella",
+                "ko": "계층 보기에서 폴더가 자기 자신 안에 압축됨",
+                "nl": "Kolomweergave comprimeert een map in zichzelf",
+                "tr": "Sütun Görüntüsü klasörü kendi içine sıkıştırıyor",
+                "vi": "Chế độ xem cột nén thư mục vào chính nó",
+                "ar": "عرض كعمود يضغط المجلد داخل نفسه",
+                "ca": "La visualització en columnes comprimeix la carpeta dins seu",
+                "el": "Η προβολή σε στήλες συμπιέζει τον φάκελο μέσα στον εαυτό του",
+                "nb": "Kolonnevisning komprimerer en mappe inn i seg selv",
+                "zh-TW": "直欄顯示方式下資料夾被壓縮到自身內部",
+                "hi": "कॉलम दृश्य फ़ोल्डर को उसी के अंदर कंप्रेस करता है",
+                "cs": "Sloupcové zobrazení komprimuje složku samu do sebe"
+            },
+            "issues": ["490"]
           }
         ]
       },

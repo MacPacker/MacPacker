@@ -213,5 +213,23 @@ extension AllCoreTests {
             let byFolder = Dictionary(uniqueKeysWithValues: requests.map { ($0.target.path, $0.files) })
             #expect(byFolder == ["/Users/me/Photos": [photos, more], "/Users/me/Documents": [docs]])
         }
+
+        /// Finder's `targetedURL()` is the folder Finder shows, and in column
+        /// view that is a selected folder itself: compressing it put the
+        /// archive inside it (#490).
+        @Test func aSelectedFolderIsCompressedNextToItself() {
+            let folder = URL(fileURLWithPath: "/Users/me/Desktop/TestFolder", isDirectory: true)
+            #expect(AppUrl.folder(containing: [folder])?.path == "/Users/me/Desktop")
+        }
+
+        /// List view selects across expanded folders: the innermost folder
+        /// holding every item, so one grant covers reading them all.
+        @Test func itemsFromSeveralFoldersShareTheFolderAroundThem() {
+            let selection = [
+                URL(fileURLWithPath: "/Users/me/Projects/App/notes.txt"),
+                URL(fileURLWithPath: "/Users/me/Projects/Site", isDirectory: true),
+            ]
+            #expect(AppUrl.folder(containing: selection)?.path == "/Users/me/Projects")
+        }
 }
 }

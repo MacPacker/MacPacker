@@ -148,6 +148,18 @@ public struct AppUrl: Equatable, Sendable {
             .map { AppUrl(action: .extractHere, files: $0.value, target: $0.key) }
     }
 
+    /// The target for a selection: the folder its items sit in, or the
+    /// innermost one holding them all, so one grant covers reading them and
+    /// writing next to them. Not Finder's `targetedURL()`, the folder Finder
+    /// shows: in column view that is a selected folder itself (#490).
+    public static func folder(containing selection: [URL]) -> URL? {
+        guard let first = selection.first else { return nil }
+        let shared = selection.reduce(first.deletingLastPathComponent().pathComponents) { shared, url in
+            Array(zip(shared, url.deletingLastPathComponent().pathComponents).prefix { $0 == $1 }.map(\.0))
+        }
+        return URL(fileURLWithPath: NSString.path(withComponents: shared), isDirectory: true)
+    }
+
     /// The archive's file name for this request: `base` as the compress rule
     /// builds it, plus the menu's moment when the dated entry sent it.
     public func archiveName(_ base: String, extension ext: String) -> String {
