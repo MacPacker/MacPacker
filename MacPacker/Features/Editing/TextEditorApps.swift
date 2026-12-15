@@ -35,6 +35,10 @@ enum TextEditorApps {
     /// The app's name as Finder shows it.
     static func name(of id: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
+        return name(at: url)
+    }
+
+    static func name(at url: URL) -> String {
         let name = FileManager.default.displayName(atPath: url.path)
         return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
