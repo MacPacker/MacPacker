@@ -564,6 +564,29 @@ extension AllCoreTests {
             }
         }
 
+        /// #493. Taken through file coordination (an `NSFilePromiseReceiver`
+        /// drop target), a dragged row's promise is asked for its queue on
+        /// file coordination's own queue by macOS 15. The answer checked for
+        /// the main actor there, and the app crashed. Apple's file promise
+        /// article says the file name may be asked off the main actor too.
+        /// In a process of its own: the crash would take every test.
+        @Test func aDraggedRowAnswersAppKitOffTheMainThread() async {
+            await #expect(processExitsWith: .success) {
+                let dragOut = await MainActor.run {
+                    ArchiveDragOut(state: ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip()))
+                }
+                await withCheckedContinuation { continuation in
+                    DispatchQueue(label: "file coordination").async {
+                        // as AppKit asks, by selector
+                        let provider = NSFilePromiseProvider()
+                        _ = dragOut.perform(NSSelectorFromString("filePromiseProvider:fileNameForType:"), with: provider, with: "public.data")
+                        _ = dragOut.perform(NSSelectorFromString("operationQueueForFilePromiseProvider:"), with: provider)
+                        continuation.resume()
+                    }
+                }
+            }
+        }
+
         /// #251 G2. No part of a row takes a file dragged over the list: the
         /// list does. A row's icon, an image view, took image and file drags
         /// of its own: over an icon the drag left the list, rows opened by
