@@ -10,6 +10,7 @@ import AppKit
 import ArchiveUI
 import Core
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ArchiveListView: NSViewControllerRepresentable {
     @EnvironmentObject var state: ArchiveState
@@ -50,9 +51,9 @@ struct ArchiveListView: NSViewControllerRepresentable {
         controller.applyColumnVisibility()
     }
 
-    /// The right-click menu, built anew each time it opens: Open, Edit with,
-    /// Quick Look, Extract, Delete, as 7-Zip and NanaZip offer them. The list has selected
-    /// the row clicked by then.
+    /// The right-click menu, built anew each time it opens: Open, Open with,
+    /// Edit with, Quick Look, Extract, Delete, as 7-Zip and NanaZip offer them.
+    /// The list has selected the row clicked by then.
     @MainActor
     final class ContextMenu: NSObject, NSMenuDelegate {
         weak var state: ArchiveState?
@@ -73,6 +74,18 @@ struct ArchiveListView: NSViewControllerRepresentable {
             open.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
             open.isEnabled = hasSelection
             add(open, to: menu)
+
+            // the app macOS opens this kind of file with, also for an archive
+            // Open opens in the window: a disk image mounts (#489)
+            if state.selectedItems.count == 1, let item = state.selectedItems.first, item.type == .file,
+               let app = Self.defaultApp(forFileNamed: item.name) {
+                let openWith = NSMenuItem(
+                    title: String(localized: .archiveBrowseOpenWith(TextEditorApps.name(at: app))),
+                    action: #selector(openSelectionWithDefaultApp(_:)), keyEquivalent: "")
+                openWith.image = NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: nil)
+                openWith.isEnabled = !state.isBusy
+                add(openWith, to: menu)
+            }
 
             let edit = NSMenuItem(
                 title: String(localized: .archiveBrowseEditWith(TextEditorApps.name(of: TextEditorApps.current))),
@@ -111,6 +124,18 @@ struct ArchiveListView: NSViewControllerRepresentable {
         @objc private func openSelection(_ sender: Any?) {
             guard let state, let item = state.selectedItems.first else { return }
             state.open(item: item)
+        }
+
+        @objc private func openSelectionWithDefaultApp(_ sender: Any?) {
+            guard let state, let item = state.selectedItems.first else { return }
+            state.openWithDefaultApp(item: item)
+        }
+
+        /// By the name's extension: an entry in an archive has no file to ask about.
+        private static func defaultApp(forFileNamed name: String) -> URL? {
+            let ext = (name as NSString).pathExtension
+            guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return nil }
+            return NSWorkspace.shared.urlForApplication(toOpen: type)
         }
 
         @objc private func editSelection(_ sender: Any?) {

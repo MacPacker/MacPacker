@@ -214,7 +214,8 @@ public class ArchiveState: ObservableObject {
     
     public var passwordProvider: ArchivePasswordUserProvider?
     public var folderAccessProvider: ArchiveFolderAccessUserProvider?
-    /// Hands a plain (non-archive) file to the system after extraction. The app
+    /// Hands a file to the system after extraction: a plain (non-archive) one
+    /// on Open, any on Open with. The app
     /// wires this to `NSWorkspace.shared.open`; the default is a no-op so Core
     /// carries no AppKit dependency and unit tests never launch an external app.
     public var openFileExternally: (URL) -> Void = { _ in }
@@ -1699,7 +1700,33 @@ extension ArchiveState {
         updateStatusText(nil)
         updateStatus(.done)
     }
-    
+
+    /// Open with: hands a copy of `item` to the app macOS opens its kind with,
+    /// also an archive the window would open itself. A disk image in a zip
+    /// mounts, a package installs (#489). The copy goes with the window's
+    /// other temporary files when it closes.
+    public func openWithDefaultApp(item: ArchiveItem) {
+        Task {
+            do {
+                try await openWithDefaultAppAsync(item: item)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    public func openWithDefaultAppAsync(item: ArchiveItem) async throws {
+        guard item.type == .file, !isBusy else { return }
+        isBusy = true
+        error = nil
+        updateStatusText(String(localized: "commonExtracting", defaultValue: "Extracting", bundle: .main))
+        defer {
+            isBusy = false
+            updateStatusText(nil)
+        }
+        try await openFile(item, navigating: true, inDefaultApp: true)
+    }
+
     /// Opens the parent of the current view
     public func openParent() {
         updateStatus(.processing)
@@ -1820,12 +1847,14 @@ extension ArchiveState {
     ///     opens it in place below its row.
     ///   - asking: off for the open on hover, which asks for no password
     ///   - password: the archive's own, known already
+    ///   - inDefaultApp: Open with: an archive goes to its app too
     private func openFile(
         _ item: ArchiveItem,
         navigating: Bool,
         asking: Bool = true,
         cancel: ExtractionCancelFlag? = nil,
-        password: String? = nil
+        password: String? = nil,
+        inDefaultApp: Bool = false
     ) async throws {
         // We check by extension here because we don't want to end up
         // opening files like .xlsx as an archive. An Excel file (or any
@@ -1837,7 +1866,8 @@ extension ArchiveState {
         //
         // TODO: Add the possibility via right click menu in MacPacker
         //       to open the file as archive instead.
-        let archiveType = { [self] (url: URL) in
+        let archiveType = { [self] (url: URL) -> String? in
+            if inDefaultApp { return nil }
             let detected = url.pathExtension.isEmpty
                 ? archiveTypeDetector.detect(for: url, considerComposition: true)
                 : archiveTypeDetector.detectByExtension(for: url, considerComposition: true)

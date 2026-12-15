@@ -22,6 +22,36 @@
         "version": "1.5.0",
         "items": [
           {
+            "type": "feat",
+            "highlight": true,
+            "title": {
+                "en": "Open any file in an archive with its default app",
+                "zh-Hans": "用默认App打开压缩包中的任意文件",
+                "fr": "Ouvrir tout fichier d’une archive avec son app par défaut",
+                "de": "Jede Datei im Archiv mit ihrer Standard-App öffnen",
+                "it": "Aprire qualsiasi file di un archivio con la sua app di default",
+                "ja": "アーカイブ内のどのファイルもデフォルトのアプリで開く",
+                "fa": "باز کردن هر فایل آرشیو با برنامهٔ پیش‌فرض آن",
+                "pl": "Otwieranie dowolnego pliku w archiwum w domyślnej aplikacji",
+                "pt-BR": "Abrir qualquer arquivo de um arquivo compactado com o app padrão",
+                "ru": "Открытие любого файла архива в приложении по умолчанию",
+                "uk": "Відкриття будь-якого файлу архіву в типовій програмі",
+                "es-MX": "Abrir cualquier archivo de un archivo comprimido con su app predeterminada",
+                "ko": "압축 파일 속 모든 파일을 기본 앱으로 열기",
+                "nl": "Elk bestand in een archief openen met de standaardapp",
+                "tr": "Arşivdeki herhangi bir dosyayı saptanmış uygulamasıyla açma",
+                "vi": "Mở bất kỳ tệp nào trong tệp nén bằng ứng dụng mặc định",
+                "ar": "فتح أي ملف في الأرشيف بتطبيقه الافتراضي",
+                "ca": "Obre qualsevol fitxer d’un arxiu amb la seva app per omissió",
+                "el": "Άνοιγμα οποιουδήποτε αρχείου σε συμπιεσμένο αρχείο με την προεπιλεγμένη εφαρμογή του",
+                "nb": "Åpne hvilken som helst fil i et arkiv med standardappen",
+                "zh-TW": "用預設App打開壓縮檔中的任何檔案",
+                "hi": "आर्काइव की कोई भी फ़ाइल डिफ़ॉल्ट ऐप में खोलें",
+                "cs": "Otevření libovolného souboru v archivu ve výchozí aplikaci"
+            },
+            "issues": ["489"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",
