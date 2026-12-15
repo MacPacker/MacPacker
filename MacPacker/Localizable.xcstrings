@@ -1584,6 +1584,18 @@
         }
       }
     },
+    "archiveBrowseOpenWith": {
+      "comment": "Context menu of a file in the archive window, worded like “Edit with %@” in the same menu: hands a copy of the file to the app macOS opens it with, also a file MacPacker would open itself, such as a disk image or an installer package in a zip. %@ is that app's name as Finder shows it, e.g. DiskImageMounter, Installer or Archive Utility. The copy is deleted when the window closes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open with %@"
+          }
+        }
+      }
+    },
     "archiveBrowseQuickLook": {
       "comment": "Context menu: preview the clicked item",
       "extractionState": "manual",
