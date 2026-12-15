@@ -14,7 +14,7 @@ import Foundation
 
 struct Skill: ParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Install the macpacker skill for AI agents (Claude Code, Codex, Cursor, …).",
+        abstract: "Install the macpacker skill for AI agents (Claude Code, Codex, Grok Build, …).",
         subcommands: [Install.self, Uninstall.self, Show.self],
         defaultSubcommand: Show.self)
 
@@ -45,7 +45,7 @@ struct Skill: ParsableCommand {
 
     struct Install: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Write the skill into the agents' skills folders (default: every agent found on this Mac).")
-        @Option(name: .customLong("agent"), help: ArgumentHelp("general, claude, codex, cursor or all. Repeatable.", valueName: "agent"))
+        @Option(name: .customLong("agent"), help: ArgumentHelp("general (~/.agents/skills: Codex, Grok Build and most others), claude or all. Repeatable.", valueName: "agent"))
         var agents: [String] = []
         @Option(help: ArgumentHelp("Any other skills folder.", valueName: "folder")) var path: String?
 
@@ -60,7 +60,7 @@ struct Skill: ParsableCommand {
 
     struct Uninstall: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Remove the skill from the agents' skills folders (default: all).")
-        @Option(name: .customLong("agent"), help: ArgumentHelp("general, claude, codex, cursor or all. Repeatable.", valueName: "agent"))
+        @Option(name: .customLong("agent"), help: ArgumentHelp("general (~/.agents/skills: Codex, Grok Build and most others), claude or all. Repeatable.", valueName: "agent"))
         var agents: [String] = ["all"]
         @Option(help: ArgumentHelp("Any other skills folder.", valueName: "folder")) var path: String?
 

@@ -496,19 +496,30 @@ struct SkillCommandTests {
         let claude = cli.home.appending(path: ".claude/skills/macpacker/SKILL.md")
         #expect(try String(contentsOf: general, encoding: .utf8) == skill.out)
         #expect(FileManager.default.fileExists(atPath: claude.path))
-        #expect(!FileManager.default.fileExists(atPath: cli.home.appending(path: ".cursor").path))
 
-        #expect(try cli.run("skill", "install", "--agent", "cursor").code == 0)
-        #expect(FileManager.default.fileExists(atPath: cli.home.appending(path: ".cursor/skills/macpacker/SKILL.md").path))
         #expect(try cli.run("skill", "install", "--path", "custom").code == 0)
         #expect(cli.exists("custom/macpacker/SKILL.md"))
-        #expect(try cli.run("skill", "install", "--agent", "bogus").code == 7)
+        // Codex and Grok Build (formerly Cursor) read the shared folder: no
+        // names of their own
+        for unknown in ["codex", "cursor", "bogus"] {
+            #expect(try cli.run("skill", "install", "--agent", unknown).code == 7, "\(unknown)")
+        }
 
         #expect(try cli.run("skill", "uninstall").code == 0)
         #expect(!FileManager.default.fileExists(atPath: general.deletingLastPathComponent().path))
         #expect(!FileManager.default.fileExists(atPath: claude.deletingLastPathComponent().path))
         #expect(try cli.run("skill", "uninstall", "--path", "custom").code == 0)
         #expect(!cli.exists("custom/macpacker"))
+    }
+
+    /// A named agent gets the skill even where it is not found, and only it.
+    @Test func aNamedAgentIsInstalledWhereItIsNotFound() throws {
+        let cli = try CLI()
+        #expect(!FileManager.default.fileExists(atPath: cli.home.appending(path: ".claude").path))
+        let installed = try cli.run("skill", "install", "--agent", "claude")
+        #expect(installed.code == 0, "\(installed.err)")
+        #expect(FileManager.default.fileExists(atPath: cli.home.appending(path: ".claude/skills/macpacker/SKILL.md").path))
+        #expect(!FileManager.default.fileExists(atPath: cli.home.appending(path: ".agents").path))
     }
 
     /// Most Macs match names without case: a project folder `MacPacker` in a

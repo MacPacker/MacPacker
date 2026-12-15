@@ -3,8 +3,9 @@
 //  MacPacker
 //
 //  Puts the bundled agent skill (MacPackerSkill.md) into an AI agent's skills
-//  folder as `<skills>/macpacker/SKILL.md`, so Claude Code, Codex, Cursor and
-//  agents reading the shared `~/.agents/skills` know the `macpacker` command.
+//  folder as `<skills>/macpacker/SKILL.md`, so Claude Code and the agents
+//  reading the shared `~/.agents/skills` (Codex, Grok Build, …) know the
+//  `macpacker` command.
 //
 //  One row per agent, each with the folder that agent reads, so nobody has to
 //  know where it lives. Sandboxed like the CLI install: the folder panel opens

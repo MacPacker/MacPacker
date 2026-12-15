@@ -12,11 +12,13 @@ import Foundation
 
 /// An AI agent whose skills folder MacPacker knows.
 public enum AgentSkillAgent: String, CaseIterable, Identifiable, Sendable {
-    /// The shared folder of the open skills format; `npx skills -g` installs here.
+    /// The shared folder of the open skills format; `npx skills -g` installs
+    /// here. Codex reads it (its own `~/.codex/skills` is deprecated), and so
+    /// do both parts of Grok Build, formerly Cursor, whose `~/.cursor/skills`
+    /// only its desktop app reads.
     case general
+    /// Reads only its own folder.
     case claude
-    case codex
-    case cursor
 
     public var id: String { rawValue }
 
@@ -25,8 +27,6 @@ public enum AgentSkillAgent: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general: "General agents"
         case .claude: "Claude Code"
-        case .codex: "Codex"
-        case .cursor: "Cursor"
         }
     }
 
@@ -35,8 +35,6 @@ public enum AgentSkillAgent: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general: ".agents/skills"
         case .claude: ".claude/skills"
-        case .codex: ".codex/skills"
-        case .cursor: ".cursor/skills"
         }
     }
 
@@ -44,9 +42,9 @@ public enum AgentSkillAgent: String, CaseIterable, Identifiable, Sendable {
         home.appendingPathComponent(skillsPath, isDirectory: true)
     }
 
-    /// Whether the agent is on this Mac: each makes its own folder in the home
-    /// folder (~/.claude, ~/.codex, ~/.cursor) when it first runs. The shared
-    /// ~/.agents is no one agent's, so `general` always is.
+    /// Whether the agent is on this Mac: Claude Code makes ~/.claude when it
+    /// first runs. The shared ~/.agents is no one agent's, so `general`
+    /// always is.
     public func isInstalled(home: URL) -> Bool {
         self == .general
             || FileManager.default.fileExists(atPath: skillsFolder(home: home).deletingLastPathComponent().path)

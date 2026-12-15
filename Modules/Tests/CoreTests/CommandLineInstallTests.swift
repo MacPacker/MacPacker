@@ -87,15 +87,15 @@ extension AllCoreTests {
         @Test func aChosenFolderAboveTheAgentsMeansTheAgentsFolder() throws {
             let home = try makeFolder()
             defer { try? FileManager.default.removeItem(at: home) }
-            let skills = AgentSkillAgent.cursor.skillsFolder(home: home)
-            let chosen = [home, home.appending(component: ".cursor"), skills]
+            let skills = AgentSkillAgent.claude.skillsFolder(home: home)
+            let chosen = [home, home.appending(component: ".claude"), skills]
             for folder in chosen {
-                let resolved = AgentSkill.skillsFolder(for: .cursor, chosen: folder, home: home)
+                let resolved = AgentSkill.skillsFolder(for: .claude, chosen: folder, home: home)
                 #expect(resolved?.standardizedFileURL.path == skills.resolvingSymlinksInPath().standardizedFileURL.path, "\(folder.path)")
             }
-            for folder in [home.appending(component: "Documents"), home.appending(component: ".claude"),
+            for folder in [home.appending(component: "Documents"), home.appending(component: ".agents"),
                            skills.appending(component: "macpacker"), home.deletingLastPathComponent()] {
-                #expect(AgentSkill.skillsFolder(for: .cursor, chosen: folder, home: home) == nil, "\(folder.path)")
+                #expect(AgentSkill.skillsFolder(for: .claude, chosen: folder, home: home) == nil, "\(folder.path)")
             }
         }
 
@@ -122,8 +122,11 @@ extension AllCoreTests {
             #expect(shown == ["~/.claude/skills/macpacker", "/Users/admin2/.claude/skills", "/opt/homebrew/bin/macpacker"])
         }
 
+        /// Codex and Grok Build (formerly Cursor) read the shared folder; a
+        /// folder of their own would be Codex's deprecated one or one only
+        /// Grok Build's desktop app reads.
         @Test func theAgentsAreTheFoldersTheyRead() {
-            #expect(AgentSkillAgent.allCases.map(\.skillsPath) == [".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills"])
+            #expect(AgentSkillAgent.allCases.map(\.skillsPath) == [".agents/skills", ".claude/skills"])
         }
 
         /// An agent is on this Mac once its own folder is, skills folder or

@@ -35239,7 +35239,7 @@
       }
     },
     "terminalAgentGeneral": {
-      "comment": "Name of the row for the shared skills folder (~/.agents/skills) that several AI agents read.",
+      "comment": "Name of the row for the shared skills folder (~/.agents/skills) that most AI agents read, Codex and Grok Build among them; Claude Code has a row of its own.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -35251,7 +35251,7 @@
       }
     },
     "terminalAgentSkill": {
-      "comment": "Label of the settings section that installs the macpacker skill for AI coding agents (Claude Code, Codex, Cursor). Agent skills are files that teach an AI agent a tool.",
+      "comment": "Label of the settings section that installs the macpacker skill for AI coding agents (Claude Code, Codex, Grok Build). Agent skills are files that teach an AI agent a tool.",
       "extractionState": "manual",
       "localizations": {
         "en": {
