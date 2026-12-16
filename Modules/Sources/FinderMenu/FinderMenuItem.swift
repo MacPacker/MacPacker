@@ -44,17 +44,19 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
     case compressForWindows
     /// Straight to `<name>.7z`, no questions.
     case compressTo7z
+    /// Ask for name, place, format and password, then compress there (#382).
+    case compressToChosenFile
     /// One zip per selected item.
     case compressEachSeparately
     /// A zip of what is inside a folder, without the folder itself.
     case compressFolderContents
 
-    /// A lean default: extracting in place or to a chosen folder, and zip —
-    /// plain and dated. Everything else is opt-in, the way 7-Zip and NanaZip
-    /// let users grow their menu.
+    /// A lean default: extracting in place or to a chosen folder, and
+    /// compressing to zip — plain and dated — or to a chosen file. Everything
+    /// else is opt-in, the way 7-Zip and NanaZip let users grow their menu.
     public var isEnabledByDefault: Bool {
         switch self {
-        case .extractHere, .extractToChosenFolder, .compressToZip, .compressToDatedZip:
+        case .extractHere, .extractToChosenFolder, .compressToZip, .compressToDatedZip, .compressToChosenFile:
             true
         case .open, .extractToFolder, .testArchive, .addToArchive, .compressForWindows, .compressTo7z,
              .compressEachSeparately, .compressFolderContents:
@@ -74,7 +76,8 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
             files + folders > 1
         case .compressFolderContents:
             files == 0 && folders == 1
-        case .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z:
+        case .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
+             .compressToChosenFile:
             true
         }
     }
@@ -85,7 +88,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive:
             true
         case .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
-             .compressEachSeparately, .compressFolderContents:
+             .compressToChosenFile, .compressEachSeparately, .compressFolderContents:
             false
         }
     }
@@ -107,6 +110,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .testArchive: .test
         case .addToArchive: .addToArchive
         case .compressToZip, .compressToDatedZip, .compressTo7z: .compress
+        case .compressToChosenFile: .compressTo
         case .compressForWindows: .compressForWindows
         case .compressEachSeparately: .compressEach
         case .compressFolderContents: .compressContents
@@ -114,13 +118,15 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
     }
 
     /// Extension of the archive the item produces, `nil` when it does not
-    /// produce one directly. The writer picks the format from it.
+    /// produce one directly or the user picks it. The writer picks the
+    /// format from it.
     public var archiveExtension: String? {
         switch self {
         case .compressToZip, .compressToDatedZip, .compressForWindows, .compressEachSeparately,
              .compressFolderContents: "zip"
         case .compressTo7z: "7z"
-        case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .addToArchive: nil
+        case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .addToArchive,
+             .compressToChosenFile: nil
         }
     }
 

@@ -228,6 +228,7 @@ class FinderSync: FIFinderSync {
         case .compressToDatedZip: #selector(compressToDatedZip(_:))
         case .compressForWindows: #selector(compressForWindows(_:))
         case .compressTo7z: #selector(compressTo7z(_:))
+        case .compressToChosenFile: #selector(compressToChosenFile(_:))
         case .compressEachSeparately: #selector(compressEachSeparately(_:))
         case .compressFolderContents: #selector(compressFolderContents(_:))
         }
@@ -265,6 +266,9 @@ class FinderSync: FIFinderSync {
         case .compressForWindows:
             let name = compressedArchiveName(for: allItems, pathExtension: item.archiveExtension ?? "zip")
             return String(localized: .commonCompressToForWindows(name))
+
+        case .compressToChosenFile:
+            return String(localized: .settingsCompressToChosenFile)
 
         case .compressEachSeparately:
             return String(localized: .settingsCompressEachItemSeparately)
@@ -376,6 +380,11 @@ class FinderSync: FIFinderSync {
     @objc func compressTo7z(_ sender: Any?) {
         log.notice("Finder menu: Compress to 7z")
         communicateWithMainApp(item: .compressTo7z)
+    }
+
+    @objc func compressToChosenFile(_ sender: Any?) {
+        log.notice("Finder menu: Compress To…")
+        communicateWithMainApp(item: .compressToChosenFile)
     }
 
     @objc func extractToChosenFolder(_ sender: Any?) {

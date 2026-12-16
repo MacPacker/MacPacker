@@ -29,7 +29,7 @@ extension AllCoreTests {
 
         /// A window to work in, or a question to answer first, needs the app
         /// in front.
-        @Test(arguments: [AppUrlAction.open, .addToArchive, .extractTo])
+        @Test(arguments: [AppUrlAction.open, .addToArchive, .extractTo, .compressTo])
         func whatOpensAWindowBringsTheAppToTheFront(action: AppUrlAction) {
             #expect(action.bringsAppToFront)
         }
@@ -192,7 +192,7 @@ extension AllCoreTests {
 
             // nothing that does not extract gets a say either
             for action in [AppUrlAction.open, .test, .compress, .compressForWindows, .compressEach, .compressContents,
-                           .addToArchive] {
+                           .addToArchive, .compressTo] {
                 #expect(!action.honorsSmartExtraction, "\(action) does not extract")
             }
         }

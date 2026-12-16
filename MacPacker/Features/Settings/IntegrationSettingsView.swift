@@ -145,6 +145,8 @@ private struct FinderMenuItemToggle: View {
             Text(.settingsCompressTo7Z)
         case .extractToChosenFolder:
             Text(.settingsExtractToChosenFolder)
+        case .compressToChosenFile:
+            Text(.settingsCompressToChosenFile)
         case .testArchive:
             Text(.commonTestArchive)
         case .compressToDatedZip:

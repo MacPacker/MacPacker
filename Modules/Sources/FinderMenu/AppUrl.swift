@@ -20,6 +20,8 @@ public enum AppUrlAction: String, Sendable {
     case compressEach
     case compressContents
     case addToArchive
+    /// Asks for the archive's name, place and options, then compresses there.
+    case compressTo
 }
 
 public extension AppUrlAction {
@@ -37,7 +39,7 @@ public extension AppUrlAction {
         case .extractHere, .extractTo:
             true
         case .extractToFolder, .open, .test, .compress, .compressForWindows, .compressEach,
-             .compressContents, .addToArchive:
+             .compressContents, .addToArchive, .compressTo:
             false
         }
     }
@@ -50,7 +52,7 @@ public extension AppUrlAction {
     /// focus from the click to the result (#279).
     var bringsAppToFront: Bool {
         switch self {
-        case .open, .addToArchive, .extractTo:
+        case .open, .addToArchive, .extractTo, .compressTo:
             true
         case .extractHere, .extractToFolder, .test, .compress, .compressForWindows, .compressEach,
              .compressContents:

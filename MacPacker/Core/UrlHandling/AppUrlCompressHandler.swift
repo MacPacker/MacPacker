@@ -21,7 +21,8 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "url")
 /// There is no window to show it in, so it goes to the progress window: that
 /// comes up once the compress takes long enough, can cancel it, and stays up
 /// to say why it failed.
-/// - Returns: whether the archive was written.
+/// - Returns: the archive written, its first volume when split; `nil` when
+///   none was.
 @MainActor
 private func writeArchive(
     _ items: [URL],
@@ -29,19 +30,24 @@ private func writeArchive(
     options: CompressionOptions? = nil,
     catalog: ArchiveTypeCatalog,
     engineSelector: ArchiveEngineSelectorProtocol
-) async -> Bool {
+) async -> URL? {
     log.notice("Compressing \(items.count) item(s) to \(destination.lastPathComponent)")
     let state = ArchiveState(catalog: catalog, engineSelector: engineSelector)
+    // A save that hits a permission error asks for the folder and retries
+    // once: the volumes of a split go beside the file a save panel granted.
+    state.folderAccessProvider = { await FolderAccessStore.shared.ensureAccess(forFileIn: $0) }
     guard await state.compress(items, to: destination, options: options, showingProgress: true) else {
         if let error = state.error {
             log.error("Compress failed", context: ["error": error])
         } else {
             log.notice("Compress cancelled", context: ["file": destination.lastPathComponent])
         }
-        return false
+        return nil
     }
-    log.notice("Compress done", context: ["file": destination.lastPathComponent])
-    return true
+    // what the save reopened: the first volume, when it was split
+    let written = state.url ?? destination
+    log.notice("Compress done", context: ["file": written.lastPathComponent])
+    return written
 }
 
 /// Finder actions "Compress to <name>.zip" and ".7z", optionally with the
@@ -74,9 +80,48 @@ class AppUrlCompressHandler: AppUrlHandler {
         // For Windows, Mac-specific data stays out whatever the setting says.
         let options = appUrl.action == .compressForWindows
             ? CompressionOptions(format: .zip, excludeMacData: true) : nil
-        if await writeArchive(appUrl.files, to: dest, options: options,
-                              catalog: self.catalog, engineSelector: self.engineSelector) {
-            NSWorkspace.shared.activateFileViewerSelecting([dest])
+        if let written = await writeArchive(appUrl.files, to: dest, options: options,
+                                            catalog: self.catalog, engineSelector: self.engineSelector) {
+            NSWorkspace.shared.activateFileViewerSelecting([written])
+        }
+    }
+}
+
+/// Finder action "Compress To…": the save panel for the selection — name,
+/// place, format, and the password behind Options… — then writes it as
+/// "Compress to" does, without a window (#382).
+class AppUrlCompressToChosenFileHandler: AppUrlHandler {
+    private let catalog: ArchiveTypeCatalog
+    private let engineSelector: ArchiveEngineSelectorProtocol
+
+    init(catalog: ArchiveTypeCatalog, engineSelector: ArchiveEngineSelectorProtocol) {
+        self.catalog = catalog
+        self.engineSelector = engineSelector
+    }
+
+    func handle(appUrl: AppUrl, archiveWindowManager: ArchiveWindowManager) async {
+        log.notice("Compress-to handler: \(appUrl.files.count) item(s)")
+
+        // the selection is read from its folder, wherever the archive goes
+        guard await FolderAccessStore.shared.ensureAccess(forFolder: appUrl.target) else {
+            log.error("No access to \(appUrl.target.lastPathComponent) — cannot compress")
+            return
+        }
+        // A free name, as "Compress to" picks: x.zip selected must not offer
+        // to replace itself.
+        let options = ArchiveSaveOptions()
+        let name = CompressDestination.unique(
+            named: CompressDestination.name(files: appUrl.files, target: appUrl.target, ext: options.format.rawValue),
+            in: appUrl.target
+        ).lastPathComponent
+        NSApp.activate(ignoringOtherApps: true)
+        guard let picked = await ArchiveSavePanel.ask(options: options, name: name, in: appUrl.target) else {
+            log.notice("Compress-to cancelled")
+            return
+        }
+        if let written = await writeArchive(appUrl.files, to: picked.url, options: picked.options,
+                                            catalog: self.catalog, engineSelector: self.engineSelector) {
+            NSWorkspace.shared.activateFileViewerSelecting([written])
         }
     }
 }
@@ -105,8 +150,8 @@ class AppUrlCompressEachHandler: AppUrlHandler {
                 named: CompressDestination.name(files: [item], target: appUrl.target),
                 in: appUrl.target
             )
-            if await writeArchive([item], to: dest, catalog: self.catalog, engineSelector: self.engineSelector) {
-                written.append(dest)
+            if let archive = await writeArchive([item], to: dest, catalog: self.catalog, engineSelector: self.engineSelector) {
+                written.append(archive)
             }
         }
         if !written.isEmpty {
@@ -153,8 +198,8 @@ class AppUrlCompressContentsHandler: AppUrlHandler {
             named: CompressDestination.name(files: [folder], target: appUrl.target),
             in: appUrl.target
         )
-        if await writeArchive(contents, to: dest, catalog: self.catalog, engineSelector: self.engineSelector) {
-            NSWorkspace.shared.activateFileViewerSelecting([dest])
+        if let written = await writeArchive(contents, to: dest, catalog: self.catalog, engineSelector: self.engineSelector) {
+            NSWorkspace.shared.activateFileViewerSelecting([written])
         }
     }
 }
