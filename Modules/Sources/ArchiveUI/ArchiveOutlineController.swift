@@ -994,7 +994,9 @@ final class ArchiveDragOut: NSObject, NSFilePromiseProviderDelegate, @unchecked 
         self.state = state
     }
 
-    func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, fileNameForType fileType: String) -> String {
+    /// `nonisolated`, as the queue below: Apple's file promise article says
+    /// AppKit may ask for either off the main actor.
+    nonisolated func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, fileNameForType fileType: String) -> String {
         (filePromiseProvider.userInfo as? ArchiveItem)?.name ?? "unknown"
     }
 
@@ -1020,7 +1022,9 @@ final class ArchiveDragOut: NSObject, NSFilePromiseProviderDelegate, @unchecked 
         }
     }
 
-    func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue {
+    /// `nonisolated`: the SDK marks this for the main actor, so it would be
+    /// checked for it, but macOS 15 asks from file coordination's queue (#493).
+    nonisolated func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue {
         queue
     }
 

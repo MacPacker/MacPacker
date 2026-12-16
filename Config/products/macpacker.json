@@ -173,6 +173,35 @@
           {
             "type": "fix",
             "title": {
+                "en": "Dragging a file out of an archive could crash",
+                "zh-Hans": "从压缩包中拖出文件可能导致应用程序崩溃",
+                "fr": "Glisser un fichier hors d’une archive pouvait faire planter l’application",
+                "de": "Datei aus einem Archiv ziehen konnte die App abstürzen lassen",
+                "it": "Trascinare un file fuori da un archivio poteva mandare in crash l’applicazione",
+                "ja": "アーカイブからファイルをドラッグで取り出すとアプリがクラッシュすることがある",
+                "fa": "بیرون کشیدن فایل از آرشیو ممکن بود باعث از کار افتادن برنامه شود",
+                "pl": "Przeciąganie pliku z archiwum mogło powodować awarię aplikacji",
+                "pt-BR": "Arrastar um arquivo para fora podia fazer o aplicativo falhar",
+                "ru": "Перетаскивание файла из архива могло вызвать сбой приложения",
+                "uk": "Перетягування файлу з архіву могло спричинити збій застосунку",
+                "es-MX": "Arrastrar un archivo afuera podía hacer fallar la aplicación",
+                "ko": "파일을 압축 파일 밖으로 드래그하면 앱이 충돌할 수 있었음",
+                "nl": "Een bestand uit een archief slepen kon de app laten crashen",
+                "tr": "Bir dosyayı arşivden dışarı sürüklemek uygulamayı çökertebiliyordu",
+                "vi": "Kéo tệp ra khỏi tệp nén có thể làm ứng dụng gặp sự cố",
+                "ar": "سحب ملف من الأرشيف قد يؤدي إلى تعطّل التطبيق",
+                "ca": "Arrossegar un fitxer fora d’un arxiu podia fer fallar l’app",
+                "el": "Το σύρσιμο αρχείου προς τα έξω μπορούσε να ρίξει την εφαρμογή",
+                "nb": "Å dra en fil ut av et arkiv kunne krasje appen",
+                "zh-TW": "從壓縮檔拖出檔案時 App 可能當機",
+                "hi": "आर्काइव से फ़ाइल बाहर ड्रैग करने पर ऐप क्रैश हो सकता था",
+                "cs": "Při přetažení souboru z archivu mohla aplikace spadnout"
+            },
+            "issues": ["493"]
+          },
+          {
+            "type": "fix",
+            "title": {
                 "en": "Column view compresses a folder into itself",
                 "zh-Hans": "分栏视图中文件夹被压缩到自身内部",
                 "fr": "La présentation par colonnes compresse un dossier dans lui-même",
