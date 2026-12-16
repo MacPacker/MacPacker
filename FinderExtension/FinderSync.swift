@@ -284,8 +284,7 @@ class FinderSync: FIFinderSync {
             let isFolder = values?.isDirectory == true && values?.isPackage != true
             return (isFolder ? name : (name as NSString).deletingPathExtension) + "." + pathExtension
         }
-        let target = FIFinderSyncController.default().targetedURL()
-        return (target?.lastPathComponent ?? "Archive") + "." + pathExtension
+        return (AppUrl.folder(containing: items)?.lastPathComponent ?? "Archive") + "." + pathExtension
     }
 
     
@@ -314,12 +313,8 @@ class FinderSync: FIFinderSync {
             return
         }
         let items = item.items(from: selection, isDirectory: isDirectory)
-        guard !items.isEmpty else {
+        guard let target = AppUrl.folder(containing: items) else {
             log.error("Nothing in the selection for action '\(action)'")
-            return
-        }
-        guard let target = FIFinderSyncController.default().targetedURL() else {
-            log.error("No targeted folder for action '\(action)'")
             return
         }
 

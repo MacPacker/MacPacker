@@ -48,11 +48,9 @@ public final class FinderServices: NSObject {
         pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    /// The Finder extension sends the folder Finder shows as the target. A
-    /// service gets the selection only: its first item's folder is the one
-    /// shown, unless Finder shows search results.
+    /// The target the Finder extension sends: the folder the selection sits in.
     private static func request(_ action: AppUrlAction, for selection: [URL]) -> [AppUrl] {
-        guard let folder = selection.first?.deletingLastPathComponent() else { return [] }
+        guard let folder = AppUrl.folder(containing: selection) else { return [] }
         return [AppUrl(action: action, files: selection, target: folder)]
     }
 }
