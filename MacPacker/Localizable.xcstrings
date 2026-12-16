@@ -27438,6 +27438,18 @@
         }
       }
     },
+    "settingsCompressToChosenFile": {
+      "comment": "Finder context menu entry, also in the settings list: asks for the archive's name, place, format and password, then compresses the selection there. Counterpart of \"Extract To…\" (settingsExtractToChosenFolder).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compress To…"
+          }
+        }
+      }
+    },
     "settingsCompressToZip": {
       "comment": "Context menu entry in the settings list: compresses the selection straight to a zip file",
       "extractionState": "manual",

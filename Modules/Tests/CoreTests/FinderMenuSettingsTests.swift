@@ -64,7 +64,7 @@ extension AllCoreTests {
         @Test("The default menu is the lean set")
         func defaultSetIsLean() {
             #expect(FinderMenuSettings.visibleItems(files: 1, folders: 0, in: scratchDefaults()) == [
-                .extractHere, .extractToChosenFolder, .compressToZip, .compressToDatedZip
+                .extractHere, .extractToChosenFolder, .compressToZip, .compressToDatedZip, .compressToChosenFile
             ])
         }
 
@@ -87,7 +87,7 @@ extension AllCoreTests {
         func singleFolder() {
             #expect(FinderMenuSettings.visibleItems(files: 0, folders: 1, in: everythingOn()) == [
                 .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
-                .compressFolderContents
+                .compressToChosenFile, .compressFolderContents
             ])
         }
 
@@ -151,7 +151,7 @@ extension AllCoreTests {
                 #expect(item.items(from: selection, isDirectory: isDirectory) == [archive, other])
             }
             for item in [FinderMenuItem.addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows,
-                         .compressTo7z, .compressEachSeparately] {
+                         .compressTo7z, .compressToChosenFile, .compressEachSeparately] {
                 #expect(item.items(from: selection, isDirectory: isDirectory) == selection)
             }
         }
@@ -162,9 +162,31 @@ extension AllCoreTests {
             #expect(FinderMenuItem.compressToDatedZip.archiveExtension == "zip")
             #expect(FinderMenuItem.compressForWindows.archiveExtension == "zip")
             #expect(FinderMenuItem.compressTo7z.archiveExtension == "7z")
-            for item in [FinderMenuItem.open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .addToArchive] {
+            // Compress To… writes whatever format its panel picks
+            for item in [FinderMenuItem.open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive,
+                         .addToArchive, .compressToChosenFile] {
                 #expect(item.archiveExtension == nil)
             }
+        }
+
+        /// #382: Extract To…'s counterpart, on by default like it, for any
+        /// selection. It names no format: the save panel asks for it, with
+        /// the name, the place and the password.
+        @Test func compressToChosenFileAsksTheAppForEverySelection() throws {
+            let item = FinderMenuItem.compressToChosenFile
+            #expect(item.isEnabledByDefault)
+            #expect(item.applies(toFiles: 1, folders: 0))
+            #expect(item.applies(toFiles: 0, folders: 1))
+            #expect(item.applies(toFiles: 2, folders: 3))
+            #expect(item.action == .compressTo)
+
+            let request = AppUrl(
+                action: item.action,
+                files: [URL(fileURLWithPath: "/Users/me/photos"), URL(fileURLWithPath: "/Users/me/a.txt")],
+                target: URL(fileURLWithPath: "/Users/me"),
+                format: item.archiveExtension)
+            let url = try #require(request.url(scheme: "app.macpacker"))
+            #expect(try AppUrl(url: url, scheme: "app.macpacker") == request)
         }
 
         /// Test Archive is there for whoever wants it, as in Bandizip and

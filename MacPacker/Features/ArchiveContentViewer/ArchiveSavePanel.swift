@@ -509,12 +509,41 @@ enum ArchiveSavePanel {
         if let own = state.url.flatMap({ ArchiveSaveOptions.Format(rawValue: $0.pathExtension.lowercased()) }) {
             options.format = own
         }
+        // Save As opens where the archive is, as documents do
+        run(options: options,
+            name: state.name ?? String(localized: .commonNewArchive),
+            in: state.url?.deletingLastPathComponent(),
+            window: window) { picked in
+            onSave?(picked.flatMap { state.save(to: $0.url, options: $0.options) })
+        }
+    }
 
+    /// Finder's Compress To… (#382): the panel for files no window holds.
+    /// - Returns: where and how to write them, `nil` when it is cancelled
+    static func ask(
+        options: ArchiveSaveOptions,
+        name: String,
+        in folder: URL
+    ) async -> (url: URL, options: CompressionOptions)? {
+        await withCheckedContinuation { continuation in
+            run(options: options, name: name, in: folder, window: nil) { continuation.resume(returning: $0) }
+        }
+    }
+
+    /// The panel, starting at `name` with the extension of `options.format`.
+    /// `done` gets where and how to write, or `nil` for Cancel; what was
+    /// picked is remembered for the next save.
+    private static func run(
+        options: ArchiveSaveOptions,
+        name: String,
+        in folder: URL?,
+        window: NSWindow?,
+        done: @escaping ((url: URL, options: CompressionOptions)?) -> Void
+    ) {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         panel.title = String(localized: .commonNewArchive)
-        // Save As opens where the archive is, as documents do
-        panel.directoryURL = state.url?.deletingLastPathComponent()
+        panel.directoryURL = folder
 
         // The name keeps its base and takes the format's extension; the panel
         // then holds the name to it, so a zip is never written as x.7z.
@@ -522,8 +551,7 @@ enum ArchiveSavePanel {
             panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .data]
             panel.nameFieldStringValue = base + "." + format.rawValue
         }
-        let baseName = state.name ?? String(localized: .commonNewArchive)
-        useFormat(options.format, (baseName as NSString).deletingPathExtension)
+        useFormat(options.format, (name as NSString).deletingPathExtension)
 
         let accessory = NSHostingView(rootView: ArchiveSavePanelAccessoryView(
             options: options,
@@ -544,12 +572,11 @@ enum ArchiveSavePanel {
             withExtendedLifetime(validator) {}
             // the validator has already kept Save from a password with a problem
             guard response == .OK, let url = panel.url, let compression = options.compressionOptions else {
-                onSave?(nil)
+                done(nil)
                 return
             }
             options.remember()
-            let task = state.save(to: url, options: compression)
-            onSave?(task)
+            done((url, compression))
         }
         if let window {
             panel.beginSheetModal(for: window, completionHandler: completion)

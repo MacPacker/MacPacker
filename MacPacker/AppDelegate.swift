@@ -194,6 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             AppUrlAddToArchiveHandler()
         case .extractTo:
             AppUrlExtractToChosenFolderHandler(catalog: appState.catalog, engineSelector: appState.engineSelector)
+        case .compressTo:
+            AppUrlCompressToChosenFileHandler(catalog: appState.catalog, engineSelector: appState.engineSelector)
         case .test:
             AppUrlTestHandler(catalog: appState.catalog, engineSelector: appState.engineSelector)
         case .compressEach:
