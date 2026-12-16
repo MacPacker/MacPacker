@@ -23,14 +23,17 @@ on:
       - '!*-beta.*'    # exclude the auto-pushed beta tags
       - '!*-alpha.*'   # …and alpha tags
 
+# Read-only at the top; write access only in the job that needs it.
 permissions:
-  contents: write    # for the GH Release
-  discussions: write # for linking the GH Release to a discussion
+  contents: read
 
 jobs:
   release:
     # Make sure the release job only runs in our own repo, not any fork repo.
     if: github.repository == 'MacPacker/MacPacker'
+    permissions:
+      contents: write    # for the GH Release
+      discussions: write # for linking the GH Release to a discussion
     uses: LeanBytes/workflows-apple/.github/workflows/distribute-release.yml@v0.6.14
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
