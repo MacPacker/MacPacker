@@ -1,0 +1,10 @@
+# Weekly pull requests when a newer version of an action or reusable workflow
+# used in .github/workflows exists (today: LeanBytes/workflows-apple).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
