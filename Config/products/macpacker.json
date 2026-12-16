@@ -52,6 +52,36 @@
             "issues": ["489"]
           },
           {
+            "type": "feat",
+            "highlight": true,
+            "title": {
+                "en": "New Compress To… option in Finder",
+                "zh-Hans": "Finder 新增“压缩到…”选项",
+                "fr": "Nouvelle option « Compresser vers… » dans le Finder",
+                "de": "Neue Option „Komprimieren nach …“ im Finder",
+                "it": "Nuova opzione «Comprimi in…» nel Finder",
+                "ja": "Finder に「圧縮…」オプションを追加",
+                "fa": "گزینهٔ جدید «فشرده‌سازی به…» در Finder",
+                "pl": "Nowa opcja „Spakuj do…” w Finderze",
+                "pt-BR": "Nova opção “Compactar em…” no Finder",
+                "ru": "Новая команда «Сжать в…» в Finder",
+                "uk": "Нова команда «Стиснути до…» у Finder",
+                "es-MX": "Nueva opción «Comprimir en…» en el Finder",
+                "ko": "Finder에 새 “다음으로 압축…” 옵션 추가",
+                "nl": "Nieuwe optie “Comprimeren naar…” in de Finder",
+                "tr": "Finder'da yeni “Şuraya Sıkıştır…” seçeneği",
+                "vi": "Tùy chọn “Nén vào…” mới trong Finder",
+                "ar": "خيار جديد «ضغط إلى…» في Finder",
+                "ca": "Nova opció «Comprimeix a…» al Finder",
+                "el": "Νέα επιλογή «Συμπίεση σε…» στο Finder",
+                "nb": "Nytt valg «Komprimer til…» i Finder",
+                "zh-TW": "Finder 新增「壓縮到…」選項",
+                "hi": "Finder में नया “इसमें कंप्रेस करें…” विकल्प",
+                "cs": "Nová možnost „Komprimovat do…“ ve Finderu"
+            },
+            "issues": ["382"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",
