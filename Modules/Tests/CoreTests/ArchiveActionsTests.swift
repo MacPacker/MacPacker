@@ -52,5 +52,22 @@ extension AllCoreTests {
             #expect(FileManager.default.fileExists(atPath: out.appending(path: "smoke/folder/README.md").path))
             #expect(scratch() == before, "scratch left behind: \(scratch().subtracting(before))")
         }
+
+        /// A compress names the archive it wrote: its first volume when it was
+        /// split. There is no `noise.zip` then, and Finder could not show it.
+        @Test(arguments: [nil, 64 << 10] as [UInt64?])
+        func aCompressNamesTheArchiveItWrote(volumeSize: UInt64?) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("noise.bin")
+            try noise(bytes: 200_000).write(to: file)
+
+            let (outcome, written) = await makeActions().compressArchive(
+                [file], to: dir.appendingPathComponent("noise.zip"), options: .init(format: .zip, volumeSize: volumeSize))
+
+            #expect(outcome == .done)
+            #expect(written.lastPathComponent == (volumeSize == nil ? "noise.zip" : "noise.zip.001"))
+            #expect(FileManager.default.fileExists(atPath: written.path), "\(written.lastPathComponent) is not there")
+        }
     }
 }
