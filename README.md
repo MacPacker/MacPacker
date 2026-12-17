@@ -59,7 +59,7 @@
 ---
 
 <p align="center">
-  <img src="assets/readme/demo.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file" />
+  <a href="assets/readme/demo-light.gif#gh-light-mode-only"><img src="assets/readme/demo-light.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a><a href="assets/readme/demo-dark.gif#gh-dark-mode-only"><img src="assets/readme/demo-dark.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a>
 </p>
 
 MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP and 7z archives, optionally with a password and split into volumes. Open source, because essential tools should be free. A native Mac app that uses [7-Zip](https://www.7-zip.org) (LGPL) underneath.
