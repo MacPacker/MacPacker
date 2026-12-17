@@ -118,6 +118,8 @@ public struct ArchiveActions {
     /// Opens `archive` the way a window does — split volumes resolved, a
     /// password asked for when the listing needs one — and returns the state
     /// holding its entries. `openError` says why when it could not be read.
+    /// The caller cleans it (`clean()`) once done with it, as a window does
+    /// when it closes.
     public func open(_ archive: URL) async -> ArchiveState {
         let state = makeState()
         state.open(url: archive)
@@ -146,6 +148,12 @@ public struct ArchiveActions {
             if password == nil { prompt.wasCancelled = true }
             return password
         })
+        return await cleaning(state) {
+            await extract(archive, into: destination, smart: smart, with: state, prompt: prompt)
+        }
+    }
+
+    private func extract(_ archive: URL, into destination: URL, smart: Bool, with state: ArchiveState, prompt: PasswordPromptWatch) async -> ArchiveExtractOutcome {
         state.open(url: archive)
         _ = try? await state.openTask?.value
         if prompt.wasCancelled {
@@ -207,14 +215,16 @@ public struct ArchiveActions {
     public func compressArchive(_ items: [URL], to destination: URL, options: CompressionOptions? = nil) async -> (outcome: ArchiveActionOutcome, archive: URL) {
         log.notice("Compressing \(items.count) item(s) to \(destination.lastPathComponent)")
         let state = makeState()
-        let jobsBefore = Set(progressCenter.jobs.map(\.id))
-        let written = await state.compress(items, to: destination, options: options, showingProgress: true)
-        let archive = state.url ?? destination
-        if written { return (.done, archive) }
-        let job = progressCenter.jobs.last { !jobsBefore.contains($0.id) }
-        if case .failed(let reason)? = job?.state, !reason.isEmpty { return (.failed(reason), archive) }
-        if let error = state.error { return (.failed(error), archive) }
-        return (job?.state == .cancelled ? .cancelled : .failed("The archive was not written"), archive)
+        return await cleaning(state) {
+            let jobsBefore = Set(progressCenter.jobs.map(\.id))
+            let written = await state.compress(items, to: destination, options: options, showingProgress: true)
+            let archive = state.url ?? destination
+            if written { return (.done, archive) }
+            let job = progressCenter.jobs.last { !jobsBefore.contains($0.id) }
+            if case .failed(let reason)? = job?.state, !reason.isEmpty { return (.failed(reason), archive) }
+            if let error = state.error { return (.failed(error), archive) }
+            return (job?.state == .cancelled ? .cancelled : .failed("The archive was not written"), archive)
+        }
     }
 
     /// One archive per item, each next to its source in `target`, named after
@@ -249,13 +259,28 @@ public struct ArchiveActions {
     /// nothing is written.
     public func test(_ url: URL) async -> ArchiveTestOutcome {
         let state = makeState()
-        let jobsBefore = Set(progressCenter.jobs.map(\.id))
-        await state.test(url).value
-        let job = progressCenter.jobs.last { !jobsBefore.contains($0.id) }
-        return ArchiveTestOutcome(outcome: ArchiveActionOutcome(job?.state), result: job?.testResult)
+        return await cleaning(state) {
+            let jobsBefore = Set(progressCenter.jobs.map(\.id))
+            await state.test(url).value
+            let job = progressCenter.jobs.last { !jobsBefore.contains($0.id) }
+            return ArchiveTestOutcome(outcome: ArchiveActionOutcome(job?.state), result: job?.testResult)
+        }
     }
 
     // MARK: Helpers
+
+    /// Runs `work` on `state`, then cleans the state once its job is over —
+    /// done, failed or cancelled — and comes back when that is done. What goes
+    /// are the state's own scratch copies (a compound's inner tar, an archive
+    /// inside unpacked to be read), never what the job wrote: an extraction
+    /// moves its files out of its staging folder only when it succeeds, and a
+    /// save replaces the archive only then.
+    private func cleaning<Result>(_ state: ArchiveState, _ work: () async -> Result) async -> Result {
+        let result = await work()
+        state.clean()
+        await state.cleanTask?.value
+        return result
+    }
 
     private static func folderContents(_ folder: URL) -> [URL] {
         // a folder granted on an earlier launch is listed through its stored grant
