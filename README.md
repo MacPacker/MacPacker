@@ -32,9 +32,9 @@
 
 <p align="center">
   <sub>sponsored by</sub><br>
-  <a href="https://jdtrust.de/#gh-light-mode-only"><img src="assets/sponsors/jdtrust-light.svg" alt="JD Trust GmbH" height="72" align="middle"></a><a href="https://jdtrust.de/#gh-dark-mode-only"><img src="assets/sponsors/jdtrust-dark.svg" alt="JD Trust GmbH" height="72" align="middle"></a>
+  <a href="https://jdtrust.de/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-light-mode-only"><img src="assets/sponsors/jdtrust-light.svg" alt="JD Trust GmbH" height="72" align="middle"></a><a href="https://jdtrust.de/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-dark-mode-only"><img src="assets/sponsors/jdtrust-dark.svg" alt="JD Trust GmbH" height="72" align="middle"></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://leanbytes.io#gh-light-mode-only"><img src="assets/sponsors/leanbytes-light.svg" alt="LeanBytes" height="40" align="middle"></a><a href="https://leanbytes.io#gh-dark-mode-only"><img src="assets/sponsors/leanbytes-dark.svg" alt="LeanBytes" height="40" align="middle"></a>
+  <a href="https://leanbytes.io/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-light-mode-only"><img src="assets/sponsors/leanbytes-light.svg" alt="LeanBytes" height="40" align="middle"></a><a href="https://leanbytes.io/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-dark-mode-only"><img src="assets/sponsors/leanbytes-dark.svg" alt="LeanBytes" height="40" align="middle"></a>
 </p>
 
 <p align="center">
