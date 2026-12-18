@@ -5,6 +5,7 @@
 //  Lets the 7-Zip forms people already type work as they are:
 //
 //      7z x archive.7z -oOut -pSecret -y        → macpacker extract … --output Out --password Secret --yes
+//      7z x archive.7z docs/a.txt                → macpacker extract … archive.7z --entry docs/a.txt
 //      7z a -tzip -mx=9 backup.zip Documents     → macpacker create --format zip --level 9 …
 //      7z l archive.rar / 7z t archive.zip       → macpacker list / test
 //
@@ -56,6 +57,30 @@ enum SevenZipSyntax {
                 continue
             }
             out.append(contentsOf: rewriteSwitch(arg))
+        }
+        return first == "x" ? [out[0]] + entriesAfterTheArchive(Array(out.dropFirst())) : out
+    }
+
+    /// extract's options that take the next argument as their value.
+    private static let extractValueOptions: Set<String> = ["--output", "-o", "--entry", "-i", "--password", "-p", "--engine"]
+
+    /// 7z x reads what follows the archive as entries to extract:
+    /// `x a.zip docs/a.txt` extracts docs/a.txt alone.
+    static func entriesAfterTheArchive(_ args: [String]) -> [String] {
+        var out: [String] = []
+        var archiveSeen = false, valueNext = false, afterDoubleDash = false
+        for arg in args {
+            if afterDoubleDash || arg == "--" {
+                afterDoubleDash = true
+            } else if valueNext {
+                valueNext = false
+            } else if arg.hasPrefix("-") {
+                valueNext = extractValueOptions.contains(arg)
+            } else {
+                if archiveSeen { out.append("--entry") }
+                archiveSeen = true
+            }
+            out.append(arg)
         }
         return out
     }

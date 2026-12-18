@@ -134,6 +134,16 @@ struct ExtractCommandTests {
         #expect(cli.exists("b/hello world.txt") && cli.exists("b/folder/README.md"))
     }
 
+    /// 7z x extracts the entries named after the archive, and nothing else
+    /// (Codex review of #499: all of it, then the entry tried as an archive).
+    @Test func sevenZipsXExtractsTheEntriesNamed() throws {
+        let cli = try CLI()
+        let result = try cli.run("x", CLI.smoke("zip"), "folder/README.md", "-oout")
+        #expect(result.code == 0, "\(result.err)")
+        #expect(cli.exists("out/folder/README.md"))
+        #expect(!cli.exists("out/hello world.txt"))
+    }
+
     @Test func hereAndToFolder() throws {
         let cli = try CLI()
         try FileManager.default.copyItem(atPath: CLI.smoke("zip"), toPath: cli.url("copy.zip").path)

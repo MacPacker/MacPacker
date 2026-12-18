@@ -27,6 +27,10 @@ struct SevenZipSyntaxTests {
         (["a", "-m0=Deflate", "-mem=AES256", "b.zip", "f"], ["create", "--method", "deflate", "--encryption", "aes256", "b.zip", "f"]),
         (["a", "-mhe=on", "-ms=on", "-v100m", "b.7z", "f"], ["create", "--encrypt-names", "--solid", "--volume-size", "100m", "b.7z", "f"]),
         (["a", "-mhe", "-ms=off", "b.7z", "f"], ["create", "--encrypt-names", "--no-solid", "b.7z", "f"]),
+        // 7z x: what follows the archive are its entries (Codex review of #499)
+        (["x", "a.zip", "docs/a.txt", "src", "-oOut"], ["extract", "--no-smart", "a.zip", "--entry", "docs/a.txt", "--entry", "src", "--output", "Out"]),
+        (["x", "-o", "Out", "a.zip", "docs/a.txt"], ["extract", "--no-smart", "-o", "Out", "a.zip", "--entry", "docs/a.txt"]),
+        (["x", "a.zip", "--engine", "xad", "b.txt"], ["extract", "--no-smart", "a.zip", "--engine", "xad", "--entry", "b.txt"]),
         // after `--` nothing is a switch
         (["x", "a.7z", "--", "-oOut"], ["extract", "--no-smart", "a.7z", "--", "-oOut"]),
         // MacPacker's own forms stay as they are
