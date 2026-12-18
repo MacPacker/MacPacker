@@ -24,10 +24,12 @@ OUT=$(cd "$OUT" && pwd)
 # its own signing identifier, so nothing mistakes the tool for the app
 IDENTIFIER="$(plutil -extract bundle-id raw "$ROOT/Config/products/macpacker.json").cli"
 WORK=$(mktemp -d)
+# this run's own, never one of the user's by name
+KEYCHAIN="$WORK/signing.keychain-db"
 
 cleanup() {
   if [ -s "$WORK/keychains" ]; then
-    security delete-keychain cli.keychain 2>/dev/null || true
+    security delete-keychain "$KEYCHAIN" 2>/dev/null || true
     xargs security list-keychains -d user -s < "$WORK/keychains"
   fi
   rm -rf "$WORK"
@@ -61,14 +63,13 @@ if [ -n "${DEVELOPER_ID_P12_BASE64:-}" ]; then
   # the search list it was added to
   security list-keychains -d user > "$WORK/keychains"
   echo "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$WORK/certificate.p12"
-  security delete-keychain cli.keychain 2>/dev/null || true
-  security create-keychain -p "$KEYCHAIN_PASSWORD" cli.keychain
-  security set-keychain-settings cli.keychain   # no idle lock while it builds
-  security unlock-keychain -p "$KEYCHAIN_PASSWORD" cli.keychain
-  security import "$WORK/certificate.p12" -k cli.keychain -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
-  security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" cli.keychain > /dev/null
-  security list-keychains -d user -s cli.keychain login.keychain
-  IDENTITY=$(security find-identity -v -p codesigning cli.keychain | awk '/Developer ID Application/ { print $2; exit }')
+  security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+  security set-keychain-settings "$KEYCHAIN"   # no idle lock while it builds
+  security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+  security import "$WORK/certificate.p12" -k "$KEYCHAIN" -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+  security list-keychains -d user -s "$KEYCHAIN" login.keychain
+  IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ { print $2; exit }')
   codesign --force --options runtime --timestamp --identifier "$IDENTIFIER" --sign "$IDENTITY" "$OUT/macpacker"
   codesign --verify --strict --verbose=2 "$OUT/macpacker"
 fi
