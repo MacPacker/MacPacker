@@ -25,6 +25,9 @@ extension AllCoreTests {
             try? String(contentsOf: url, encoding: .utf8)
         }
 
+        /// A copy of the tool, as far as Settings can tell: what every build holds.
+        private let tool = Data("#!/bin/sh\n# \(CommandLineTool.versionSection)\necho tool\n".utf8)
+
         // MARK: Skill
 
         @Test func theSkillGoesIntoItsOwnFolderMadeAsNeeded() throws {
@@ -147,12 +150,40 @@ extension AllCoreTests {
             let download = folder.appending(component: "download")
             try Data("#!/bin/sh\necho new\n".utf8).write(to: download)
             let installed = folder.appending(component: "macpacker")
-            try Data("old".utf8).write(to: installed)
+            try tool.write(to: installed)
 
             #expect(try CommandLineTool.place(download, in: folder) == installed)
             #expect(text(installed) == "#!/bin/sh\necho new\n")
             let mode = try FileManager.default.attributesOfItem(atPath: installed.path)[.posixPermissions] as? NSNumber
             #expect(mode?.intValue == 0o755)
+        }
+
+        /// A file of the user's by the tool's name is theirs: neither replaced
+        /// nor removed (Codex review of #499).
+        @Test func aScriptNamedLikeTheToolIsLeftAsItIs() throws {
+            let folder = try makeFolder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let download = folder.appending(component: "download")
+            try tool.write(to: download)
+            let script = folder.appending(component: "macpacker")
+            try Data("#!/bin/sh\nopen -a MacPacker \"$@\"\n".utf8).write(to: script)
+
+            #expect(throws: CommandLineTool.Failure.notTheTool(script)) { try CommandLineTool.place(download, in: folder) }
+            #expect(throws: CommandLineTool.Failure.notTheTool(script)) { try CommandLineTool.remove(from: folder) }
+            #expect(text(script) == "#!/bin/sh\nopen -a MacPacker \"$@\"\n")
+        }
+
+        /// The new copy takes the old one's place only once it is complete: a
+        /// copy that fails leaves the old tool working (Codex review of #499).
+        @Test func aFailedUpdateKeepsTheOldTool() throws {
+            let folder = try makeFolder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let installed = folder.appending(component: "macpacker")
+            try tool.write(to: installed)
+
+            #expect(throws: (any Error).self) { try CommandLineTool.place(folder.appending(component: "gone"), in: folder) }
+            #expect(try Data(contentsOf: installed) == tool)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["macpacker"])
         }
 
         @Test func aFolderNamedLikeTheToolIsLeftAsItIs() throws {
@@ -214,7 +245,7 @@ extension AllCoreTests {
             let folder = try makeFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let download = folder.appending(component: "download")
-            try Data("tool".utf8).write(to: download)
+            try tool.write(to: download)
             let elsewhere = folder.appending(component: "elsewhere")
             try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
             try Data("kept".utf8).write(to: elsewhere.appending(component: "file"))
@@ -223,7 +254,7 @@ extension AllCoreTests {
 
             try CommandLineTool.place(download, in: folder)
 
-            #expect(text(link) == "tool")
+            #expect(try Data(contentsOf: link) == tool)
             #expect(text(elsewhere.appending(component: "file")) == "kept")
             #expect(try CommandLineTool.remove(from: folder))
             #expect(try !CommandLineTool.remove(from: folder))

@@ -11,39 +11,55 @@ import Foundation
 public enum CommandLineTool {
     public static let name = "macpacker"
 
+    /// The section `scripts/build-cli.sh` links the version into. Every build
+    /// of the tool holds this name, and a file of the user's called `macpacker`
+    /// does not: it is how Settings tells the tool from theirs. Keep it.
+    public static let versionSection = "__mp_version"
+
     public enum Failure: LocalizedError, Equatable {
         /// Homebrew's link: Homebrew's to replace or remove.
         case homebrew(URL)
         /// A folder by the tool's name.
         case folder(URL)
+        /// A file by the tool's name that is not the tool: the user's own.
+        case notTheTool(URL)
 
         public var errorDescription: String? {
             switch self {
             case .homebrew(let url): "\(url.path) belongs to Homebrew"
             case .folder(let url): "\(url.path) is a folder"
+            case .notTheTool(let url): "\(url.path) is not MacPacker's command-line tool"
             }
         }
     }
 
     /// Copies `tool` into `folder` as `macpacker`, executable, in place of an
-    /// earlier copy. Never in place of a folder, nor of Homebrew's link.
+    /// earlier copy: never of a folder, a file of the user's, or Homebrew's
+    /// link. The copy is made beside it and renamed over it once complete, so
+    /// a copy that fails leaves the earlier one working.
     @discardableResult
     public static func place(_ tool: URL, in folder: URL) throws -> URL {
         let destination = folder.appendingPathComponent(name, isDirectory: false)
-        if try removable(destination) {
-            try FileManager.default.removeItem(at: destination)
+        _ = try ours(destination)
+        let staged = folder.appendingPathComponent(".\(name)-\(UUID().uuidString)", isDirectory: false)
+        do {
+            try FileManager.default.copyItem(at: tool, to: staged)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
+            // over a link, the link is replaced and what it points at stays
+            guard rename(staged.path, destination.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        } catch {
+            try? FileManager.default.removeItem(at: staged)
+            throw error
         }
-        try FileManager.default.copyItem(at: tool, to: destination)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: destination.path)
         return destination
     }
 
-    /// Removes `macpacker` from `folder`, as long as it is a file or a link of
-    /// our own. Returns whether there was one.
+    /// Removes `macpacker` from `folder`, as long as it is the tool or a link
+    /// that is not Homebrew's. Returns whether there was one.
     @discardableResult
     public static func remove(from folder: URL) throws -> Bool {
         let destination = folder.appendingPathComponent(name, isDirectory: false)
-        guard try removable(destination) else { return false }
+        guard try ours(destination) else { return false }
         try FileManager.default.removeItem(at: destination)
         return true
     }
@@ -58,9 +74,10 @@ public enum CommandLineTool {
         prefixes.map { $0.appendingPathComponent("bin/\(name)", isDirectory: false) }.first(where: isHomebrewLink)
     }
 
-    /// The first `macpacker` in `folders` that is ours to replace: one Settings
-    /// no longer remembers installing, or a download put there by hand.
-    /// Homebrew's link and a folder of that name are not.
+    /// The first `macpacker` in `folders` that may be ours: one Settings no
+    /// longer remembers installing, or a download put there by hand. Homebrew's
+    /// link and a folder of that name are not. Found without reading it;
+    /// Update and Uninstall check that it is the tool.
     public static func existingCopy(in folders: [URL]) -> URL? {
         folders.map { $0.appendingPathComponent(name, isDirectory: false) }.first { (try? removable($0)) == true }
     }
@@ -80,7 +97,9 @@ public enum CommandLineTool {
         return target.contains("Cellar/") || target.contains("Caskroom/")
     }
 
-    /// Whether something is at `destination` that is ours to replace.
+    /// Whether something is at `destination` that is not a folder nor
+    /// Homebrew's link. Settings shows it without reading it: under the
+    /// sandbox it may not be able to until the user grants the folder.
     private static func removable(_ destination: URL) throws -> Bool {
         // not following a link: a link to a folder is replaced, the folder stays
         guard let type = (try? FileManager.default.attributesOfItem(atPath: destination.path))?[.type] as? FileAttributeType else {
@@ -88,6 +107,18 @@ public enum CommandLineTool {
         }
         if isHomebrewLink(destination) { throw Failure.homebrew(destination) }
         if type == .typeDirectory { throw Failure.folder(destination) }
+        return true
+    }
+
+    /// `removable`, and a file there holds the tool: only the tool, or a link,
+    /// is ever replaced or removed. Read inside the folder's grant.
+    private static func ours(_ destination: URL) throws -> Bool {
+        guard try removable(destination) else { return false }
+        let isLink = (try? FileManager.default.attributesOfItem(atPath: destination.path))?[.type] as? FileAttributeType == .typeSymbolicLink
+        // ponytail: reads the whole file, a few MB, once per install or removal
+        guard isLink || (try? Data(contentsOf: destination, options: .mappedIfSafe))?.range(of: Data(versionSection.utf8)) != nil else {
+            throw Failure.notTheTool(destination)
+        }
         return true
     }
 

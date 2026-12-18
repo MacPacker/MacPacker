@@ -41,6 +41,7 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────
 VERSION="${MACPACKER_VERSION:-0.0.0-dev}"
+# __mp_version is CommandLineTool.versionSection: Settings knows the tool by it
 printf '%s' "${VERSION#v}" > "$WORK/version"
 BUILD=(swift build --package-path "$ROOT/Modules" -c release --product macpacker --arch arm64 --arch x86_64
        -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __mp_version -Xlinker "$WORK/version")

@@ -21,7 +21,7 @@ struct MacPackerCommand: AsyncParsableCommand {
         """,
         // the release's version, which scripts/build-cli.sh links in; a build
         // of the package itself is 0.0.0-dev, as the app's is
-        version: EmbeddedSection.data(segment: "__TEXT", section: "__mp_version")
+        version: EmbeddedSection.data(segment: "__TEXT", section: CommandLineTool.versionSection)
             .map { String(decoding: $0, as: UTF8.self) } ?? "0.0.0-dev",
         subcommands: [List.self, Extract.self, Test.self, Create.self, Delete.self, Info.self, Formats.self, Skill.self]
     )
