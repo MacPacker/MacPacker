@@ -346,14 +346,19 @@ struct Create: AsyncParsableCommand {
         if format != nil, try Self.format(named: format, archive: nil, forWindows: false, catalog: session.services.catalog) != written {
             throw CLIFailure(message: "\(archive.lastPathComponent) is a \(written.rawValue) archive, and --format says \(format ?? "").", code: ExitStatus.usage)
         }
-        let opts = try options(written, password: session.passwords.given)
+        var opts = try options(written, password: session.passwords.given)
+        // What is added to an encrypted archive takes its password and cipher.
+        // The one given is that password, which the save checks before it
+        // writes: taken as a new one, a wrong one went in unchecked beside it.
+        if state.isEncrypted == true { opts.password = nil }
         let added = contents ? try FileManager.default.contentsOfDirectory(at: inputs[0], includingPropertiesForKeys: nil) : inputs
         guard await state.add(urls: added).value else {
             throw CLIFailure(message: state.error ?? "Could not add the files")
         }
         await state.save(options: opts)?.value
         session.progress.clear()
-        if let error = state.saveError ?? state.error { throw CLIFailure(message: error) }
+        // in the words the other commands use when it was the password
+        if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
         Terminal.info("Updated \(archive.path): added \(added.count) item(s)")
     }
 
@@ -466,7 +471,7 @@ struct Delete: AsyncParsableCommand {
         state.remove(items: items)
         await state.save()?.value
         session.progress.clear()
-        if let error = state.saveError ?? state.error { throw CLIFailure(message: error) }
+        if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
         Terminal.info("Removed \(items.count) entr\(items.count == 1 ? "y" : "ies") from \(url.lastPathComponent)")
     }
 }

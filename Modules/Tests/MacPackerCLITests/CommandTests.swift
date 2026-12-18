@@ -215,6 +215,29 @@ struct PasswordCommandTests {
         #expect(result.out.contains("Extracted smoke.zip"))
     }
 
+    /// What is added to an encrypted archive takes its password, so a wrong
+    /// one fails and changes nothing (Codex review of #499: the file went in
+    /// under the wrong password, and the archive held two).
+    @Test(arguments: ["enc.7z", "enc.zip"])
+    func addingWithAWrongPasswordChangesNothing(name: String) throws {
+        let cli = try CLI()
+        try encrypted(cli, name)
+        try cli.write("new.txt", "new")
+        let before = try Data(contentsOf: cli.url(name))
+
+        let wrong = try cli.run("create", name, "new.txt", "-p", "wrong")
+        #expect(wrong.code == 2)
+        #expect(wrong.err.contains("Wrong password"), "\(wrong.err)")
+        let none = try cli.run("create", name, "new.txt")
+        #expect(none.code == 2)
+        #expect(none.err.contains("password needed"), "\(none.err)")
+        #expect(try Data(contentsOf: cli.url(name)) == before)
+
+        #expect(try cli.run("create", name, "new.txt", "-p", "right").code == 0)
+        #expect(try cli.run("extract", name, "--no-smart", "-o", "out", "-p", "right").code == 0)
+        #expect(cli.text("out/new.txt") == "new" && cli.text("out/in/secret.txt") == "secret")
+    }
+
     @Test func testListInfoAndDeleteSayWhatIsMissing() throws {
         let cli = try CLI()
         try encrypted(cli, names: true)
