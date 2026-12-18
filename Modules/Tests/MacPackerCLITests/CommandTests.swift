@@ -443,6 +443,22 @@ struct CreateCommandTests {
         try FileManager.default.copyItem(atPath: CLI.smoke("tar.gz"), toPath: cli.url("t.tar.gz").path)
         #expect(try cli.run("create", "t.tar.gz", "more").code == 2)
     }
+
+    /// A name without its extension is the archive with it, as in 7z a, and
+    /// adds to it when it exists (Codex review of #499: a new backup.zip was
+    /// written over the old one).
+    @Test func aNameWithoutItsExtensionAddsToTheArchiveWithIt() throws {
+        let cli = try prepared()
+        try cli.write("new.txt", "new")
+        #expect(try cli.run("create", "backup.zip", "in/a.txt").code == 0)
+        #expect(try cli.run("a", "backup", "new.txt").code == 0)
+        #expect(try paths(listed: cli.run("list", "--json", "backup.zip").out).sorted() == ["a.txt", "new.txt"])
+
+        #expect(try cli.run("create", "b.7z", "in/a.txt").code == 0)
+        #expect(try cli.run("a", "-t7z", "b", "new.txt").code == 0)
+        #expect(try paths(listed: cli.run("list", "--json", "b.7z").out).sorted() == ["a.txt", "new.txt"])
+        #expect(!cli.exists("backup") && !cli.exists("b"))
+    }
 }
 
 struct DeleteInfoFormatsTests {

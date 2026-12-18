@@ -308,12 +308,16 @@ struct Create: AsyncParsableCommand {
         let inputs = paths.dropFirst().map(URL.init(commandLinePath:))
         try inputs.forEach(requireExisting)
 
+        // A name without an extension is the archive with the new one's, as in
+        // 7z a: `backup` is backup.zip, and that one is added to when it exists.
+        if archive.pathExtension.isEmpty, !FileManager.default.fileExists(atPath: archive.path) {
+            archive.appendPathExtension(try Self.format(named: self.format, archive: archive, forWindows: forWindows, catalog: catalog).rawValue)
+        }
         if FileManager.default.fileExists(atPath: archive.path) {
             try await addToExisting(archive, inputs: inputs, session: session)
             return
         }
         let format = try Self.format(named: self.format, archive: archive, forWindows: forWindows, catalog: catalog)
-        if archive.pathExtension.isEmpty { archive.appendPathExtension(format.rawValue) }
         let opts = try options(format, password: passwordOptions.resolveNew(for: archive.lastPathComponent))
         let outcome: ArchiveActionOutcome
         if contents {
