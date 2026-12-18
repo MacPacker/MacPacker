@@ -957,11 +957,15 @@ extension AllCoreTests {
             }
             try await state.openTask?.value
             if place == .inAZip { try await state.openAsync(item: try row(package, in: state)) }
-            // 7-Zip reads the gzip of a component's one payload by itself
-            for name in package == "component.pkg" ? ["Payload~"] : ["Payload", "Payload~"] {
-                try await state.openAsync(item: try row(name, in: state))
-            }
+            // 7-Zip reads the gzip of a component's one payload by itself; a
+            // distribution's `Payload` opens straight to the cpio's files
+            try await state.openAsync(item: try row(payload(of: package), in: state))
             return state
+        }
+
+        /// The folder that lists what `package` installs.
+        private func payload(of package: String) -> String {
+            package == "component.pkg" ? "Payload~" : "Payload"
         }
 
         /// What an installer package installs is an archive in it, `Payload`,
@@ -975,7 +979,7 @@ extension AllCoreTests {
             let state = try await open(package, place, in: dir) { opened.append($0) }
 
             #expect(opened.isEmpty, "handed to the system: \(opened.map(\.lastPathComponent))")
-            #expect(state.selectedItem?.name == "Payload~")
+            #expect(state.selectedItem?.name == payload(of: package))
             #expect(state.childItems?.map(\.name).sorted() == ["hello world.txt", "table.xlsx"], "\(state.error ?? "")")
         }
 
@@ -994,7 +998,7 @@ extension AllCoreTests {
 
             #expect(opened.map(\.lastPathComponent) == ["table.xlsx", "hello world.txt"])
             #expect(try opened.last.map { try String(contentsOf: $0, encoding: .utf8) } == "Hello World!\n")
-            #expect(state.selectedItem?.name == "Payload~", "the window left its folder")
+            #expect(state.selectedItem?.name == payload(of: package), "the window left its folder")
         }
 
         /// An archive that has no extension opens as what its bytes say, and is

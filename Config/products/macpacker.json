@@ -19,6 +19,41 @@
     "comingNext": {},
     "versions": [
       {
+        "version": "1.6.0",
+        "items": [
+          {
+            "type": "feat",
+            "highlight": true,
+            "title": {
+                "en": "A pkg's Payload opens straight to its files",
+                "zh-Hans": "pkg 的 Payload 直接打开显示其中的文件",
+                "fr": "Le Payload d’un pkg s’ouvre directement sur ses fichiers",
+                "de": "Payload eines pkg öffnet direkt seine Dateien",
+                "it": "Il Payload di un pkg si apre direttamente sui suoi file",
+                "ja": "pkg の Payload が直接ファイル一覧で開く",
+                "fa": "Payload یک pkg مستقیماً با فایل‌هایش باز می‌شود",
+                "pl": "Payload pakietu pkg otwiera się od razu z plikami",
+                "pt-BR": "O Payload de um pkg abre direto nos seus arquivos",
+                "ru": "Payload пакета pkg сразу открывается с файлами",
+                "uk": "Payload пакета pkg одразу відкривається з файлами",
+                "es-MX": "El Payload de un pkg se abre directo en sus archivos",
+                "ko": "pkg의 Payload가 바로 파일 목록으로 열림",
+                "nl": "De Payload van een pkg opent direct met zijn bestanden",
+                "tr": "pkg’nin Payload’ı doğrudan dosyalarıyla açılıyor",
+                "vi": "Payload của pkg mở thẳng ra các tệp bên trong",
+                "ar": "يُفتح Payload في حزمة pkg مباشرةً على ملفاته",
+                "ca": "El Payload d’un pkg s’obre directament amb els seus fitxers",
+                "el": "Το Payload ενός pkg ανοίγει κατευθείαν στα αρχεία του",
+                "nb": "Payload i en pkg åpnes rett til filene",
+                "zh-TW": "pkg 的 Payload 直接打開顯示其中的檔案",
+                "hi": "pkg का Payload सीधे अपनी फ़ाइलों के साथ खुलता है",
+                "cs": "Payload balíčku pkg se otevře rovnou se soubory"
+            },
+            "issues": ["431"]
+          }
+        ]
+      },
+      {
         "version": "1.5.0",
         "items": [
           {

@@ -574,6 +574,13 @@
       "components": ["tar","gzip"]
     },
     {
+      "id": "cpio.gz",
+      "name": "Gzip CPIO Archive",
+      "uti": [],
+      "extensions": ["cpgz","cpio.gz"],
+      "components": ["cpio","gzip"]
+    },
+    {
       "id": "tar.lz4",
       "name": "LZ4 Tar Archive",
       "uti": ["public.lz4-tar-archive"],
