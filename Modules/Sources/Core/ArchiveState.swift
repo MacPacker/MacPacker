@@ -2377,11 +2377,16 @@ extension ArchiveState {
     ///     container folder named after the archive. The caller owns that
     ///     decision: a menu entry that already names the folder it creates
     ///     passes `false`, everything else passes `Keys.smartExtractionEnabled()`.
+    ///   - replacing: over what is there rather than beside it, for the
+    ///     tool's -y: see `ArchiveExtractor.place`
+    /// - Returns: the job, which ends with where what it extracted is now
+    @discardableResult
     public func extract(
         items: [ArchiveItem],
         to destination: URL,
-        smart: Bool
-    ) {
+        smart: Bool,
+        replacing: Bool = false
+    ) -> Task<[URL], Never> {
         updateStatus(.processing)
 
         let tempDirs = ExtractionTempDirectories()
@@ -2390,7 +2395,8 @@ extension ArchiveState {
             passwordResolver: makePasswordResolver(),
             onTempDirectoryCreated: { url in
                 tempDirs.add(url)
-            }
+            },
+            replacing: replacing
         )
         let batchResolver = ArchiveBatchResolver()
 
@@ -2403,8 +2409,9 @@ extension ArchiveState {
 
         let cancelFlag = ExtractionCancelFlag()
         runningExtractions += 1
-        let task = Task {
+        let task = Task { () -> [URL] in
             defer { runningExtractions -= 1 }
+            var placed: [URL] = []
             do {
                 let batches = try batchResolver.resolveBatches(for: items, in: entries, using: effectiveEngineSelector)
                 // "Extract selected" with the whole archive selected behaves
@@ -2425,7 +2432,7 @@ extension ArchiveState {
                 if smart, coversWholeArchive(items), SmartExtraction.needsContainer(entries) {
                     let archiveName = url.map { archiveTypeDetector.getNameWithoutExtension(for: $0) } ?? "Archive"
                     target = destination.appending(
-                        component: SmartExtraction.freeName(archiveName, in: destination, isDirectory: true))
+                        component: SmartExtraction.folderName(archiveName, in: destination, merging: replacing))
                     try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
                 }
                 let result = try await extractor.extract(
@@ -2434,6 +2441,7 @@ extension ArchiveState {
                     onProgress: makeEngineProgress(jobId: jobId, cancelFlag: cancelFlag)
                 )
                 tempDirectories.append(contentsOf: result.tempDirs)
+                placed = target == destination ? result.placed : [target]
                 progressCenter.finish(jobId, .done)
             } catch is CancellationError {
                 // partial temp output of the aborted extraction must not
@@ -2454,18 +2462,23 @@ extension ArchiveState {
             }
             
             updateStatus(.done)
+            return placed
         }
         progressCenter.setOnCancel(jobId) {
             cancelFlag.cancel()
             task.cancel()
         }
+        return task
     }
     
     /// Extracts the whole archive to the given destination.
     /// - Parameters:
     ///   - destination: destination folder
     ///   - smart: see `extract(items:to:smart:)`
-    public func extract(to destination: URL, smart: Bool) {
+    ///   - replacing: see `extract(items:to:smart:replacing:)`
+    /// - Returns: the job, which ends with where what it extracted is now
+    @discardableResult
+    public func extract(to destination: URL, smart: Bool, replacing: Bool = false) -> Task<[URL], Never> {
         isBusy = true
         updateStatus(.processing)
 
@@ -2477,7 +2490,8 @@ extension ArchiveState {
         )
 
         let cancelFlag = ExtractionCancelFlag()
-        let task = Task {
+        let task = Task { () -> [URL] in
+            var placed: [URL] = []
             do {
                 guard let root else {
                     throw ArchiveError.extractionFailed("No root item set")
@@ -2505,9 +2519,10 @@ extension ArchiveState {
 
                 let extractor = ArchiveExtractor(
                     archiveEngineSelector: effectiveEngineSelector,
-                    passwordResolver: makePasswordResolver()
+                    passwordResolver: makePasswordResolver(),
+                    replacing: replacing
                 )
-                try await extractor.extractAll(
+                placed = try await extractor.extractAll(
                     archiveUrl,
                     archiveTypeId: archiveTypeId,
                     to: destination,
@@ -2529,11 +2544,13 @@ extension ArchiveState {
 
             self.isBusy = false
             updateStatus(.done)
+            return placed
         }
         progressCenter.setOnCancel(jobId) {
             cancelFlag.cancel()
             task.cancel()
         }
+        return task
     }
     
     //

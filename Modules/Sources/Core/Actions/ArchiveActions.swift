@@ -34,8 +34,9 @@ public enum ArchiveActionOutcome: Equatable, Sendable {
 /// What an extraction left behind.
 public struct ArchiveExtractOutcome: Sendable {
     public let outcome: ArchiveActionOutcome
-    /// What the extraction added to the destination. Extracting never writes
-    /// over what is there, so this is empty when it failed or was cancelled.
+    /// Where what the extraction put into the destination is now: what it
+    /// added, and with `replacing`, what it wrote over or merged into. Empty
+    /// when it failed or was cancelled, as a failed extraction leaves nothing.
     public let added: [URL]
 
     public init(outcome: ArchiveActionOutcome, added: [URL]) {
@@ -134,11 +135,8 @@ public struct ArchiveActions {
     ///
     /// `smart` is the caller's: an entry that already created the folder it
     /// named passes `false`, so the extraction does not wrap a second one.
-    ///
-    /// "Added" is found by comparing the folder before and after rather than
-    /// by predicting names, so it stays right however the extraction names
-    /// what it creates.
-    public func extract(_ archive: URL, into destination: URL, smart: Bool) async -> ArchiveExtractOutcome {
+    /// `replacing` writes over what is there, for the tool's -y.
+    public func extract(_ archive: URL, into destination: URL, smart: Bool, replacing: Bool = false) async -> ArchiveExtractOutcome {
         // Cancel ends the action. Opening goes on without a password, as a
         // zip lists its names without one, and extracting would ask again.
         let prompt = PasswordPromptWatch()
@@ -149,11 +147,11 @@ public struct ArchiveActions {
             return password
         })
         return await cleaning(state) {
-            await extract(archive, into: destination, smart: smart, with: state, prompt: prompt)
+            await extract(archive, into: destination, smart: smart, replacing: replacing, with: state, prompt: prompt)
         }
     }
 
-    private func extract(_ archive: URL, into destination: URL, smart: Bool, with state: ArchiveState, prompt: PasswordPromptWatch) async -> ArchiveExtractOutcome {
+    private func extract(_ archive: URL, into destination: URL, smart: Bool, replacing: Bool, with state: ArchiveState, prompt: PasswordPromptWatch) async -> ArchiveExtractOutcome {
         state.open(url: archive)
         _ = try? await state.openTask?.value
         if prompt.wasCancelled {
@@ -168,34 +166,27 @@ public struct ArchiveActions {
             return ArchiveExtractOutcome(outcome: .failed(reason), added: [])
         }
 
-        let before = Set(Self.folderContents(destination))
         let jobsBefore = Set(progressCenter.jobs.map(\.id))
-
-        // extract(to:) raises isBusy before it returns and lowers it once the
-        // job ends — done, cancelled or failed
-        state.extract(to: destination, smart: smart)
-        for await busy in state.$isBusy.values where !busy {
-            break
-        }
-
+        // the job ends done, cancelled or failed, and says where it put what
+        let added = await state.extract(to: destination, smart: smart, replacing: replacing).value
         let job = progressCenter.jobs.last { !jobsBefore.contains($0.id) }
-        let added = Self.folderContents(destination).filter { !before.contains($0) }
         return ArchiveExtractOutcome(outcome: ArchiveActionOutcome(job?.state), added: added)
     }
 
     /// Extracts `archive` into a new folder named after it in `target`. A
-    /// folder that nothing was extracted into is removed again.
+    /// folder that nothing was extracted into is removed again. `replacing`
+    /// merges into one of that name already there, for the tool's -y.
     /// - Returns: the folder, or `nil` when it could not be made or stayed empty.
-    public func extractToFolder(_ archive: URL, in target: URL) async -> (folder: URL?, result: ArchiveExtractOutcome) {
-        guard let folder = ExtractToFolder.makeFolder(for: archive, in: target, catalog: catalog, progressCenter: progressCenter) else {
+    public func extractToFolder(_ archive: URL, in target: URL, replacing: Bool = false) async -> (folder: URL?, result: ArchiveExtractOutcome) {
+        guard let folder = ExtractToFolder.makeFolder(for: archive, in: target, catalog: catalog, progressCenter: progressCenter, merging: replacing) else {
             return (nil, ArchiveExtractOutcome(outcome: .failed("Could not create a folder in \(target.path)"), added: []))
         }
         // The folder it is named after has just been created, so wrapping a
         // second one inside would be the `Photos/Photos` nesting the smart
         // rule exists to avoid.
-        let result = await extract(archive, into: folder, smart: false)
-        // rmdir removes it only while it is empty
-        if result.added.isEmpty && Sandbox.accessSync(url: folder, perform: { rmdir(folder.path) }) == 0 {
+        let result = await extract(archive, into: folder, smart: false, replacing: replacing)
+        // rmdir removes it only while it is empty; one merged into was there before
+        if result.added.isEmpty && !replacing && Sandbox.accessSync(url: folder, perform: { rmdir(folder.path) }) == 0 {
             return (nil, result)
         }
         return (folder, result)
@@ -280,13 +271,6 @@ public struct ArchiveActions {
         state.clean()
         await state.cleanTask?.value
         return result
-    }
-
-    private static func folderContents(_ folder: URL) -> [URL] {
-        // a folder granted on an earlier launch is listed through its stored grant
-        Sandbox.accessSync(url: folder) {
-            (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        }
     }
 }
 

@@ -69,8 +69,12 @@ struct OutputOptions: ParsableArguments {
     @Flag(name: .customShort("y"), help: .hidden)
     var yesShort = false
 
-    @Flag(name: .customLong("yes"), help: "Answer yes to every question (accepted for 7-Zip compatibility; MacPacker never overwrites).")
+    @Flag(name: .customLong("yes"), help: "Extract over what is there, as 7-Zip's -y: files are replaced, folders merged into.")
     var yes = false
+
+    /// Extracting writes over what is there, as 7-Zip's -y has it; without,
+    /// a taken name gets a free one.
+    var writesOver: Bool { yes || yesShort }
 
     func apply() {
         Terminal.quiet = quiet
@@ -320,12 +324,6 @@ struct Session {
         passwords.reset()
     }
 
-    /// Waits until every job of the progress center has ended.
-    func waitForJobs() async {
-        for await jobs in center.$jobs.values where !jobs.contains(where: { !$0.isFinished }) {
-            break
-        }
-    }
 }
 
 // MARK: Formatting and parsing

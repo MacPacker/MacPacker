@@ -107,14 +107,14 @@ struct Extract: AsyncParsableCommand {
         }
         let result: ArchiveExtractOutcome
         if toFolder {
-            let made = await session.actions.extractToFolder(url, in: target)
+            let made = await session.actions.extractToFolder(url, in: target, replacing: outputOptions.writesOver)
             result = ArchiveExtractOutcome(outcome: made.result.outcome, added: made.folder.map { [$0] } ?? [])
         } else {
-            result = await session.actions.extract(url, into: target, smart: smart)
+            result = await session.actions.extract(url, into: target, smart: smart, replacing: outputOptions.writesOver)
         }
         session.progress.clear()
         let outcome = session.passwords.explain(result.outcome)
-        report(outcome, verb: "Extracted", url: url, detail: result.added.map(\.lastPathComponent))
+        report(outcome, verb: "Extracted", url: url, detail: result.added.map(\.lastPathComponent).sorted())
         return code(for: outcome)
     }
 
@@ -157,10 +157,8 @@ struct Extract: AsyncParsableCommand {
                 outcome = .failed((error as? CLIFailure)?.message ?? error.localizedDescription)
                 break
             }
-            let before = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
             let jobsBefore = Set(session.center.jobs.map(\.id))
-            state.extract(items: group.items, to: folder, smart: false)
-            await session.waitForJobs()
+            let placed = await state.extract(items: group.items, to: folder, smart: false, replacing: outputOptions.writesOver).value
             outcome = session.center.jobs.last { !jobsBefore.contains($0.id) }.map { job -> ArchiveActionOutcome in
                 switch job.state {
                 case .done: .done
@@ -169,9 +167,8 @@ struct Extract: AsyncParsableCommand {
                 case .running: .failed("still running")
                 }
             } ?? .failed("nothing was extracted")
-            // what is new there, as the extraction named it
-            let added = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !before.contains($0) }
-            written += added.sorted().map { (group.folder + [$0]).joined(separator: "/") }
+            // as the extraction named it
+            written += placed.map(\.lastPathComponent).sorted().map { (group.folder + [$0]).joined(separator: "/") }
         }
         session.progress.clear()
         outcome = session.passwords.explain(outcome)

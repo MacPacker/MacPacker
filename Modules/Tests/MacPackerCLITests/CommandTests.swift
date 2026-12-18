@@ -146,6 +146,63 @@ struct ExtractCommandTests {
         #expect(!cli.exists("out/hello world.txt"))
     }
 
+    /// With -y, as in 7-Zip's, what is there is written over: a file is
+    /// replaced, a folder merged into and what else it holds kept. Without,
+    /// nothing is (Codex review of #499: -y did nothing).
+    @Test func yesWritesOver() throws {
+        let cli = try CLI()
+        try cli.write("out/hello world.txt", "old")
+        try cli.write("out/folder/mine.txt", "mine")
+        let result = try cli.run("x", CLI.smoke("zip"), "-y", "-oout")
+        #expect(result.code == 0, "\(result.err)")
+        #expect(cli.text("out/hello world.txt") != "old")
+        #expect(cli.exists("out/folder/README.md"))
+        #expect(cli.text("out/folder/mine.txt") == "mine")
+        #expect(!cli.exists("out/hello world 2.txt") && !cli.exists("out/folder 2"))
+        #expect(result.out.contains("folder, hello world.txt"), "\(result.out)")
+
+        #expect(try cli.run("x", CLI.smoke("zip"), "-oout").code == 0)
+        #expect(cli.exists("out/hello world 2.txt") && cli.exists("out/folder 2/README.md"))
+    }
+
+    /// The folder smart extraction or --to-folder names is merged into too,
+    /// and so is a single entry's.
+    @Test func yesMergesIntoTheFolderNamed() throws {
+        let cli = try CLI()
+        try cli.write("smart/smoke/mine.txt", "mine")
+        #expect(try cli.run("extract", CLI.smoke("zip"), "-y", "-o", "smart").code == 0)
+        #expect(cli.exists("smart/smoke/hello world.txt") && cli.text("smart/smoke/mine.txt") == "mine")
+        #expect(!cli.exists("smart/smoke 2"))
+
+        try cli.write("named/smoke/mine.txt", "mine")
+        #expect(try cli.run("extract", "--to-folder", CLI.smoke("zip"), "-y", "-o", "named").code == 0)
+        #expect(cli.exists("named/smoke/hello world.txt") && cli.text("named/smoke/mine.txt") == "mine")
+        #expect(!cli.exists("named/smoke 2"))
+
+        try cli.write("one/folder/README.md", "old")
+        let result = try cli.run("x", CLI.smoke("zip"), "folder/README.md", "-y", "-oone")
+        #expect(result.code == 0, "\(result.err)")
+        #expect(cli.text("one/folder/README.md") != "old" && !cli.exists("one/folder/README 2.md"))
+        #expect(result.out.contains("folder/README.md"), "\(result.out)")
+    }
+
+    /// -y replaces a link, never what it points to, and merges into no folder
+    /// through one: what is extracted stays in the output folder.
+    @Test func yesNeverWritesThroughALink() throws {
+        let cli = try CLI()
+        try cli.write("outside/kept.txt", "kept")
+        try FileManager.default.createDirectory(at: cli.url("out"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: cli.url("out/hello world.txt"), withDestinationURL: cli.url("outside/kept.txt"))
+        try FileManager.default.createSymbolicLink(at: cli.url("out/folder"), withDestinationURL: cli.url("outside"))
+        let result = try cli.run("x", CLI.smoke("zip"), "-y", "-oout")
+        #expect(result.code == 0, "\(result.err)")
+        #expect(cli.text("outside/kept.txt") == "kept")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: cli.url("outside").path) == ["kept.txt"])
+        let type = try FileManager.default.attributesOfItem(atPath: cli.url("out/hello world.txt").path)[.type] as? FileAttributeType
+        #expect(type == .typeRegular)
+        #expect(cli.exists("out/folder 2/README.md"))
+    }
+
     @Test func hereAndToFolder() throws {
         let cli = try CLI()
         try FileManager.default.copyItem(atPath: CLI.smoke("zip"), toPath: cli.url("copy.zip").path)

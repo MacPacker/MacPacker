@@ -8,8 +8,8 @@ description: Open, list, extract, test and create archives on macOS with the `ma
 
 `macpacker` is MacPacker's command-line tool: the same engines (7-Zip, XAD,
 SWCompression) and format detection as the app, without a window. It detects
-formats by content, not by extension, and never overwrites existing files: a
-name that is taken gets a free one (`name 2`).
+formats by content, not by extension, and leaves existing files alone: a name
+that is taken gets a free one (`name 2`), unless `-y` asks to extract over it.
 
 Check it is installed with `macpacker --version`. If it is missing, MacPacker
 installs it from Settings ▸ CLI.
@@ -40,6 +40,8 @@ and are relative to its top level, exactly as `list --json` prints them.
   the archive.
 - `-i` entries keep the folders they are in: `-i docs/a.txt` writes
   `<folder>/docs/a.txt`.
+- `-y` extracts over what is there, as in 7-Zip: files are replaced, folders
+  merged into. A link there is replaced, never followed.
 - Split archives: pass any volume; the others are found next to it.
 - Tarballs (`.tar.gz`, `.tar.xz`, …) extract in one step.
 

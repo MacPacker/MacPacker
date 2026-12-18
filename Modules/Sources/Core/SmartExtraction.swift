@@ -43,7 +43,8 @@ public enum SmartExtraction {
     /// folder's name is never split at a dot.
     ///
     /// Extraction never takes a name that is taken: what is already in the
-    /// destination stays as it was.
+    /// destination stays as it was. Only the tool's -y replaces it, and
+    /// `folderName` is the folder for that.
     public static func freeName(_ name: String, in directory: URL, isDirectory: Bool) -> String {
         // lstat, so that a broken symlink counts as taken too
         let isTaken = { (candidate: String) in
@@ -66,5 +67,13 @@ public enum SmartExtraction {
             counter += 1
         }
         return candidate(counter)
+    }
+
+    /// The folder `name` in `directory`, as extraction makes it: `name` itself
+    /// with `merging`, when a folder of that name is there, not a link to
+    /// one; otherwise a free name.
+    public static func folderName(_ name: String, in directory: URL, merging: Bool) -> String {
+        let type = (try? FileManager.default.attributesOfItem(atPath: directory.appending(component: name).path))?[.type] as? FileAttributeType
+        return merging && type == .typeDirectory ? name : freeName(name, in: directory, isDirectory: true)
     }
 }
