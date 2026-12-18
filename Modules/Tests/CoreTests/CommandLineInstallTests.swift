@@ -25,6 +25,9 @@ extension AllCoreTests {
             try? String(contentsOf: url, encoding: .utf8)
         }
 
+        /// A skill MacPacker wrote: it carries the marker.
+        private func skill(_ text: String) -> Data { Data("\(AgentSkill.marker)\n\(text)".utf8) }
+
         /// A copy of the tool, as far as Settings can tell: what every build holds.
         private let tool = Data("#!/bin/sh\n# \(CommandLineTool.versionSection)\necho tool\n".utf8)
 
@@ -35,11 +38,11 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: home) }
             let skills = AgentSkillAgent.claude.skillsFolder(home: home)
 
-            let file = try AgentSkill.install(Data("v1".utf8), into: skills)
-            try AgentSkill.install(Data("v2".utf8), into: skills)
+            let file = try AgentSkill.install(skill("v1"), into: skills)
+            try AgentSkill.install(skill("v2"), into: skills)
 
             #expect(file.path == home.appending(path: ".claude/skills/macpacker/SKILL.md").path)
-            #expect(text(file) == "v2")
+            #expect(try Data(contentsOf: file) == skill("v2"))
             #expect(AgentSkill.isInstalled(in: skills))
         }
 
@@ -59,6 +62,27 @@ extension AllCoreTests {
             #expect(text(project.appending(component: "SKILL.md")) == "theirs")
         }
 
+        /// A folder called SKILL.md, or a skill of the user's own called
+        /// `macpacker`, is theirs: neither replaced nor removed (Codex review
+        /// of #499: uninstall deleted the folder with all it held).
+        @Test func aSkillThatIsNotOursIsLeftAsItIs() throws {
+            let folderNamedSkill = try makeFolder(), usersOwn = try makeFolder()
+            defer { for folder in [folderNamedSkill, usersOwn] { try? FileManager.default.removeItem(at: folder) } }
+            let notes = folderNamedSkill.appending(path: "macpacker/SKILL.md/notes.md")
+            try FileManager.default.createDirectory(at: notes.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("mine".utf8).write(to: notes)
+            let theirs = usersOwn.appending(path: "macpacker/SKILL.md")
+            try FileManager.default.createDirectory(at: theirs.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("---\nname: macpacker\n---\nMy own notes on it.\n".utf8).write(to: theirs)
+
+            for skills in [folderNamedSkill, usersOwn] {
+                #expect(throws: AgentSkill.Failure.self) { try AgentSkill.uninstall(from: skills) }
+                #expect(throws: AgentSkill.Failure.self) { try AgentSkill.install(Data("skill".utf8), into: skills) }
+            }
+            #expect(text(notes) == "mine")
+            #expect(text(theirs) == "---\nname: macpacker\n---\nMy own notes on it.\n")
+        }
+
         @Test func aFileOfTheSameNameIsLeftAsItIs() throws {
             let skills = try makeFolder()
             defer { try? FileManager.default.removeItem(at: skills) }
@@ -75,7 +99,7 @@ extension AllCoreTests {
             let other = skills.appending(component: "other/SKILL.md")
             try FileManager.default.createDirectory(at: other.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data("other skill".utf8).write(to: other)
-            try AgentSkill.install(Data("skill".utf8), into: skills)
+            try AgentSkill.install(skill("skill"), into: skills)
             // Finder leaves one in a folder it has shown
             try Data().write(to: skills.appending(path: "macpacker/.DS_Store"))
 

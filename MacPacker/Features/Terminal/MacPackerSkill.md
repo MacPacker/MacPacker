@@ -2,6 +2,7 @@
 name: macpacker
 description: Open, list, extract, test and create archives on macOS with the `macpacker` command-line tool (MacPacker). Use whenever a task involves an archive or disk image — zip, 7z, rar, tar.gz and other tarballs, xz, zst, bz2, iso, dmg, cab, lha/lzh, Amiga lzx, StuffIt sit/sea, split archives (.zip.001, .z01, .7z.001), encrypted archives — or creating zip/7z archives, possibly with a password or split into volumes.
 ---
+<!-- Installed by MacPacker, which updates and removes this file. -->
 
 # macpacker
 

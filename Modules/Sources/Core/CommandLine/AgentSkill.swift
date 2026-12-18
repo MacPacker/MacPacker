@@ -56,15 +56,20 @@ public enum AgentSkill {
     public static let name = "macpacker"
     static let fileName = "SKILL.md"
 
+    /// The line every skill MacPacker writes holds (MacPackerSkill.md): a
+    /// SKILL.md without it is the user's own. Keep it.
+    public static let marker = "<!-- Installed by MacPacker, which updates and removes this file. -->"
+
     public enum Failure: LocalizedError, Equatable {
         /// What is called `macpacker` in the skills folder is not the skill:
-        /// a file, or a folder holding more than it. The name is matched without
-        /// case on most Macs, so a project folder `MacPacker` counts.
+        /// a file, a folder holding more than it, or a skill of the user's own.
+        /// The name is matched without case on most Macs, so a project folder
+        /// `MacPacker` counts.
         case notTheSkill(URL)
 
         public var errorDescription: String? {
             switch self {
-            case .notTheSkill(let url): "\(url.path) holds more than MacPacker's skill"
+            case .notTheSkill(let url): "\(url.path) is not MacPacker's skill"
             }
         }
     }
@@ -78,26 +83,29 @@ public enum AgentSkill {
     }
 
     /// Writes `skill` as `skillsFolder/macpacker/SKILL.md`, making the folders
-    /// that are missing. A `macpacker` there that holds anything else is left as
-    /// it is, and the install refused.
+    /// that are missing. A `macpacker` there that holds anything but a skill
+    /// MacPacker wrote is left as it is, and the install refused.
     @discardableResult
     public static func install(_ skill: Data, into skillsFolder: URL) throws -> URL {
         let folder = skillsFolder.appendingPathComponent(name, isDirectory: true)
-        try requireOnlyTheSkill(in: folder)
+        try requireOnlyOurSkill(in: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = folder.appendingPathComponent(fileName)
         try skill.write(to: target, options: .atomic)
         return target
     }
 
-    /// Removes the skill's folder from `skillsFolder`, but only while it holds
-    /// the skill and nothing else. Returns whether there was a skill to remove.
+    /// Removes the skill from `skillsFolder`, but only while its folder holds
+    /// a skill MacPacker wrote and nothing else: the file, then the folder once
+    /// it is empty. Returns whether there was a skill to remove.
     @discardableResult
     public static func uninstall(from skillsFolder: URL) throws -> Bool {
         guard isInstalled(in: skillsFolder) else { return false }
         let folder = skillsFolder.appendingPathComponent(name, isDirectory: true)
-        try requireOnlyTheSkill(in: folder)
-        try FileManager.default.removeItem(at: folder)
+        try requireOnlyOurSkill(in: folder)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent(fileName))
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent(".DS_Store"))
+        rmdir(folder.path)
         return true
     }
 
@@ -117,14 +125,19 @@ public enum AgentSkill {
         return agent.skillsFolder(home: home).resolvingSymlinksInPath().standardizedFileURL
     }
 
-    /// Nothing at `folder`, or a folder holding the skill alone.
-    private static func requireOnlyTheSkill(in folder: URL) throws {
+    /// Nothing at `folder`, or a folder holding a skill MacPacker wrote alone.
+    private static func requireOnlyOurSkill(in folder: URL) throws {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory) else { return }
         guard isDirectory.boolValue else { throw Failure.notTheSkill(folder) }
         let contents = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         // Finder leaves a .DS_Store in a folder it has shown
         guard contents.allSatisfy({ $0 == fileName || $0 == ".DS_Store" }) else {
+            throw Failure.notTheSkill(folder)
+        }
+        // a file, not a folder by that name, and ours, not the user's own skill
+        guard !contents.contains(fileName)
+                || (try? String(contentsOf: folder.appendingPathComponent(fileName), encoding: .utf8))?.contains(marker) == true else {
             throw Failure.notTheSkill(folder)
         }
     }

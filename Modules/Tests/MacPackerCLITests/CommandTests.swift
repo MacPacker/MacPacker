@@ -9,6 +9,7 @@
 
 import Testing
 import Foundation
+import Core
 
 private let smokeEntries = ["folder/README.md", "hello world.txt"]
 
@@ -562,6 +563,9 @@ struct SkillCommandTests {
         let skill = try cli.run("skill")
         #expect(skill.code == 0 && skill.out.contains("macpacker"))
         #expect(try cli.run("skill", "show").out == skill.out)
+        // what tells MacPacker's skill from the user's own: without it, no
+        // update of it would be allowed
+        #expect(skill.out.contains(AgentSkill.marker))
 
         // found: the shared folder always, Claude Code by its folder
         try FileManager.default.createDirectory(at: cli.home.appending(path: ".claude"), withIntermediateDirectories: true)
