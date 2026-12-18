@@ -23,7 +23,7 @@ struct MacPackerCommand: AsyncParsableCommand {
         // of the package itself is 0.0.0-dev, as the app's is
         version: EmbeddedSection.data(segment: "__TEXT", section: "__mp_version")
             .map { String(decoding: $0, as: UTF8.self) } ?? "0.0.0-dev",
-        subcommands: [List.self, Extract.self, Test.self, Create.self, Delete.self, Info.self, Formats.self, Open.self, Skill.self]
+        subcommands: [List.self, Extract.self, Test.self, Create.self, Delete.self, Info.self, Formats.self, Skill.self]
     )
 }
 
@@ -559,23 +559,6 @@ struct Formats: AsyncParsableCommand {
             Terminal.info("\(type.id.padding(toLength: 11, withPad: " ", startingAt: 0)) \(exts.padding(toLength: 27, withPad: " ", startingAt: 0)) \(engines.padding(toLength: 30, withPad: " ", startingAt: 0)) \(type.name)")
         }
         Terminal.info("\n(rw) = MacPacker can also write and edit this format with that engine.")
-    }
-}
-
-// MARK: open
-
-struct Open: ParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Open archives in the MacPacker app.")
-
-    @Argument(help: "The archives.") var archives: [String]
-
-    func run() throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        process.arguments = ["-b", "com.sarensx.MacPacker"] + archives.map { URL(commandLinePath: $0).path }
-        try process.run()
-        process.waitUntilExit()
-        if process.terminationStatus != 0 { throw CLIFailure(message: "Could not open MacPacker") }
     }
 }
 

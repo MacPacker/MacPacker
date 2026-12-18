@@ -159,7 +159,6 @@ struct OptionParsingTests {
         let install = try parse(["skill", "install", "--agent", "general", "--agent", "claude"], as: Skill.Install.self)
         #expect(install.agents == ["general", "claude"])
         #expect(try parse(["skill", "uninstall", "--path", "x"], as: Skill.Uninstall.self).path == "x")
-        #expect(try parse(["open", "a.zip"], as: Open.self).archives == ["a.zip"])
     }
 }
 

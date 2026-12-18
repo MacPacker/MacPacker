@@ -34,7 +34,8 @@ struct GeneralCommandTests {
         #expect(version.out.trimmingCharacters(in: .whitespacesAndNewlines) == "0.0.0-dev")
     }
 
-    @Test(arguments: [["bogus"], ["list"], ["extract", "a.zip", "--bogus"], ["create", "a.zip", "f", "--level", "nine"]])
+    // `open`, which started the app, is no command of the tool's (Codex review of #499)
+    @Test(arguments: [["bogus"], ["list"], ["extract", "a.zip", "--bogus"], ["create", "a.zip", "f", "--level", "nine"], ["open", "a.zip"]])
     func usageErrorsAre7(args: [String]) throws {
         let result = try CLI().run(args)
         #expect(result.code == 7, "\(args): \(result.err)")
