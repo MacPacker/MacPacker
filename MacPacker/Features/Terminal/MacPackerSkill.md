@@ -30,6 +30,9 @@ installs it from Settings ▸ CLI.
 
 Prefer `--json` whenever you read the output. Paths inside an archive use `/`
 and are relative to its top level, exactly as `list --json` prints them.
+`extract`, `create` and `delete` print one object per archive: `result` (`ok`,
+`error` or `cancelled`), `error`, and what was written as it really is named:
+`extracted`, `volumes` of a split archive, `added`, `removed`.
 
 ## Extracting
 

@@ -230,18 +230,19 @@ public struct ArchiveActions {
         return results
     }
 
-    /// What is inside `folder`, without the folder itself, as one archive.
-    public func compressContents(of folder: URL, to destination: URL, options: CompressionOptions? = nil) async -> ArchiveActionOutcome {
+    /// What is inside `folder`, without the folder itself, as one archive,
+    /// and the archive it wrote, as `compressArchive` has it.
+    public func compressContents(of folder: URL, to destination: URL, options: CompressionOptions? = nil) async -> (outcome: ArchiveActionOutcome, archive: URL) {
         let contents: [URL]
         do {
             contents = try Sandbox.accessSync(url: folder) {
                 try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             }
         } catch {
-            return .failed(error.localizedDescription)
+            return (.failed(error.localizedDescription), destination)
         }
-        guard !contents.isEmpty else { return .failed("\(folder.lastPathComponent) is empty") }
-        return await compress(contents, to: destination, options: options)
+        guard !contents.isEmpty else { return (.failed("\(folder.lastPathComponent) is empty"), destination) }
+        return await compressArchive(contents, to: destination, options: options)
     }
 
     // MARK: Test

@@ -673,6 +673,99 @@ struct SkillCommandTests {
     }
 }
 
+/// --json for what writes: an object per archive, as test --json has them,
+/// with the paths as they really are, a taken name's free one and each volume
+/// of a split included (Codex review of #499: extract, create and delete had
+/// no --json).
+struct JSONResultTests {
+
+    private func objects(_ result: CLI.Result) throws -> [[String: Any]] {
+        try #require(try? json(result.out) as? [[String: Any]], "\(result.out)\(result.err)")
+    }
+
+    /// The paths the tool printed are those of `urls`: the tool's are
+    /// /private/var, the tests' /var.
+    private func same(_ paths: Any?, _ urls: [URL]) -> Bool {
+        let printed = (paths as? [String]) ?? (paths as? String).map { [$0] }
+        return printed?.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path } == urls.map { $0.resolvingSymlinksInPath().path }
+    }
+
+    @Test func extract() throws {
+        let cli = try CLI()
+        let smoke = URL(fileURLWithPath: CLI.smoke("zip"))
+        let first = try objects(cli.run("extract", CLI.smoke("zip"), "-o", "out", "--json"))
+        #expect(first.count == 1 && first.first?["result"] as? String == "ok")
+        #expect(same(first.first?["archive"], [smoke]))
+        #expect(same(first.first?["extracted"], [cli.url("out/smoke")]))
+        let second = try objects(cli.run("extract", CLI.smoke("zip"), "-o", "out", "--json"))
+        #expect(same(second.first?["extracted"], [cli.url("out/smoke 2")]))
+        let entry = try objects(cli.run("x", CLI.smoke("zip"), "folder/README.md", "-oone", "--json"))
+        #expect(same(entry.first?["extracted"], [cli.url("one/folder/README.md")]))
+    }
+
+    @Test func extractFailing() throws {
+        let cli = try CLI()
+        try cli.write("a.txt", "a")
+        #expect(try cli.run("create", "-p", "right", "enc.7z", "a.txt").code == 0)
+        let result = try cli.run("extract", "--json", "-p", "wrong", "enc.7z", CLI.smoke("zip"), "-o", "out")
+        #expect(result.code == 2)
+        let all = try objects(result)
+        #expect(all.map { $0["result"] as? String } == ["error", "ok"])
+        #expect(all.first?["error"] as? String == "Wrong password")
+        #expect(same(all.first?["archive"], [cli.url("enc.7z")]))
+    }
+
+    @Test func create() throws {
+        let cli = try CLI()
+        var data = Data(count: 300 << 10)
+        data.withUnsafeMutableBytes { arc4random_buf($0.baseAddress!, $0.count) }
+        try data.write(to: cli.url("big.bin"))
+
+        let split = try cli.run("create", "-t7z", "-l", "0", "--volume-size", "100k", "v.7z", "big.bin", "--json")
+        #expect(split.code == 0, "\(split.err)")
+        let object = try #require(try objects(split).first)
+        #expect(object["result"] as? String == "ok")
+        #expect(same(object["archive"], [cli.url("v.7z.001")]))
+        let volumes = (object["volumes"] as? [String]) ?? []
+        #expect(volumes.count > 1)
+        #expect(same(volumes, (1...volumes.count).map { cli.url(String(format: "v.7z.%03d", $0)) }))
+        // and the line names the first volume, not a v.7z that is not there
+        let line = try cli.run("create", "-t7z", "-l", "0", "--volume-size", "100k", "w.7z", "big.bin")
+        #expect(line.out.contains("Created w.7z.001"), "\(line.out)")
+
+        #expect(try cli.run("create", "--each", "big.bin").code == 0)
+        let each = try objects(cli.run("create", "--each", "big.bin", "--json"))
+        #expect(same(each.first?["archive"], [cli.url("big 2.zip")]))
+        #expect(each.first?["volumes"] == nil)
+    }
+
+    @Test func addAndDelete() throws {
+        let cli = try CLI()
+        try cli.write("a.txt", "a")
+        try cli.write("b.txt", "b")
+        #expect(try cli.run("create", "x.zip", "a.txt").code == 0)
+        let added = try objects(cli.run("create", "x", "b.txt", "--json"))
+        #expect(added.first?["result"] as? String == "ok")
+        #expect(same(added.first?["archive"], [cli.url("x.zip")]))
+        #expect(added.first?["added"] as? [String] == ["b.txt"])
+
+        let removed = try objects(cli.run("delete", "x.zip", "a.txt", "--json"))
+        #expect(removed.first?["result"] as? String == "ok")
+        #expect(removed.first?["removed"] as? [String] == ["a.txt"])
+
+        let missing = try cli.run("delete", "x.zip", "nope.txt", "--json")
+        #expect(missing.code == 2)
+        #expect(try objects(missing).first?["error"] as? String == "No entry nope.txt")
+
+        #expect(try cli.run("create", "-p", "right", "enc.7z", "a.txt").code == 0)
+        let wrong = try cli.run("create", "-p", "wrong", "enc.7z", "b.txt", "--json")
+        #expect(wrong.code == 2)
+        let failed = try objects(wrong)
+        #expect(failed.first?["result"] as? String == "error")
+        #expect(failed.first?["error"] as? String == "Wrong password")
+    }
+}
+
 @Suite(.serialized)
 struct InterruptTests {
 

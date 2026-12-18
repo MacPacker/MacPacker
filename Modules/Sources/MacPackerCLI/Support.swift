@@ -291,8 +291,9 @@ struct Session {
     let center: ExtractionProgressCenter
     let progress: ProgressLine
     let passwords: PasswordTries
+    let results: Results
 
-    init(output: OutputOptions, engine: EngineOptions? = nil, password: String? = nil) throws {
+    init(output: OutputOptions, engine: EngineOptions? = nil, password: String? = nil, json: Bool = false) throws {
         output.apply()
         // Outside the app group: the CLI's own defaults, so the app's settings
         // are not read, and nothing the CLI does changes them.
@@ -314,6 +315,7 @@ struct Session {
         self.center = center
         self.progress = ProgressLine(center: center, enabled: !output.noProgress)
         self.passwords = passwords
+        self.results = Results(json: json)
         Interrupt.handle(jobsOf: center)
     }
 
@@ -324,6 +326,60 @@ struct Session {
         passwords.reset()
     }
 
+}
+
+/// How it went for each archive of a command that writes: a line as each
+/// ends, or with --json an object per archive, printed once the command is
+/// done, as `test --json` has them.
+@MainActor
+final class Results {
+    private let json: Bool
+    private var objects: [[String: Any]] = []
+
+    init(json: Bool) {
+        self.json = json
+    }
+
+    /// "<verb> <name> → <detail>", or what went wrong; with --json, the
+    /// archive's object, with `fields` for what it wrote or removed.
+    func report(_ outcome: ArchiveActionOutcome, verb: String, url: URL, detail: [String], fields: [String: Any] = [:]) {
+        let shown = detail.isEmpty ? "" : " → " + detail.prefix(5).joined(separator: ", ") + (detail.count > 5 ? ", …" : "")
+        add(outcome, url: url, line: "\(verb) \(url.lastPathComponent)\(shown)", fields: fields)
+    }
+
+    func add(_ outcome: ArchiveActionOutcome, url: URL, line: String, fields: [String: Any] = [:]) {
+        let name = url.lastPathComponent + ": "
+        switch (outcome, json) {
+        case (.done, false):
+            Terminal.info(line)
+        case (.done, true):
+            objects.append(["archive": url.path, "result": "ok"].merging(fields) { $1 })
+        case (.cancelled, false):
+            Terminal.error(name + "cancelled")
+        case (.cancelled, true):
+            objects.append(["archive": url.path, "result": "cancelled"])
+        case (.failed(let reason), false):
+            Terminal.error(reason.hasPrefix(name) ? reason : name + reason)
+        case (.failed(let reason), true):
+            objects.append(["archive": url.path, "result": "error", "error": reason.hasPrefix(name) ? String(reason.dropFirst(name.count)) : reason])
+        }
+    }
+
+    /// For a command on one archive that throws when it fails: as before a
+    /// line, or with --json the archive's object, and the command ends with
+    /// its code. A command-line error is no archive's: it stays a line.
+    func fail(_ url: URL, _ error: Error) throws -> Never {
+        let failure = error as? CLIFailure ?? CLIFailure(message: error.localizedDescription)
+        guard json, failure.code != ExitStatus.usage else { throw error }
+        add(failure.code == ExitStatus.cancelled ? .cancelled : .failed(failure.message), url: url, line: "")
+        print()
+        throw CLIFailure(message: "", code: failure.code)
+    }
+
+    /// The objects, with --json.
+    func print() {
+        if json { Terminal.json(objects) }
+    }
 }
 
 // MARK: Formatting and parsing

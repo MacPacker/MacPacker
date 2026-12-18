@@ -73,6 +73,7 @@ struct Extract: AsyncParsableCommand {
     @Option(name: [.customShort("i"), .customLong("entry")], help: ArgumentHelp("Extract only this entry (a path inside the archive). Repeatable.", valueName: "path"))
     var entries: [String] = []
     @Flag(help: .hidden) var flat = false
+    @Flag(help: "Print JSON.") var json = false
     @OptionGroup var passwordOptions: PasswordOptions
     @OptionGroup var engineOptions: EngineOptions
     @OptionGroup var outputOptions: OutputOptions
@@ -86,7 +87,7 @@ struct Extract: AsyncParsableCommand {
     }
 
     func run() async throws {
-        let session = try await Session(output: outputOptions, engine: engineOptions, password: passwordOptions.resolve(for: archives[0]))
+        let session = try await Session(output: outputOptions, engine: engineOptions, password: passwordOptions.resolve(for: archives[0]), json: json)
         var worst = ExitStatus.ok
         for path in archives {
             try await session.next()
@@ -97,6 +98,7 @@ struct Extract: AsyncParsableCommand {
             let status = await extract(url, to: target, session: session)
             worst = max(worst, status)
         }
+        await session.results.print()
         if worst != ExitStatus.ok { throw CLIFailure(message: "", code: worst) }
     }
 
@@ -114,7 +116,8 @@ struct Extract: AsyncParsableCommand {
         }
         session.progress.clear()
         let outcome = session.passwords.explain(result.outcome)
-        report(outcome, verb: "Extracted", url: url, detail: result.added.map(\.lastPathComponent).sorted())
+        let added = result.added.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        session.results.report(outcome, verb: "Extracted", url: url, detail: added.map(\.lastPathComponent), fields: ["extracted": added.map(\.path)])
         return code(for: outcome)
     }
 
@@ -122,23 +125,24 @@ struct Extract: AsyncParsableCommand {
     /// docs/a.txt lands in <target>/docs/a.txt, beside src/a.txt.
     @MainActor
     private func extractEntries(_ url: URL, to target: URL, session: Session) async -> Int32 {
+        let failed = { (reason: String) -> Int32 in
+            session.results.report(.failed(reason), verb: "Extracted", url: url, detail: [])
+            return ExitStatus.fatal
+        }
         let state: ArchiveState
         do {
             state = try await opened(url, in: session)
         } catch {
-            Terminal.error((error as? CLIFailure)?.message ?? error.localizedDescription)
-            return ExitStatus.fatal
+            return failed((error as? CLIFailure)?.message ?? error.localizedDescription)
         }
         if let reason = state.openError {
-            Terminal.error("\(url.lastPathComponent): \(reason)")
-            return ExitStatus.fatal
+            return failed(reason)
         }
         // by the folder they are in, in the order named
         var groups: [(folder: [String], items: [ArchiveItem])] = []
         for path in entries {
             guard let item = Listing.item(atPath: path, in: state) else {
-                Terminal.error("\(url.lastPathComponent): no entry \(path)")
-                return ExitStatus.fatal
+                return failed("no entry \(path)")
             }
             let folder = Array(path.split(separator: "/").map(String.init).dropLast())
             if let index = groups.firstIndex(where: { $0.folder == folder }) {
@@ -148,6 +152,7 @@ struct Extract: AsyncParsableCommand {
             }
         }
         var written: [String] = []
+        var extracted: [String] = []
         var outcome = ArchiveActionOutcome.done
         for group in groups where outcome == .done {
             let folder: URL
@@ -168,11 +173,13 @@ struct Extract: AsyncParsableCommand {
                 }
             } ?? .failed("nothing was extracted")
             // as the extraction named it
-            written += placed.map(\.lastPathComponent).sorted().map { (group.folder + [$0]).joined(separator: "/") }
+            let sorted = placed.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            written += sorted.map { (group.folder + [$0.lastPathComponent]).joined(separator: "/") }
+            extracted += sorted.map(\.path)
         }
         session.progress.clear()
         outcome = session.passwords.explain(outcome)
-        report(outcome, verb: "Extracted", url: url, detail: written)
+        session.results.report(outcome, verb: "Extracted", url: url, detail: written, fields: ["extracted": extracted])
         return code(for: outcome)
     }
 
@@ -281,6 +288,7 @@ struct Create: AsyncParsableCommand {
     @Flag(help: "Every input becomes its own archive.") var each = false
     @Flag(help: "Archive what is inside the folder, without the folder itself.") var contents = false
     @Option(name: .shortAndLong, help: ArgumentHelp("With --each: folder for the archives (default: next to each input).", valueName: "folder")) var output: String?
+    @Flag(help: "Print JSON.") var json = false
     @OptionGroup var passwordOptions: PasswordOptions
     @OptionGroup var outputOptions: OutputOptions
 
@@ -295,7 +303,7 @@ struct Create: AsyncParsableCommand {
     }
 
     func run() async throws {
-        let session = try await Session(output: outputOptions)
+        let session = try await Session(output: outputOptions, json: json)
         let catalog = session.services.catalog
 
         if each {
@@ -309,11 +317,12 @@ struct Create: AsyncParsableCommand {
                 let target = output.map(URL.init(commandLinePath:)) ?? input.deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
                 let dest = CompressDestination.unique(named: CompressDestination.name(files: [input], target: target, ext: format.rawValue), in: target)
-                let outcome = await session.actions.compress([input], to: dest, options: opts)
+                let written = await session.actions.compressArchive([input], to: dest, options: opts)
                 await session.progress.clear()
-                await report(outcome, verb: "Created", url: dest, detail: [])
-                worst = max(worst, code(for: outcome))
+                await session.results.report(written.outcome, verb: "Created", url: written.archive, detail: [], fields: Self.volumes(of: written.archive))
+                worst = max(worst, code(for: written.outcome))
             }
+            await session.results.print()
             if worst != ExitStatus.ok { throw CLIFailure(message: "", code: worst) }
             return
         }
@@ -328,26 +337,46 @@ struct Create: AsyncParsableCommand {
             archive.appendPathExtension(try Self.format(named: self.format, archive: archive, forWindows: forWindows, catalog: catalog).rawValue)
         }
         if FileManager.default.fileExists(atPath: archive.path) {
-            try await addToExisting(archive, inputs: inputs, session: session)
+            do {
+                let added = try await addToExisting(archive, inputs: inputs, session: session)
+                await session.results.add(.done, url: archive, line: "Updated \(archive.path): added \(added.count) item(s)", fields: ["added": added])
+            } catch {
+                try await session.results.fail(archive, error)
+            }
+            await session.results.print()
             return
         }
         let format = try Self.format(named: self.format, archive: archive, forWindows: forWindows, catalog: catalog)
         let opts = try options(format, password: passwordOptions.resolveNew(for: archive.lastPathComponent))
-        let outcome: ArchiveActionOutcome
+        let written: (outcome: ArchiveActionOutcome, archive: URL)
         if contents {
-            outcome = await session.actions.compressContents(of: inputs[0], to: archive, options: opts)
+            written = await session.actions.compressContents(of: inputs[0], to: archive, options: opts)
         } else {
-            outcome = await session.actions.compress(inputs, to: archive, options: opts)
+            written = await session.actions.compressArchive(inputs, to: archive, options: opts)
         }
         await session.progress.clear()
-        await report(outcome, verb: "Created", url: archive, detail: [])
-        if outcome != .done { throw CLIFailure(message: "The archive was not written", code: code(for: outcome)) }
+        // as it was written: the first volume of a split one
+        await session.results.report(written.outcome, verb: "Created", url: written.archive, detail: [], fields: Self.volumes(of: written.archive))
+        await session.results.print()
+        if written.outcome != .done { throw CLIFailure(message: json ? "" : "The archive was not written", code: code(for: written.outcome)) }
+    }
+
+    /// Each volume of `archive` when it was split — `x.7z.001`, `x.7z.002`,
+    /// … — for --json.
+    static func volumes(of archive: URL) -> [String: Any] {
+        let ext = archive.pathExtension
+        guard ext.count >= 3, ext.allSatisfy({ ("0"..."9").contains($0) }) else { return [:] }
+        let folder = archive.deletingLastPathComponent()
+        let volume = "^" + NSRegularExpression.escapedPattern(for: archive.deletingPathExtension().lastPathComponent) + "\\.[0-9]{3,}$"
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return ["volumes": names.sorted().filter { $0.range(of: volume, options: .regularExpression) != nil }.map { folder.appending(component: $0).path }]
     }
 
     /// Adds to an archive that exists, as 7z a does, in its own format: what
     /// the options say goes for what is added.
+    /// - Returns: the names added at its top level
     @MainActor
-    private func addToExisting(_ archive: URL, inputs: [URL], session: Session) async throws {
+    private func addToExisting(_ archive: URL, inputs: [URL], session: Session) async throws -> [String] {
         if volumeSize != nil {
             throw CLIFailure(message: "\(archive.lastPathComponent) exists, and an archive is split into volumes only when it is written new.", code: ExitStatus.usage)
         }
@@ -375,7 +404,7 @@ struct Create: AsyncParsableCommand {
         try stopped(archive, session: session)
         // in the words the other commands use when it was the password
         if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
-        Terminal.info("Updated \(archive.path): added \(added.count) item(s)")
+        return added.map(\.lastPathComponent)
     }
 
     /// The format to write: `name` — a format's extension or its id, in any
@@ -464,18 +493,26 @@ struct Delete: AsyncParsableCommand {
 
     @Argument(help: "The archive.") var archive: String
     @Argument(help: "Paths inside the archive to remove.") var entries: [String]
+    @Flag(help: "Print JSON.") var json = false
     @OptionGroup var passwordOptions: PasswordOptions
     @OptionGroup var output: OutputOptions
 
     func run() async throws {
         let url = URL(commandLinePath: archive)
         try requireExisting(url)
-        let session = try await Session(output: output, password: passwordOptions.resolve(for: url.lastPathComponent))
-        try await remove(url, session: session)
+        let session = try await Session(output: output, password: passwordOptions.resolve(for: url.lastPathComponent), json: json)
+        do {
+            let count = try await remove(url, session: session)
+            await session.results.add(.done, url: url, line: "Removed \(count) entr\(count == 1 ? "y" : "ies") from \(url.lastPathComponent)", fields: ["removed": entries])
+        } catch {
+            try await session.results.fail(url, error)
+        }
+        await session.results.print()
     }
 
+    /// - Returns: how many entries it removed
     @MainActor
-    private func remove(_ url: URL, session: Session) async throws {
+    private func remove(_ url: URL, session: Session) async throws -> Int {
         let state = try await opened(url, in: session)
         if let reason = state.openError { throw CLIFailure(message: reason) }
         guard state.canBeEdited else { throw CLIFailure(message: "MacPacker cannot change this kind of archive.") }
@@ -489,7 +526,7 @@ struct Delete: AsyncParsableCommand {
         session.progress.clear()
         try stopped(url, session: session)
         if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
-        Terminal.info("Removed \(items.count) entr\(items.count == 1 ? "y" : "ies") from \(url.lastPathComponent)")
+        return items.count
     }
 }
 
@@ -590,18 +627,5 @@ func opened(_ url: URL, in session: Session, encoding: String? = nil) async thro
 func stopped(_ url: URL, session: Session) throws {
     if session.center.jobs.last?.state == .cancelled {
         throw CLIFailure(message: "\(url.lastPathComponent): cancelled", code: ExitStatus.cancelled)
-    }
-}
-
-@MainActor
-func report(_ outcome: ArchiveActionOutcome, verb: String, url: URL, detail: [String]) {
-    switch outcome {
-    case .done:
-        let shown = detail.isEmpty ? "" : " → " + detail.prefix(5).joined(separator: ", ") + (detail.count > 5 ? ", …" : "")
-        Terminal.info("\(verb) \(url.lastPathComponent)\(shown)")
-    case .cancelled:
-        Terminal.error("\(url.lastPathComponent): cancelled")
-    case .failed(let reason):
-        Terminal.error("\(url.lastPathComponent): \(reason)")
     }
 }
