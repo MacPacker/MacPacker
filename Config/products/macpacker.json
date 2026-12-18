@@ -109,7 +109,7 @@
                 "hi": "कमांड-लाइन टूल",
                 "cs": "Nástroj příkazového řádku"
             },
-            "issues": ["480"]
+            "issues": ["499"]
           },
           {
             "type": "feat",
@@ -139,7 +139,7 @@
                 "hi": "AI एजेंटों के लिए स्किल",
                 "cs": "Dovednost pro AI agenty"
             },
-            "issues": ["480"]
+            "issues": ["499"]
           },
           {
             "type": "fix",
@@ -345,7 +345,7 @@
                 "hi": "Amiga LZX आर्काइव नहीं खुलते",
                 "cs": "Archivy Amiga LZX se neotevřou"
             },
-            "issues": ["480"]
+            "issues": ["499"]
           },
           {
             "type": "fix",
@@ -374,7 +374,7 @@
                 "hi": "StuffIt X (.sitx) अब समर्थित नहीं है",
                 "cs": "StuffIt X (.sitx) již není podporován"
             },
-            "issues": ["480"]
+            "issues": ["499"]
           }
         ]
       },
