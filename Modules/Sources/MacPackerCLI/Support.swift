@@ -351,7 +351,10 @@ enum Format {
         let lower = text.lowercased().replacingOccurrences(of: "b", with: "")
         let units: [Character: UInt64] = ["k": 1 << 10, "m": 1 << 20, "g": 1 << 30]
         if let last = lower.last, let unit = units[last] {
-            return UInt64(lower.dropLast()).map { $0 * unit }
+            // a number too big for its unit is refused, not wrapped or trapped
+            guard let number = UInt64(lower.dropLast()) else { return nil }
+            let (bytes, overflow) = number.multipliedReportingOverflow(by: unit)
+            return overflow ? nil : bytes
         }
         return UInt64(lower)
     }

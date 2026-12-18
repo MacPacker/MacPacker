@@ -341,6 +341,9 @@ struct CreateCommandTests {
         ["create", "--encryption", "bogus", "-p", "pw", "e.zip", "in"],
         ["create", "--dictionary", "lots", "d.7z", "in"],
         ["create", "--volume-size", "0", "v.7z", "in"],
+        // Codex review of #499: these crashed the tool
+        ["create", "--volume-size", "18446744073709551615g", "v.7z", "in"],
+        ["create", "--dictionary", "18014398509481984k", "d.7z", "in"],
         ["create", "-p", "pässwörd", "u.zip", "in"],
     ])
     func refusedOptions(args: [String]) throws {

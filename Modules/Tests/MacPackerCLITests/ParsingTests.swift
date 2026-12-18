@@ -169,7 +169,7 @@ struct ValueTests {
         #expect(Format.size(text) == bytes)
     }
 
-    @Test(arguments: ["", "m", "1.5g", "ten", "-1"])
+    @Test(arguments: ["", "m", "1.5g", "ten", "-1", "18446744073709551615g", "18014398509481984k"])
     func notSizes(text: String) {
         #expect(Format.size(text) == nil)
     }
