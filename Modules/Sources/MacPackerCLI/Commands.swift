@@ -372,8 +372,10 @@ struct Create: AsyncParsableCommand {
         guard await state.add(urls: added).value else {
             throw CLIFailure(message: state.error ?? "Could not add the files")
         }
-        await state.save(options: opts)?.value
+        // a job, so that Ctrl-C stops the write and it cleans up after itself
+        await state.save(options: opts, showingProgress: true)?.value
         session.progress.clear()
+        try stopped(archive, session: session)
         // in the words the other commands use when it was the password
         if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
         Terminal.info("Updated \(archive.path): added \(added.count) item(s)")
@@ -486,8 +488,9 @@ struct Delete: AsyncParsableCommand {
             items.append(item)
         }
         state.remove(items: items)
-        await state.save()?.value
+        await state.save(showingProgress: true)?.value
         session.progress.clear()
+        try stopped(url, session: session)
         if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
         Terminal.info("Removed \(items.count) entr\(items.count == 1 ? "y" : "ies") from \(url.lastPathComponent)")
     }
@@ -583,6 +586,14 @@ func opened(_ url: URL, in session: Session, encoding: String? = nil) async thro
     }
     session.progress.clear()
     return state
+}
+
+/// After a save: stopped by Ctrl-C, it says so, and the command ends there.
+@MainActor
+func stopped(_ url: URL, session: Session) throws {
+    if session.center.jobs.last?.state == .cancelled {
+        throw CLIFailure(message: "\(url.lastPathComponent): cancelled", code: ExitStatus.cancelled)
+    }
 }
 
 @MainActor

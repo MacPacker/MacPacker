@@ -1239,13 +1239,41 @@ extension ArchiveState {
     /// After a successful write the archive is reloaded from disk so the
     /// shown entries (and their source indices) match the file again. The
     /// write itself is `ArchiveSaver`'s; this keeps the window's state.
+    ///
+    /// - Parameter showingProgress: for a save with no window to show its
+    ///   progress in — the command-line tool's add and delete. Reported to the
+    ///   progress center like a compress, which can stop it: what it had
+    ///   written by then is removed, and the archive stays as it was.
     @discardableResult
     public func save(
         to destination: URL? = nil,
-        options: CompressionOptions? = nil
+        options: CompressionOptions? = nil,
+        showingProgress: Bool = false
     ) -> Task<Void, Never>? {
-        guard let saving = startSave(to: destination, options: options, job: nil, cancel: nil) else { return nil }
-        return Task { _ = await saving.value }
+        guard showingProgress, let target = destination ?? url else {
+            guard let saving = startSave(to: destination, options: options, job: nil, cancel: nil) else { return nil }
+            return Task { _ = await saving.value }
+        }
+        let cancel = ExtractionCancelFlag()
+        let job = progressCenter.begin(
+            kind: .compression,
+            archiveName: target.lastPathComponent,
+            destination: target.deletingLastPathComponent(),
+            itemCount: diff.count,
+            totalBytes: nil
+        )
+        progressCenter.setOnCancel(job) { cancel.cancel() }
+        guard let saving = startSave(to: destination, options: options, job: job, cancel: cancel) else {
+            progressCenter.finish(job, .done)
+            return nil
+        }
+        return Task {
+            switch await saving.value {
+            case .written: progressCenter.finish(job, .done)
+            case .cancelled: progressCenter.finish(job, .cancelled)
+            case .failed: progressCenter.finish(job, .failed(error ?? ""))
+            }
+        }
     }
 
     /// - Parameters:

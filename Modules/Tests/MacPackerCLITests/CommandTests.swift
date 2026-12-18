@@ -628,13 +628,42 @@ struct InterruptTests {
         }
     }
 
-    private func waitFor(_ cli: CLI, _ path: String) async throws {
+    private func waitUntil(_ what: String, _ condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(30)
-        while !cli.exists(path) {
-            #expect(Date() < deadline, "\(path) never appeared")
+        while !condition() {
+            #expect(Date() < deadline, "\(what) never happened")
             if Date() >= deadline { return }
             try await Task.sleep(for: .milliseconds(10))
         }
+    }
+
+    private func waitFor(_ cli: CLI, _ path: String) async throws {
+        try await waitUntil("\(path) appearing") { cli.exists(path) }
+    }
+
+    /// Runs `process` to its end, while `meanwhile` acts on it.
+    private func run(_ process: Process, of cli: CLI, meanwhile: @escaping @Sendable () async throws -> Void) async throws -> CLI.Result {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CLI.Result, Error>) in
+            Task.detached {
+                do {
+                    let result = try cli.finish(process) { process in
+                        try process.run()
+                        Task { try await meanwhile() }
+                    }
+                    continuation.resume(returning: result)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// How much the tool has written to stderr: it clears its status line
+    /// there each time it takes a Ctrl-C.
+    private func stderrSize(_ cli: CLI) -> Int {
+        ((try? FileManager.default.contentsOfDirectory(at: cli.root, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("err-") }
+            .compactMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize }.reduce(0, +)
     }
 
     /// Ctrl-C stops the archive being written and removes what it wrote, and
@@ -643,18 +672,9 @@ struct InterruptTests {
         let cli = try CLI()
         try slowInputs(cli)
         let process = cli.process(["create", "--each", "-t7z", "-l", "9", "-o", "out", "a.bin", "b.bin", "c.bin"])
-        let result = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CLI.Result, Error>) in
-            Task.detached {
-                do {
-                    let result = try cli.finish(process) { process in
-                        try process.run()
-                        Task { try await self.waitFor(cli, "out/a.7z"); process.interrupt() }
-                    }
-                    continuation.resume(returning: result)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+        let result = try await run(process, of: cli) {
+            try await self.waitFor(cli, "out/a.7z")
+            process.interrupt()
         }
         #expect(result.code == 255)
         #expect(result.err.contains("cancelled"))
@@ -662,27 +682,38 @@ struct InterruptTests {
         #expect(!cli.exists("out/b.7z") && !cli.exists("out/c.7z"))
     }
 
-    @Test func aSecondCtrlCQuitsAtOnce() async throws {
+    /// Ctrl-C stops an add as it stops a new archive: the write is called
+    /// off and cleans up after itself, and the archive stays as it was (Codex
+    /// review of #499: with no job to stop, the tool quit at once and left
+    /// its work copy behind). At a terminal, once the progress line shows.
+    @Test func ctrlCStopsAnAdd() throws {
+        let cli = try CLI()
+        try slowInputs(cli)
+        #expect(try cli.run("create", "-l", "0", "add.7z", "a.bin").code == 0)
+        let before = try Data(contentsOf: cli.url("add.7z"))
+
+        let result = try cli.runWithTerminal(["create", "-l", "9", "add.7z", "b.bin", "c.bin"], answers: [("Compressing add.7z", "\u{03}")])
+        #expect(result.code == 255, "\(result.out)")
+        #expect(result.out.contains("add.7z: cancelled"), "\(result.out)")
+        #expect(try Data(contentsOf: cli.url("add.7z")) == before)
+    }
+
+    /// A second Ctrl-C stops the job as the first does, so what it wrote is
+    /// still removed; only a third quits at once, as in 7-Zip (Codex review
+    /// of #499: the second quit at once and left the archive).
+    @Test func aSecondCtrlCStillCleansUp() async throws {
         let cli = try CLI()
         try slowInputs(cli)
         let process = cli.process(["create", "-t7z", "-l", "9", "all", "a.bin", "b.bin", "c.bin"])
-        let result = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CLI.Result, Error>) in
-            Task.detached {
-                do {
-                    let result = try cli.finish(process) { process in
-                        try process.run()
-                        Task {
-                            try await self.waitFor(cli, "all.7z")
-                            process.interrupt()
-                            process.interrupt()
-                        }
-                    }
-                    continuation.resume(returning: result)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+        let result = try await run(process, of: cli) {
+            try await self.waitFor(cli, "all.7z")
+            let before = self.stderrSize(cli)
+            process.interrupt()
+            // the second only once the first is taken, not merged with it
+            try await self.waitUntil("the first Ctrl-C being taken") { self.stderrSize(cli) > before }
+            if process.isRunning { process.interrupt() }
         }
         #expect(result.code == 255)
+        #expect(!cli.exists("all.7z"), "half-written archive left behind")
     }
 }

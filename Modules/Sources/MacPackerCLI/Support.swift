@@ -388,19 +388,23 @@ func code(for outcome: ArchiveActionOutcome) -> Int32 {
 /// Ctrl-C stops the running jobs the way the progress window's Stop does, so
 /// a half-written archive or extraction is removed rather than left behind,
 /// and what is left of a batch is not started. With no job running there is
-/// nothing to take back, and it quits at once; so does a second Ctrl-C.
+/// nothing to take back, and it quits at once; so does a third Ctrl-C, as in
+/// 7-Zip, for a job that does not stop.
 @MainActor
 enum Interrupt {
     private static var source: DispatchSourceSignal?
     private(set) static var requested = false
+    private static var count: UInt = 0
 
     static func handle(jobsOf center: ExtractionProgressCenter) {
         signal(SIGINT, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-        source.setEventHandler {
+        source.setEventHandler { [source] in
             MainActor.assumeIsolated {
+                // several presses in a row arrive as one event
+                count += source.data
                 let running = center.jobs.filter { !$0.isFinished }
-                if requested || running.isEmpty { quit() }
+                if running.isEmpty || count >= 3 { quit() }
                 requested = true
                 Terminal.status("\r\u{1B}[K")
                 for job in running { center.requestCancel(job.id) }
