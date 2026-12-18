@@ -386,6 +386,17 @@ struct Create: AsyncParsableCommand {
     }
 
     private func options(_ format: CompressionOptions.Format, password: String?) throws -> CompressionOptions {
+        // Encryption asked for that would not happen is refused, not left out:
+        // the archive would come out readable by anyone.
+        if password?.isEmpty == true {
+            throw CLIFailure(message: "The password is empty.", code: ExitStatus.usage)
+        }
+        if password == nil, encryption != nil || encryptNames {
+            throw CLIFailure(message: "--encryption and --encrypt-names need a password: -p, --ask-password or MACPACKER_PASSWORD.", code: ExitStatus.usage)
+        }
+        if encryptNames, !CompressionOptions.canEncryptFileNames(format) {
+            throw CLIFailure(message: "--encrypt-names is for 7z: a \(format.rawValue) lists its names in the clear.", code: ExitStatus.usage)
+        }
         var opts = CompressionOptions(format: format, level: level ?? 5)
         if let method {
             guard let m = CompressionOptions.Method(rawValue: method.lowercased()),
