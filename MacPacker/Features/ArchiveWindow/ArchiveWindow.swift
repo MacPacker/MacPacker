@@ -64,7 +64,8 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         window.setAccessibilityIdentifier(AccessibilityIdentifier.archiveWindow)
         super.init(window: window)
 
-        // the list, and on its right Apple's own full-height inspector (#478)
+        // the list, on its left the folders to extract to (#500), and on its
+        // right Apple's own full-height inspector (#478)
         let content = NSHostingController(rootView: ContentView(keepOpenSettings: { [weak self] in self?.openSettings = $0 })
             .environmentObject(appState)
             .environmentObject(archiveState)
@@ -75,12 +76,17 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
             .environment(\.openQuickCompressWindow, openQuickCompressWindow))
         // its .navigationTitle and .navigationSubtitle name the window
         content.sceneBridgingOptions = [.title]
+        let sidebar = NSHostingController(rootView: FavoritesSidebar()
+            .environmentObject(archiveState)
+            .environment(\.fileDragOverWindow, { [weak self] phase in self?.fileDrag(phase) }))
         // a drag that leaves the window over the inspector takes the card down too
         let inspector = NSHostingController(rootView: InspectorView(archiveState: archiveState)
             .onDrop(of: [.fileURL], delegate: WindowDragTracker { [weak self] phase in self?.fileDrag(phase) }))
-        // the split view keeps its width: SwiftUI's ideal one would snap it to the minimum
+        // the split view keeps their width: SwiftUI's ideal one would snap it to the minimum
+        sidebar.sizingOptions = [.minSize]
         inspector.sizingOptions = [.minSize]
-        window.contentViewController = ArchiveSplitViewController(state: archiveState, content: content, inspector: inspector)
+        window.contentViewController = ArchiveSplitViewController(
+            state: archiveState, sidebar: sidebar, content: content, inspector: inspector)
         // the view controller sized the window to its view, which has no size yet
         window.setContentSize(NSSize(width: 800, height: 500))
         window.toolbar = makeToolbar()
@@ -243,26 +249,36 @@ class ArchiveWindow: NSWindow {
     }
 }
 
-/// The archive window's list and, on its right, Apple's own full-height
-/// inspector (#478), with the toolbar split above it. Shown or not in every
-/// window alike, as View ▸ Show Inspector says it is; never on the start
-/// page, which has nothing to inspect.
+/// The archive window's list, on its left the sidebar of favorite folders
+/// (#500) and, on its right, Apple's own full-height inspector (#478), with the
+/// toolbar split above them. Shown or not in every window alike, as the View
+/// menu says they are; the inspector never on the start page, which has nothing
+/// to inspect.
 final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemValidation {
     private let state: ArchiveState
+    private let sidebar: NSSplitViewItem
     private let inspector: NSSplitViewItem
     private var subscriptions = Set<AnyCancellable>()
-    private var collapse: NSKeyValueObservation?
+    private var collapses: [NSKeyValueObservation] = []
 
-    init(state: ArchiveState, content: NSViewController, inspector: NSViewController) {
+    init(state: ArchiveState, sidebar: NSViewController, content: NSViewController, inspector: NSViewController) {
         self.state = state
+        self.sidebar = NSSplitViewItem(sidebarWithViewController: sidebar)
         self.inspector = NSSplitViewItem(inspectorWithViewController: inspector)
         super.init(nibName: nil, bundle: nil)
+        self.sidebar.minimumThickness = 140
+        self.sidebar.maximumThickness = 300
+        // a narrow window keeps it: collapsed, it would be hidden in every window
+        self.sidebar.canCollapseFromWindowResize = false
+        sidebar.view.frame.size.width = 180
+        self.sidebar.isCollapsed = !isSidebarWanted
+        addSplitViewItem(self.sidebar)
         addSplitViewItem(NSSplitViewItem(viewController: content))
         self.inspector.minimumThickness = 260
         self.inspector.maximumThickness = 440
         // its first width, at which a checksum shows four groups to a line
         inspector.view.frame.size.width = 300
-        self.inspector.isCollapsed = !isWanted
+        self.inspector.isCollapsed = !isInspectorWanted
         addSplitViewItem(self.inspector)
 
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
@@ -273,25 +289,47 @@ final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemVali
             .sink { [weak self] in MainActor.assumeIsolated { self?.follow() } }
             .store(in: &subscriptions)
         // dragged shut by its edge: hidden as with the button, in every window
-        collapse = self.inspector.observe(\.isCollapsed) { [weak self] _, _ in
-            MainActor.assumeIsolated {
-                guard let self, self.inspector.isCollapsed, self.isWanted else { return }
-                UserDefaults.standard.set(false, forKey: Keys.showsInspector)
-            }
-        }
+        collapses = [
+            self.sidebar.observe(\.isCollapsed) { [weak self] _, _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.sidebar.isCollapsed, self.isSidebarWanted else { return }
+                    UserDefaults.standard.set(false, forKey: Keys.showFavoritesSidebar)
+                }
+            },
+            self.inspector.observe(\.isCollapsed) { [weak self] _, _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.inspector.isCollapsed, self.isInspectorWanted else { return }
+                    UserDefaults.standard.set(false, forKey: Keys.showsInspector)
+                }
+            },
+        ]
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private var isWanted: Bool {
+    private var isSidebarWanted: Bool {
+        UserDefaults.standard.bool(forKey: Keys.showFavoritesSidebar)
+    }
+
+    private var isInspectorWanted: Bool {
         UserDefaults.standard.bool(forKey: Keys.showsInspector) && state.hasArchive
     }
 
     private func follow() {
-        guard inspector.isCollapsed == isWanted else { return }
-        inspector.animator().isCollapsed = !isWanted
+        if sidebar.isCollapsed == isSidebarWanted {
+            sidebar.animator().isCollapsed = !isSidebarWanted
+        }
+        if inspector.isCollapsed == isInspectorWanted {
+            inspector.animator().isCollapsed = !isInspectorWanted
+        }
+    }
+
+    /// The toolbar's Sidebar button does what View ▸ Show Sidebar does.
+    override func toggleSidebar(_ sender: Any?) {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey: Keys.showFavoritesSidebar), forKey: Keys.showFavoritesSidebar)
     }
 
     /// The toolbar's Inspector button does what View ▸ Show Inspector does.

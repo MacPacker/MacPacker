@@ -170,6 +170,7 @@ public final class ArchiveOutlineController: NSViewController {
         outlineView.delegate = self
         outlineView.dataSource = self
         if features.contains(.dragOut) {
+            outlineView.setDraggingSourceOperationMask(.copy, forLocal: true)
             outlineView.setDraggingSourceOperationMask(.copy, forLocal: false)
         }
         if features.contains(.navigation) {
@@ -742,6 +743,19 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         }
     }
 
+    /// AppKit supplies exactly the rows that got a promise, after filtering out
+    /// children of dragged folders. A local drop can use them without asking
+    /// Finder's promise delegate to write each entry separately.
+    public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                            willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
+        self.outlineView.draggedItems = draggedItems.compactMap { $0 as? ArchiveItem }
+    }
+
+    public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                            endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        self.outlineView.draggedItems = []
+    }
+
     public func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
         guard features.contains(.dragOut), let state, let item = item as? ArchiveItem else { return nil }
         // a row inside a folder dragged along comes with the folder (#251 C4)
@@ -879,6 +893,13 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
 /// features allow.
 public final class ArchiveOutlineView: NSOutlineView, NSMenuItemValidation {
     weak var controller: ArchiveOutlineController?
+    fileprivate var draggedItems: [ArchiveItem] = []
+
+    /// Only the source window can resolve these entries and their password requests.
+    public func draggedItems(in state: ArchiveState) -> [ArchiveItem] {
+        controller?.state === state ? draggedItems : []
+    }
+
     nonisolated(unsafe) private var keyMonitor: Any?
 
     deinit {

@@ -34,6 +34,14 @@ public enum Keys {
     /// window (#280). Off by default.
     public static let extractOnOpen = "extractOnOpen"
 
+    /// Whether the archive window shows the sidebar of favorite folders to
+    /// extract to. Off by default, so the window looks as it did until asked.
+    public static let showFavoritesSidebar = "showFavoritesSidebar"
+    /// The sidebar's folders as absolute paths, in their order. Unset means the
+    /// defaults (Desktop, Downloads, Documents, Applications); an empty array
+    /// means the user removed them all.
+    public static let favoriteFolders = "favoriteFolders"
+
     // list settings
     /// Whether the archive window and Quick Look list the files Finder hides,
     /// greyed out as Finder shows them. Off by default (#304).
