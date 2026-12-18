@@ -170,6 +170,22 @@ struct ExtractCommandTests {
         #expect(try cli.run("extract", "x.zip", "-i", "docs", "-o", "out").out.contains("docs 2"))
         #expect(try cli.run("extract", "x.zip", "-i", "nope", "-o", "out").code == 2)
     }
+
+    /// An entry's folders are made inside the output folder, never through a
+    /// link there (Codex review of #499: out/folder linked elsewhere took
+    /// README.md along).
+    @Test func anEntryIsNotWrittenThroughALink() throws {
+        let cli = try CLI()
+        let outside = cli.url("outside")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: cli.url("out"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: cli.url("out/folder"), withDestinationURL: outside)
+
+        let result = try cli.run("extract", CLI.smoke("zip"), "-i", "folder/README.md", "-o", "out")
+        #expect(result.code == 2)
+        #expect(result.err.contains("folder"), "\(result.err)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
+    }
 }
 
 struct PasswordCommandTests {

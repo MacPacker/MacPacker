@@ -150,11 +150,11 @@ struct Extract: AsyncParsableCommand {
         var written: [String] = []
         var outcome = ArchiveActionOutcome.done
         for group in groups where outcome == .done {
-            let folder = group.folder.reduce(target) { $0.appendingPathComponent($1, isDirectory: true) }
+            let folder: URL
             do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                folder = try Self.folder(group.folder, in: target)
             } catch {
-                outcome = .failed(error.localizedDescription)
+                outcome = .failed((error as? CLIFailure)?.message ?? error.localizedDescription)
                 break
             }
             let before = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
@@ -177,6 +177,23 @@ struct Extract: AsyncParsableCommand {
         outcome = session.passwords.explain(outcome)
         report(outcome, verb: "Extracted", url: url, detail: written)
         return code(for: outcome)
+    }
+
+    /// `target`/`names`, made folder by folder inside `target` and never
+    /// through a link that is there: what is extracted stays below `target`.
+    static func folder(_ names: [String], in target: URL) throws -> URL {
+        var folder = target
+        for name in names {
+            guard name != "..", name != "." else { throw CLIFailure(message: "\(name) is not a folder name") }
+            folder.appendPathComponent(name, isDirectory: true)
+            // the link itself, not what it points to
+            switch (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.type] as? FileAttributeType {
+            case nil: try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            case .typeDirectory?: continue
+            default: throw CLIFailure(message: "\(folder.path) is not a folder")
+            }
+        }
+        return folder
     }
 }
 
