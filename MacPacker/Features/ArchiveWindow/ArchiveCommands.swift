@@ -17,6 +17,8 @@ import SwiftUI
 /// front window's state is resolved through its window controller instead,
 /// and the actions validate themselves (no-op when nothing applies).
 struct ArchiveCommands: Commands {
+    @AppStorage(Keys.showFavoritesSidebar) private var showSidebar = false
+
     /// Read so "Edit with …" names the editor anew once Settings change it.
     @AppStorage(Keys.textEditor) private var textEditor: String = ""
 
@@ -74,6 +76,15 @@ struct ArchiveCommands: Commands {
 
             // Deletion is the standard Edit ▸ Delete menu item, handled by the
             // archive list (ArchiveOutlineView.delete(_:)) — not a File command.
+        }
+
+        CommandGroup(replacing: .sidebar) {
+            Button {
+                showSidebar.toggle()
+            } label: {
+                Text(showSidebar ? .archiveSidebarHide : .archiveSidebarShow)
+            }
+            .keyboardShortcut("s", modifiers: [.control, .command])
         }
 
         // Edit ▸ Find, right after Select All, as in Finder and Mail.

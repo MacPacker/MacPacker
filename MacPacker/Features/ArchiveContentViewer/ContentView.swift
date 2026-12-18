@@ -12,6 +12,7 @@ import SwiftUI
 
 struct ContentView: View {
     // settings
+    @AppStorage(Keys.showFavoritesSidebar) private var showSidebar = false
     @AppStorage(Keys.settingBreadcrumbPosition) var breadcrumbPosition: BreadcrumbPosition = .bottom
     
     // environment
@@ -25,7 +26,7 @@ struct ContentView: View {
     /// and say that the previous attempt was rejected.
     @State private var passwordRequest: ArchivePasswordRequest?
 
-    var body: some View {
+    private var archiveContent: some View {
         VStack(spacing: 0) {
             if breadcrumbPosition == .top {
                 if let selectedItem = archiveState.selectedItem {
@@ -59,6 +60,19 @@ struct ContentView: View {
         // is still over the window: told when it leaves, the window takes its
         // card over the toolbar down (#251 G2).
         .onDrop(of: [.fileURL], delegate: WindowDragTracker(fileDrag: fileDragOverWindow))
+    }
+
+    var body: some View {
+        // The system sidebar, with its own toggle in the toolbar.
+        NavigationSplitView(columnVisibility: Binding(
+            get: { showSidebar ? .all : .detailOnly },
+            set: { showSidebar = $0 != .detailOnly }
+        )) {
+            FavoritesSidebar()
+                .navigationSplitViewColumnWidth(min: 140, ideal: 180, max: 300)
+        } detail: {
+            archiveContent
+        }
         .toolbar {
             ArchiveContentToolbarView(
                 archiveState: archiveState
