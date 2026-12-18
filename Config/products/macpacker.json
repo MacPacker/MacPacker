@@ -23,6 +23,35 @@
         "items": [
           {
             "type": "feat",
+            "title": {
+                "en": "Sidebar with favorite folders to extract to",
+                "zh-Hans": "从侧边栏解压到常用文件夹",
+                "fr": "Extraire vers les dossiers favoris de la barre latérale",
+                "de": "In Favoriten der Seitenleiste entpacken",
+                "it": "Estrai nelle cartelle preferite della barra laterale",
+                "ja": "サイドバーのお気に入りのフォルダに展開",
+                "fa": "استخراج در پوشه‌های دلخواه نوار کناری",
+                "pl": "Rozpakuj do ulubionych folderów na pasku bocznym",
+                "pt-BR": "Extraia para pastas favoritas da barra lateral",
+                "ru": "Распаковка в избранные папки на боковой панели",
+                "uk": "Розпакування в улюблені папки на бічній панелі",
+                "es-MX": "Extrae en carpetas favoritas de la barra lateral",
+                "ko": "사이드바의 즐겨찾는 폴더에 압축 풀기",
+                "nl": "Pak uit naar favoriete mappen in de navigatiekolom",
+                "tr": "Kenar çubuğundaki favori klasörlere çıkarın",
+                "vi": "Giải nén vào thư mục ưa thích ở thanh bên",
+                "ar": "فك الضغط في المجلدات المفضلة بالشريط الجانبي",
+                "ca": "Extreu a les carpetes favorites de la barra lateral",
+                "el": "Αποσυμπίεση σε αγαπημένους φακέλους της πλαϊνής στήλης",
+                "nb": "Pakk ut til favorittmapper i sidepanelet",
+                "zh-TW": "解壓縮到側邊欄的喜好項目檔案夾",
+                "hi": "साइडबार के पसंदीदा फ़ोल्डर में फ़ाइलें निकालें",
+                "cs": "Rozbalení do oblíbených složek na bočním panelu"
+            },
+            "issues": ["500"]
+          },
+          {
+            "type": "feat",
             "highlight": true,
             "title": {
                 "en": "Open any file in an archive with its default app",

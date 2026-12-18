@@ -8939,6 +8939,90 @@
         }
       }
     },
+    "archiveSidebarAddFolder": {
+      "comment": "Tooltip for the plus button that adds a folder to the archive sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Favorite Folder"
+          }
+        }
+      }
+    },
+    "archiveSidebarExtractArchive": {
+      "comment": "Extracts the entire archive into the folder clicked in the sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract Archive Here"
+          }
+        }
+      }
+    },
+    "archiveSidebarExtractSelected": {
+      "comment": "Extracts the selected archive entries into the folder clicked in the sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract Selected Here"
+          }
+        }
+      }
+    },
+    "archiveSidebarExtractTo": {
+      "comment": "Section heading above favorite destination folders in the archive sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract To"
+          }
+        }
+      }
+    },
+    "archiveSidebarHide": {
+      "comment": "View menu item to hide the sidebar of favorite extraction folders.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Sidebar"
+          }
+        }
+      }
+    },
+    "archiveSidebarRemove": {
+      "comment": "Removes a favorite from the sidebar, leaving the folder on disk.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Sidebar"
+          }
+        }
+      }
+    },
+    "archiveSidebarShow": {
+      "comment": "View menu item to show the sidebar of favorite extraction folders.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Sidebar"
+          }
+        }
+      }
+    },
     "archiveTestChecksumMismatch": {
       "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged.",
       "extractionState": "manual",
@@ -20522,6 +20606,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定"
+          }
+        }
+      }
+    },
+    "commonShowInFinder": {
+      "comment": "Reveals the selected folder in Finder. Keep Finder untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
           }
         }
       }
@@ -32918,6 +33014,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "在選單列顯示"
+          }
+        }
+      }
+    },
+    "settingsSidebar": {
+      "comment": "Settings tab for choosing the favorite extraction folders shown in archive windows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar"
+          }
+        }
+      }
+    },
+    "settingsSidebarOrderHint": {
+      "comment": "Hint in Settings. Users reorder favorites in the archive window’s sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag folders in the sidebar to change their order."
+          }
+        }
+      }
+    },
+    "settingsSidebarOtherFolders": {
+      "comment": "Label beside the list of additional folders the user chose for the archive sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        }
+      }
+    },
+    "settingsSidebarShow": {
+      "comment": "Checkbox that shows or hides the sidebar in all archive windows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show sidebar"
+          }
+        }
+      }
+    },
+    "settingsSidebarStandardFolders": {
+      "comment": "Label beside checkboxes for built-in destinations such as Desktop and Downloads.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
           }
         }
       }

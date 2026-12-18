@@ -538,6 +538,18 @@ extension AllCoreTests {
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: docs) != nil)
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: top) != nil)
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: a) == nil, "the file comes a second time, beside its folder")
+
+            // AppKit starts the session with just the rows that got a promise.
+            // A sidebar drop belongs to this archive and to those exact rows.
+            let outline = list.outlineView
+            let session = NSDraggingSession()
+            let other = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            outline.dataSource?.outlineView?(outline, draggingSession: session, willBeginAt: .zero, forItems: [docs, top])
+            state.select([a])
+            #expect(outline.draggedItems(in: state).map(\.id) == [docs.id, top.id])
+            #expect(outline.draggedItems(in: other).isEmpty)
+            outline.dataSource?.outlineView?(outline, draggingSession: session, endedAt: .zero, operation: .copy)
+            #expect(outline.draggedItems(in: state).isEmpty)
         }
 
         /// #251 C. A row dragged out shows its icon and its name, as in
