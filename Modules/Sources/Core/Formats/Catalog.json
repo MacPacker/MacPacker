@@ -223,8 +223,7 @@
       "mime": [],
       "rules": [],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
-        { "id": "xad", "capabilities": ["listContents", "extractFiles"] }
+        { "id": "xad", "capabilities": ["listContents", "extractFiles"], "default": true }
       ]
     },
     {
@@ -356,20 +355,6 @@
       "mime": ["application/x-stuffit"],
       "rules": [
         { "policy": "any", "tests": [{"type": "signature", "bytes": "53 74 75 66 66 49 74 20", "offset": 0}] }
-      ],
-      "engines": [
-        { "id": "xad", "capabilities": ["listContents", "extractFiles"], "default": true }
-      ]
-    },
-    {
-      "id": "sitx",
-      "name": "StuffIt X Archive",
-      "kind": "archive",
-      "uti": ["com.stuffit.archive.sitx"],
-      "extensions": ["sitx"],
-      "mime": ["application/x-stuffitx"],
-      "rules": [
-        { "policy": "any", "tests": [{"type": "signature", "bytes": "53 74 75 66 66 49 74 21", "offset": 0}] }
       ],
       "engines": [
         { "id": "xad", "capabilities": ["listContents", "extractFiles"], "default": true }

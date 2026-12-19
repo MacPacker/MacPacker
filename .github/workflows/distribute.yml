@@ -84,3 +84,41 @@ jobs:
       # installed through the shared pre-build hook, so nothing app-specific
       # lives in workflows-apple.
       pre-build-script: .ci/install-sevenzip.sh
+
+  # The command-line tool on the beta's pre-release: a TestFlight build, whose
+  # version has no release yet, installs the newest release's. Built, signed
+  # and notarized by scripts/build-cli.sh; workflows-apple knows nothing of it.
+  cli:
+    needs: distribute
+    if: github.repository == 'MacPacker/MacPacker' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, lb_27_xcode]
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive   # 7-Zip and XADMaster; the test archives stay out (`update = none`)
+      # the beta tag the run above put on this commit; none when nothing changed
+      - name: Find this commit's beta
+        id: beta
+        run: |
+          tag=$(git ls-remote --tags origin 'v*' \
+            | awk -v sha="$GITHUB_SHA" '$1 == sha { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' \
+            | sort -uV | tail -1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Build, sign and notarize
+        if: steps.beta.outputs.tag != ''
+        run: scripts/build-cli.sh
+        env:
+          MACPACKER_VERSION:       ${{ steps.beta.outputs.tag }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_PASSWORD:   ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          KEYCHAIN_PASSWORD:       ${{ secrets.KEYCHAIN_PASSWORD }}
+          ASC_KEY_ID:              ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID:           ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_BASE64:          ${{ secrets.ASC_KEY_BASE64 }}
+      - name: Attach to the pre-release
+        if: steps.beta.outputs.tag != ''
+        run: gh release upload "$TAG" build/cli/macpacker-cli.zip build/cli/macpacker-cli.zip.sha256 --clobber
+        env:
+          TAG: ${{ steps.beta.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}

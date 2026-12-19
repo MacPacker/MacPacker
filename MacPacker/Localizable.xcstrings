@@ -8940,7 +8940,7 @@
       }
     },
     "archiveTestChecksumMismatch": {
-      "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged.",
+      "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged. Also the reason after \"Couldn't install:\" in Settings ▸ CLI, when the downloaded command-line tool doesn't match its checksum.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -33210,6 +33210,18 @@
         }
       }
     },
+    "settingsTerminal": {
+      "comment": "Title of the settings tab where the command-line tool and the agent skill are installed. CLI = command-line interface; keep it as short as the English.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI"
+          }
+        }
+      }
+    },
     "settingsToolbarIconColored": {
       "comment": "Choice for the icon of the MacPacker button in Finder's toolbar: the colored app icon",
       "extractionState": "manual",
@@ -35222,6 +35234,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yearly support"
+          }
+        }
+      }
+    },
+    "terminalAgentGeneral": {
+      "comment": "Name of the row for the shared skills folder (~/.agents/skills) that most AI agents read, Codex and Grok Build among them; Claude Code has a row of its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General agents"
+          }
+        }
+      }
+    },
+    "terminalAgentSkill": {
+      "comment": "Label of the settings section that installs the macpacker skill for AI coding agents (Claude Code, Codex, Grok Build). Agent skills are files that teach an AI agent a tool.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Skills"
+          }
+        }
+      }
+    },
+    "terminalAgentSkillsFolder": {
+      "comment": "Message in the folder panel that installs the agent skill for one agent, and the error when another folder was chosen there. Arguments: agent name (e.g. Claude Code, or General agents), the skills folder's path (e.g. ~/.claude/skills), not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skills for %1$@ go in %2$@."
+          }
+        }
+      }
+    },
+    "terminalChooseToolFolder": {
+      "comment": "Message in the folder panel for installing the command-line tool. PATH is the shell's search path for commands and not translated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a folder in your PATH."
+          }
+        }
+      }
+    },
+    "terminalCommandLineTool": {
+      "comment": "Label of the settings row that installs the macpacker command for Terminal.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command-line tool"
+          }
+        }
+      }
+    },
+    "terminalErrorInstall": {
+      "comment": "Error in Settings ▸ CLI when installing the command-line tool or the agent skill fails. Argument: the reason, mostly the system's, already translated by macOS.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't install: %@"
+          }
+        }
+      }
+    },
+    "terminalErrorUninstall": {
+      "comment": "Error in Settings ▸ CLI when removing the command-line tool or the agent skill fails. Argument: the system's reason, already translated by macOS.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't uninstall: %@"
+          }
+        }
+      }
+    },
+    "terminalInstall": {
+      "comment": "Button that installs the command-line tool or the agent skill; a folder panel follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install…"
+          }
+        }
+      }
+    },
+    "terminalInstallHere": {
+      "comment": "Confirm button of the folder panel in which the user picks where to install the command-line tool or skill.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Here"
+          }
+        }
+      }
+    },
+    "terminalManagedByHomebrew": {
+      "comment": "Shown in Settings ▸ CLI instead of the Update and Uninstall buttons when Homebrew installed the command-line tool: Homebrew updates and removes it. Homebrew is a product name: keep it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Managed by Homebrew"
+          }
+        }
+      }
+    },
+    "terminalUninstall": {
+      "comment": "Button that removes the installed command-line tool or agent skill, and the confirm button of the folder panel that may follow.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall"
+          }
+        }
+      }
+    },
+    "terminalUpdate": {
+      "comment": "Button that replaces the installed command-line tool or agent skill with the one of this MacPacker version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
           }
         }
       }

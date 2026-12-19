@@ -48,11 +48,10 @@ extension ArchiveEngineType {
             // Compiled in from the vendored 7-Zip sources.
             SevenZipArchive.libraryVersion
         case .xad:
-            // CFBundleVersion of the embedded XADMaster.framework. Note this is
-            // upstream XADMaster's version -- it does not move when the fork's
-            // branch revision does. XADMasterVersionString from XADMaster.h is
-            // declared but never defined in the shipped binary, so it can't be used.
-            Bundle(for: XADArchive.self).infoDictionary?["CFBundleVersion"] as? String ?? "—"
+            // CFBundleVersion of the XADMaster submodule's Info.plist, which is
+            // compiled in now rather than embedded as a framework.
+            // EngineVersionTests fails if this drifts from the submodule.
+            "3.10 (libxad 13.0, modified)"
         case .swc:
             // ponytail: hardcoded. SWCompression exposes no version at runtime --
             // its _SWC_VERSION is internal and lives in the `swcomp` executable

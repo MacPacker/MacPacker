@@ -15,6 +15,8 @@ struct SingleExtractionResult {
 struct MultiExtractionResult {
     let urls: [UUID: URL]
     let tempDirs: [URL]
+    /// Where what was moved into the destination is now.
+    var placed: [URL] = []
 }
 
 /// What `copyfile` asks while it copies: whether to go on.
@@ -32,11 +34,15 @@ final actor ArchiveExtractor {
     /// Moves an extracted item into place: `FileManager.moveItem`, unless a
     /// test watches where the moves run.
     private let moveItem: @Sendable (_ from: URL, _ to: URL) throws -> Void
+    /// Whether what is extracted goes over what is there, as 7-Zip's -y has
+    /// it, rather than beside it under a free name: see `place`.
+    private let replaces: Bool
 
     init(
         archiveEngineSelector: ArchiveEngineSelectorProtocol,
         passwordResolver: @escaping ArchivePasswordResolver,
         onTempDirectoryCreated: (@Sendable (URL) -> Void)? = nil,
+        replacing: Bool = false,
         moveItem: @escaping @Sendable (_ from: URL, _ to: URL) throws -> Void = {
             try FileManager.default.moveItem(at: $0, to: $1)
         }
@@ -44,6 +50,7 @@ final actor ArchiveExtractor {
         self.archiveEngineSelector = archiveEngineSelector
         self.passwordResolver = passwordResolver
         self.onTempDirectoryCreated = onTempDirectoryCreated
+        self.replaces = replacing
         self.moveItem = moveItem
     }
 
@@ -58,15 +65,17 @@ final actor ArchiveExtractor {
     ///   - extractedURLs: The extracted item urls keyed by item id.
     ///   - destination: The target directory.
     ///   - items: List of items relevant for being moved.
+    /// - Returns: where they are now
     private func moveExtractedItems(
         _ extractedURLs: [UUID: URL],
         to destination: URL,
         items: [ArchiveItem]
-    ) async throws {
+    ) async throws -> [URL] {
         _ = destination.startAccessingSecurityScopedResource()
         defer { destination.stopAccessingSecurityScopedResource() }
         
         let itemsById = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        var placed: [URL] = []
 
         // Finally, move the file from the temp location to the actual destination.
         for (id, sourceURL) in extractedURLs {
@@ -81,10 +90,41 @@ final actor ArchiveExtractor {
             if let parentID = item.parent, itemsById[parentID] != nil { continue }
 
             let isDirectory = item.type == .directory || item.type == .virtual
-            let targetURL = destination.appending(
-                component: SmartExtraction.freeName(item.name, in: destination, isDirectory: isDirectory))
-            try await runBlocking { [moveItem] in try moveItem(sourceURL, targetURL) }
+            let name = item.name
+            placed.append(try await runBlocking { @Sendable [self] in
+                try place(sourceURL, named: name, into: destination, isDirectory: isDirectory)
+            })
         }
+        return placed
+    }
+
+    /// Moves `item` into `destination` as `name`, under a free name when that
+    /// one is taken; or, when the extraction replaces, over what is there of
+    /// the same kind: a file in place of a file or a link, a folder merged
+    /// into a folder. A link is replaced itself, never followed, and nothing
+    /// is merged into one.
+    /// - Returns: where it is now
+    nonisolated private func place(_ item: URL, named name: String, into destination: URL, isDirectory: Bool) throws -> URL {
+        let there = destination.appending(component: name)
+        // lstat: a link is not the folder it points to
+        let existing = (try? FileManager.default.attributesOfItem(atPath: there.path))?[.type] as? FileAttributeType
+        if replaces, let existing, (existing == .typeDirectory) == isDirectory {
+            if isDirectory {
+                try moveOut(allItems(in: item), into: there)
+                return there
+            }
+            // beside it first, a copy when the item is on another volume, then
+            // in its place in one step
+            let beside = destination.appending(component: SmartExtraction.freeName(name, in: destination, isDirectory: false))
+            try moveItem(item, beside)
+            guard rename(beside.path, there.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            return there
+        }
+        let target = destination.appending(component: SmartExtraction.freeName(name, in: destination, isDirectory: isDirectory))
+        try moveItem(item, target)
+        return target
     }
 
     /// Extracts a single batch into a newly created temp directory.
@@ -300,6 +340,7 @@ final actor ArchiveExtractor {
     ) async throws -> MultiExtractionResult {
         var allExtractedURLs: [UUID: URL] = [:]
         var tempDirectories: [URL] = []
+        var placed: [URL] = []
 
         // Engine progress counters restart per batch, so a global byte
         // callback is only meaningful for a single batch — the usual case.
@@ -316,13 +357,14 @@ final actor ArchiveExtractor {
             // Only if there is a target directory then we move the files there,
             // otherwise we keep them in the temp spot.
             if let destination {
-                try await moveExtractedItems(extractedURLs, to: destination, items: batch.items)
+                placed += try await moveExtractedItems(extractedURLs, to: destination, items: batch.items)
             }
         }
 
         return MultiExtractionResult(
             urls: allExtractedURLs,
-            tempDirs: tempDirectories
+            tempDirs: tempDirectories,
+            placed: placed
         )
     }
     
@@ -339,13 +381,15 @@ final actor ArchiveExtractor {
     ///   - destination: destination directory
     ///   - containerName: when given, all of it goes into one folder of that
     ///     name: the container of smart extraction.
+    /// - Returns: where what it extracted is now
+    @discardableResult
     public func extractAll(
         _ url: URL,
         archiveTypeId: String,
         to destination: URL,
         containerName: String? = nil,
         onProgress: ArchiveExtractionProgress? = nil
-    ) async throws {
+    ) async throws -> [URL] {
         _ = destination.startAccessingSecurityScopedResource()
         defer { destination.stopAccessingSecurityScopedResource() }
 
@@ -362,35 +406,38 @@ final actor ArchiveExtractor {
         }
 
         if let containerName {
-            let name = SmartExtraction.freeName(containerName, in: destination, isDirectory: true)
-            try FileManager.default.moveItem(at: staging, to: destination.appending(component: name))
-            return
+            return [try place(staging, named: containerName, into: destination, isDirectory: true)]
         }
-        try moveOut(allItems(in: staging), into: destination)
+        return try moveOut(allItems(in: staging), into: destination)
     }
 
-    /// Moves `items` into `destination`, each under a name still free there.
+    /// Moves `items` into `destination` the way `place` does: each under a
+    /// name still free there, or over what is there when the extraction
+    /// replaces.
     ///
     /// A volume without native extended attributes (exFAT, FAT, some SMB
     /// shares) keeps an item's attributes in a `._` file beside it, and a move
     /// takes that file along. The sandbox marks everything the app writes, so
     /// there every item has one (#465). Items go first, then the `._` names
     /// still there: one that is gone went along with its item.
-    func moveOut(_ items: [URL], into destination: URL) throws {
+    /// - Returns: where they are now
+    @discardableResult
+    nonisolated func moveOut(_ items: [URL], into destination: URL) throws -> [URL] {
         let isDotUnderscore = { (item: URL) in item.lastPathComponent.hasPrefix("._") }
+        var placed: [URL] = []
         for item in items.filter({ !isDotUnderscore($0) }) + items.filter(isDotUnderscore) {
             // lstat, so that a broken symlink still counts as there
             guard (try? FileManager.default.attributesOfItem(atPath: item.path)) != nil else { continue }
             let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-            let name = SmartExtraction.freeName(item.lastPathComponent, in: destination, isDirectory: isDirectory)
-            try moveItem(item, destination.appending(component: name))
+            placed.append(try place(item, named: item.lastPathComponent, into: destination, isDirectory: isDirectory))
         }
+        return placed
     }
 
     /// Everything in `directory`. Foundation's listings leave out every name
     /// that starts with "._", and an archive can hold files named like that:
     /// one that is no AppleDouble, or the sidecar of a file it does not hold.
-    private func allItems(in directory: URL) throws -> [URL] {
+    nonisolated private func allItems(in directory: URL) throws -> [URL] {
         guard let stream = opendir(directory.path) else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }

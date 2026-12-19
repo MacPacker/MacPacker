@@ -10,7 +10,8 @@ import Foundation
 public enum ExtractToFolder {
     /// Creates the folder `archive` is extracted into, in `target` and named
     /// after the archive. A file or folder of that name already there is left
-    /// alone: the new one is "name 2".
+    /// alone: the new one is "name 2". With `merging`, a folder of that name
+    /// is the one.
     ///
     /// Returns `nil` when the folder cannot be created — a read-only volume, a
     /// folder the user may not write to. That is a failed job in
@@ -20,11 +21,12 @@ public enum ExtractToFolder {
         for archive: URL,
         in target: URL,
         catalog: ArchiveTypeCatalog,
-        progressCenter: ExtractionProgressCenter = .shared
+        progressCenter: ExtractionProgressCenter = .shared,
+        merging: Bool = false
     ) -> URL? {
-        let name = SmartExtraction.freeName(
+        let name = SmartExtraction.folderName(
             ArchiveTypeDetector(catalog: catalog).getNameWithoutExtension(for: archive),
-            in: target, isDirectory: true)
+            in: target, merging: merging)
         let folder = target.appending(component: name)
         do {
             // through the target's stored grant, which may be from an earlier

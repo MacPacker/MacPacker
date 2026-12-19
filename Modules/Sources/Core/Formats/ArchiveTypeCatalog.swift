@@ -24,9 +24,8 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
     private let catalog: CatalogDto?
     
     public init() {
-        let json = Bundle.module.url(forResource: "Catalog", withExtension: "json")
         do {
-            let data = try Data(contentsOf: json!)
+            let data = try Self.catalogData()
             let catalog = try JSONDecoder().decode(CatalogDto.self, from: data)
             self.catalog = catalog
             
@@ -58,6 +57,19 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
         }
     }
     
+    /// The catalog's JSON. The command-line tool is a single file with the
+    /// catalog linked into it (section `__TEXT,__mp_catalog`), so it needs no
+    /// resource bundle beside it; everything else reads the bundled resource.
+    static func catalogData() throws -> Data {
+        if let embedded = EmbeddedSection.data(segment: "__TEXT", section: "__mp_catalog") {
+            return embedded
+        }
+        guard let url = Bundle.module.url(forResource: "Catalog", withExtension: "json") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try Data(contentsOf: url)
+    }
+
     public func getAllTypes() -> [ArchiveTypeDto] {
         guard let catalog else { return [] }
         return catalog.formats
@@ -110,6 +122,11 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
     /// the catalog has no format for it, or the writer none for that format.
     public func writtenFormat(forExtension ext: String) -> CompressionOptions.Format? {
         guard let type = getType(where: { $0.extensions.contains(ext.lowercased()) }) else { return nil }
-        return CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
+        return writtenFormat(of: type)
+    }
+
+    /// The format the writer writes `type` in; `nil` when it writes none.
+    public func writtenFormat(of type: ArchiveTypeDto) -> CompressionOptions.Format? {
+        CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
     }
 }

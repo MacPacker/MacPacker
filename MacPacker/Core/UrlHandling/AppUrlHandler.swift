@@ -41,52 +41,23 @@ extension AppUrlHandler {
     ) async -> [URL] {
         // The loader resolves a split to its first volume and asks for
         // source-folder access itself, via the provider — like a password.
-        let state = ArchiveState(catalog: catalog, engineSelector: engineSelector)
-        state.folderAccessProvider = { await FolderAccessStore.shared.ensureAccess(forFileIn: $0) }
-        // Cancel ends the action. Opening goes on without a password, as a
-        // zip lists its names without one, and extracting would ask again.
-        let prompt = PasswordPrompt()
-        state.passwordProvider = { @MainActor request in
-            let password = await PasswordWindow.ask(request)
-            if password == nil { prompt.wasCancelled = true }
-            return password
-        }
-        state.open(url: archive)
-        _ = try? await state.openTask?.value
-        if prompt.wasCancelled {
-            return []
-        }
-        // a failed open throws nothing: its reason is in openError, and the
-        // extraction would only fail on the empty state with a reason of its own
-        if let reason = state.openError {
-            log.error("Could not open \(archive.lastPathComponent)", context: ["error": reason])
-            let job = ExtractionProgressCenter.shared.begin(archiveName: archive.lastPathComponent, destination: destination, itemCount: 0, totalBytes: nil)
-            ExtractionProgressCenter.shared.finish(job, .failed(reason))
-            return []
-        }
-
-        let before = Set(folderContents(destination))
-
-        // extract(to:) raises isBusy before it returns and lowers it once the
-        // job ends — done, cancelled or failed
-        state.extract(to: destination, smart: smart)
-        for await busy in state.$isBusy.values where !busy {
-            break
-        }
-
-        return folderContents(destination).filter { !before.contains($0) }
+        let actions = ArchiveActions.forApp(catalog: catalog, engineSelector: engineSelector)
+        return await actions.extract(archive, into: destination, smart: smart).added
     }
 }
 
-/// Whether a password prompt was cancelled.
-@MainActor
-private final class PasswordPrompt {
-    var wasCancelled = false
-}
-
-private func folderContents(_ folder: URL) -> [URL] {
-    // a folder granted on an earlier launch is listed through its stored grant
-    Sandbox.accessSync(url: folder) {
-        (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+extension ArchiveActions {
+    /// The actions as the app runs them: progress in the progress window,
+    /// passwords from the password window, folder access from the stored
+    /// grants or the open panel.
+    @MainActor
+    static func forApp(catalog: ArchiveTypeCatalog, engineSelector: ArchiveEngineSelectorProtocol) -> ArchiveActions {
+        ArchiveActions(
+            catalog: catalog,
+            engineSelector: engineSelector,
+            progressCenter: .shared,
+            passwordProvider: { @MainActor request in await PasswordWindow.ask(request) },
+            folderAccessProvider: { await FolderAccessStore.shared.ensureAccess(forFileIn: $0) }
+        )
     }
 }

@@ -14,10 +14,13 @@ git submodule update --init --recursive   # required — the build fails without
 git submodule update --init --checkout Modules/Tests/CoreTests/TestArchives
 swift test --package-path Modules         # unit tests
 xcodebuild -scheme MacPacker build        # app build; also extracts new UI strings
+scripts/build-cli.sh                      # the macpacker tool, universal, as a release ships it
 ```
 
-PR CI runs both: `swift test` on the package, and an unsigned `xcodebuild
-build` of the `MacPacker` and `MacPacker Store` schemes.
+PR CI runs all three: `swift test` on the package, an unsigned `xcodebuild
+build` of the `MacPacker` and `MacPacker Store` schemes, and
+`scripts/build-cli.sh`. Betas and releases run the script signed and
+notarized and attach `macpacker-cli.zip` to their GitHub release.
 
 Without the test archives, as in a fork PR, `swift test` skips the suites that
 need them and runs the rest, `SmokeArchiveTests` included. The maintainer runs

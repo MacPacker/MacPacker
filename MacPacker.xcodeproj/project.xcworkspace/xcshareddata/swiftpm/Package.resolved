@@ -1,5 +1,5 @@
 {
-  "originHash" : "3dc17412615cf27b10303384dd42d60f530b4cb120843af8dffa4d645245c23f",
+  "originHash" : "da900340eeb74f168c2b4db88a148183298e837eda730b9ab7386b6f64054972",
   "pins" : [
     {
       "identity" : "bitbytedata",
@@ -38,21 +38,12 @@
       }
     },
     {
-      "identity" : "swift-subprocess",
+      "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-subprocess.git",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
       "state" : {
-        "revision" : "11633673a41f509f8945f23c96c7acd4adafd679",
-        "version" : "0.5.0"
-      }
-    },
-    {
-      "identity" : "swift-system",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-system",
-      "state" : {
-        "revision" : "869129b7bf4ecc57b97d0193ad29690ca2134750",
-        "version" : "1.8.1"
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
       }
     },
     {
@@ -62,15 +53,6 @@
       "state" : {
         "revision" : "3b9d5070f821eb3eaee5153c001736642ddcd0a5",
         "version" : "0.14.0"
-      }
-    },
-    {
-      "identity" : "xadmasterswift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sarensw/XADMasterSwift",
-      "state" : {
-        "branch" : "main",
-        "revision" : "d9dce6349d39ca1756db71374709cef457d5583d"
       }
     }
   ],
