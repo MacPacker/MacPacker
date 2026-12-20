@@ -13,7 +13,7 @@ struct CommandLineSettingsView: View {
     /// Where the tool is: the folder this MacPacker installed it into, or one
     /// with a copy it does not remember installing
     @State private var toolFolder: URL? = CommandLineInstaller.installedFolder ?? CommandLineInstaller.foundFolder
-    @State private var installedBy: String? = CommandLineInstaller.installedByVersion
+    @State private var installedBy: String? = CommandLineInstaller.installedByBuild
     @State private var homebrewTool: URL? = CommandLineTool.homebrewInstall()
     @State private var skillFolders: [AgentSkillAgent: URL] = Self.installedSkillFolders()
     @State private var isWorking = false
@@ -37,7 +37,7 @@ struct CommandLineSettingsView: View {
                         }
                         // MacPacker was updated since it installed the tool:
                         // the button says so, not a sentence
-                        if let installedBy, installedBy != CommandLineInstaller.appVersion {
+                        if let installedBy, installedBy != Bundle.main.appBuild {
                             update.buttonStyle(.borderedProminent)
                         } else {
                             update
@@ -137,7 +137,7 @@ struct CommandLineSettingsView: View {
 
     private func refresh() {
         toolFolder = CommandLineInstaller.installedFolder ?? CommandLineInstaller.foundFolder
-        installedBy = CommandLineInstaller.installedByVersion
+        installedBy = CommandLineInstaller.installedByBuild
         homebrewTool = CommandLineTool.homebrewInstall()
         skillFolders = Self.installedSkillFolders()
     }

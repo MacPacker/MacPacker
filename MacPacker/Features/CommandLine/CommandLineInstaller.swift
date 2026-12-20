@@ -40,7 +40,7 @@ enum CommandLineInstaller {
     static let toolName = "macpacker"
 
     private static let bookmarkKey = "commandLineInstallFolderBookmark"
-    private static let installedByKey = "commandLineInstalledByVersion"
+    private static let installedByKey = "commandLineInstalledByBuild"
     /// Debug builds only: where the zip comes from instead, e.g. a local
     /// server: `defaults write <bundle id> commandLineDownloadURL http://127.0.0.1:8765/macpacker-command-line-tool.zip`
     private static let downloadOverrideKey = "commandLineDownloadURL"
@@ -97,10 +97,10 @@ enum CommandLineInstaller {
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent(toolName).path) ? folder : nil
     }
 
-    /// The MacPacker version that installed the tool: another one means the
-    /// app was updated since. Not the tool's own: a TestFlight build installs
-    /// the newest release's, which never equals its own.
-    static var installedByVersion: String? {
+    /// The MacPacker build that installed the tool: another one means the app
+    /// was updated since. Not its version: every TestFlight build of 1.5.0 is
+    /// 1.5.0. Nor the tool's, which a TestFlight build's never equals.
+    static var installedByBuild: String? {
         installedFolder == nil ? nil : UserDefaults.standard.string(forKey: installedByKey)
     }
 
@@ -275,7 +275,7 @@ enum CommandLineInstaller {
     }
 
     private static func remember(_ folder: URL) {
-        UserDefaults.standard.set(appVersion, forKey: installedByKey)
+        UserDefaults.standard.set(Bundle.main.appBuild, forKey: installedByKey)
         if let data = try? folder.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
             UserDefaults.standard.set(data, forKey: bookmarkKey)
         }
