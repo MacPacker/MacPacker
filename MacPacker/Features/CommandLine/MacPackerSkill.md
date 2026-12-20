@@ -7,9 +7,9 @@ description: Open, list, extract, test and create archives on macOS with the `ma
 # macpacker
 
 `macpacker` is MacPacker's command-line tool: the same engines (7-Zip, XAD,
-SWCompression) and format detection as the app, without a window. It detects
-formats by content, not by extension, and leaves existing files alone: a name
-that is taken gets a free one (`name 2`), unless `-y` asks to extract over it.
+SWCompression) and format detection as the app, without a window. It leaves
+existing files alone: a name that is taken gets a free one (`name 2`), unless
+`-y` asks to extract over it.
 
 Check it is installed with `macpacker --version`. If it is missing, MacPacker
 installs it from Settings ▸ CLI.
