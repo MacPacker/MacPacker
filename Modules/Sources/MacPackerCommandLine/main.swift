@@ -36,16 +36,16 @@ func run(_ command: ParsableCommand) async -> Int32 {
             try command.run()
         }
         return ExitStatus.ok
-    } catch let failure as CLIFailure {
+    } catch let failure as CommandFailure {
         // empty when every item already said what went wrong
-        if !failure.message.isEmpty { Terminal.error(failure.message) }
+        if !failure.message.isEmpty { Console.error(failure.message) }
         return failure.code
     } catch where MacPackerCommand.exitCode(for: error) != .failure {
         // help, which runs as a command of its own, and usage errors
         return parserExit(error)
     } catch {
         // a file that could not be written, a folder that could not be made
-        Terminal.error(error.localizedDescription)
+        Console.error(error.localizedDescription)
         return ExitStatus.fatal
     }
 }

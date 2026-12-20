@@ -67,7 +67,7 @@ enum Listing {
 
     static func print(_ rows: [Row], archive: URL, state: ArchiveState, json: Bool, details: Bool) throws {
         if let error = state.openError {
-            throw CLIFailure(message: "\(archive.lastPathComponent): \(error)")
+            throw CommandFailure(message: "\(archive.lastPathComponent): \(error)")
         }
         if json {
             var summary = summary(of: state, url: archive, entries: rows)
@@ -79,25 +79,25 @@ enum Listing {
                 if let mode = row.item.posixPermissions { entry["mode"] = String(mode, radix: 8) }
                 return entry
             }
-            Terminal.json(summary)
+            Console.json(summary)
             return
         }
         if details {
             for row in rows {
-                Terminal.info("Path = \(row.path)")
-                Terminal.info("Type = \(kind(row.item))")
-                if row.item.uncompressedSize >= 0 { Terminal.info("Size = \(row.item.uncompressedSize)") }
-                if row.item.compressedSize >= 0 { Terminal.info("Packed Size = \(row.item.compressedSize)") }
-                if let date = row.item.modificationDate { Terminal.info("Modified = \(Format.date.string(from: date))") }
-                if let mode = row.item.posixPermissions { Terminal.info("Mode = \(String(mode, radix: 8))") }
-                Terminal.info("")
+                Console.info("Path = \(row.path)")
+                Console.info("Type = \(kind(row.item))")
+                if row.item.uncompressedSize >= 0 { Console.info("Size = \(row.item.uncompressedSize)") }
+                if row.item.compressedSize >= 0 { Console.info("Packed Size = \(row.item.compressedSize)") }
+                if let date = row.item.modificationDate { Console.info("Modified = \(Format.date.string(from: date))") }
+                if let mode = row.item.posixPermissions { Console.info("Mode = \(String(mode, radix: 8))") }
+                Console.info("")
             }
             return
         }
         let s = summary(of: state, url: archive, entries: rows)
-        Terminal.info("Archive: \(archive.lastPathComponent)  (\(s["format"] ?? "?")\((s["engine"] as? String).map { ", read with \($0)" } ?? ""))\n")
-        Terminal.info("   Date      Time    Type         Size   Compressed  Name")
-        Terminal.info("------------------- ------- ------------ ------------  ------------------------")
+        Console.info("Archive: \(archive.lastPathComponent)  (\(s["format"] ?? "?")\((s["engine"] as? String).map { ", read with \($0)" } ?? ""))\n")
+        Console.info("   Date      Time    Type         Size   Compressed  Name")
+        Console.info("------------------- ------- ------------ ------------  ------------------------")
         var total: Int64 = 0
         var packed: Int64 = 0
         for row in rows {
@@ -109,11 +109,11 @@ enum Listing {
                 total += Int64(max(0, item.uncompressedSize))
                 packed += Int64(max(0, item.compressedSize))
             }
-            Terminal.info("\(date) \(kind(item).padding(toLength: 7, withPad: " ", startingAt: 0)) \(pad(size, 12)) \(pad(comp, 12))  \(row.path)\(item.isFolder ? "/" : "")")
+            Console.info("\(date) \(kind(item).padding(toLength: 7, withPad: " ", startingAt: 0)) \(pad(size, 12)) \(pad(comp, 12))  \(row.path)\(item.isFolder ? "/" : "")")
         }
         let files = rows.filter { !$0.item.isFolder }.count
-        Terminal.info("------------------- ------- ------------ ------------  ------------------------")
-        Terminal.info("                            \(pad("\(total)", 12)) \(pad(packed > 0 ? "\(packed)" : "", 12))  \(files) files, \(rows.count - files) folders")
+        Console.info("------------------- ------- ------------ ------------  ------------------------")
+        Console.info("                            \(pad("\(total)", 12)) \(pad(packed > 0 ? "\(packed)" : "", 12))  \(files) files, \(rows.count - files) folders")
     }
 
     private static func pad(_ text: String, _ width: Int) -> String {

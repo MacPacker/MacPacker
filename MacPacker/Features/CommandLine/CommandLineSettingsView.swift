@@ -1,5 +1,5 @@
 //
-//  TerminalSettingsView.swift
+//  CommandLineSettingsView.swift
 //  MacPacker
 //
 //  Settings ▸ CLI: installs the `macpacker` command-line tool and the
@@ -9,11 +9,11 @@
 import Core
 import SwiftUI
 
-struct TerminalSettingsView: View {
+struct CommandLineSettingsView: View {
     /// Where the tool is: the folder this MacPacker installed it into, or one
     /// with a copy it does not remember installing
-    @State private var toolFolder: URL? = CLIInstaller.installedFolder ?? CLIInstaller.foundFolder
-    @State private var installedBy: String? = CLIInstaller.installedByVersion
+    @State private var toolFolder: URL? = CommandLineInstaller.installedFolder ?? CommandLineInstaller.foundFolder
+    @State private var installedBy: String? = CommandLineInstaller.installedByVersion
     @State private var homebrewTool: URL? = CommandLineTool.homebrewInstall()
     @State private var skillFolders: [AgentSkillAgent: URL] = Self.installedSkillFolders()
     @State private var isWorking = false
@@ -21,41 +21,41 @@ struct TerminalSettingsView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            row(Text(.terminalCommandLineTool)) {
+            row(Text(.commandLineTool)) {
                 HStack {
                     if homebrewTool != nil {
                         // Homebrew's to update and remove: an install of ours
                         // would only get in its way
-                        Text(.terminalManagedByHomebrew).foregroundStyle(.secondary)
+                        Text(.commandLineManagedByHomebrew).foregroundStyle(.secondary)
                     } else if toolFolder == nil {
-                        Button { run { try await CLIInstaller.install(reusingLocation: false) } } label: {
-                            Text(.terminalInstall)
+                        Button { run { try await CommandLineInstaller.install(reusingLocation: false) } } label: {
+                            Text(.commandLineInstall)
                         }
                     } else {
-                        let update = Button { run { try await CLIInstaller.install(startingIn: toolFolder) } } label: {
-                            Text(.terminalUpdate)
+                        let update = Button { run { try await CommandLineInstaller.install(startingIn: toolFolder) } } label: {
+                            Text(.commandLineUpdate)
                         }
                         // MacPacker was updated since it installed the tool:
                         // the button says so, not a sentence
-                        if let installedBy, installedBy != CLIInstaller.appVersion {
+                        if let installedBy, installedBy != CommandLineInstaller.appVersion {
                             update.buttonStyle(.borderedProminent)
                         } else {
                             update
                         }
-                        Button { run { try CLIInstaller.uninstall(startingIn: toolFolder) } } label: {
-                            Text(.terminalUninstall)
+                        Button { run { try CommandLineInstaller.uninstall(startingIn: toolFolder) } } label: {
+                            Text(.commandLineUninstall)
                         }
                     }
                     if isWorking { ProgressView().controlSize(.small) }
                 }
-                if let tool = homebrewTool ?? toolFolder?.appendingPathComponent(CLIInstaller.toolName) {
+                if let tool = homebrewTool ?? toolFolder?.appendingPathComponent(CommandLineInstaller.toolName) {
                     path(shown(tool))
                 }
             }
 
             Divider()
 
-            row(Text(.terminalAgentSkill)) {
+            row(Text(.commandLineAgentSkill)) {
                 ForEach(AgentSkillAgent.allCases) { agent in
                     agentRow(agent)
                 }
@@ -117,10 +117,10 @@ struct TerminalSettingsView: View {
             }
             Spacer()
             if skillFolder == nil {
-                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.terminalInstall) }
+                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.commandLineInstall) }
             } else {
-                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.terminalUpdate) }
-                Button { run { try SkillInstaller.uninstall(for: agent) } } label: { Text(.terminalUninstall) }
+                Button { run { try SkillInstaller.install(for: agent) } } label: { Text(.commandLineUpdate) }
+                Button { run { try SkillInstaller.uninstall(for: agent) } } label: { Text(.commandLineUninstall) }
             }
         }
         .disabled(!onThisMac)
@@ -136,8 +136,8 @@ struct TerminalSettingsView: View {
     // MARK: Actions
 
     private func refresh() {
-        toolFolder = CLIInstaller.installedFolder ?? CLIInstaller.foundFolder
-        installedBy = CLIInstaller.installedByVersion
+        toolFolder = CommandLineInstaller.installedFolder ?? CommandLineInstaller.foundFolder
+        installedBy = CommandLineInstaller.installedByVersion
         homebrewTool = CommandLineTool.homebrewInstall()
         skillFolders = Self.installedSkillFolders()
     }
@@ -152,7 +152,7 @@ struct TerminalSettingsView: View {
             }
             do {
                 try await action()
-            } catch let failure as CLIInstaller.Failure {
+            } catch let failure as CommandLineInstaller.Failure {
                 errorMessage = failure.errorDescription
             } catch {
                 errorMessage = error.localizedDescription

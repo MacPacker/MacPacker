@@ -19,8 +19,8 @@ struct MacPackerCommand: AsyncParsableCommand {
         Exit codes: 0 ok, 1 warning (not every entry could be checked),
         2 error, 7 command-line error, 255 cancelled.
         """,
-        // the release's version, which scripts/build-cli.sh links in; a build
-        // of the package itself is 0.0.0-dev, as the app's is
+        // the release's version, which scripts/build-command-line-tool.sh links
+        // in; a build of the package itself is 0.0.0-dev, as the app's is
         version: EmbeddedSection.data(segment: "__TEXT", section: CommandLineTool.versionSection)
             .map { String(decoding: $0, as: UTF8.self) } ?? "0.0.0-dev",
         subcommands: [List.self, Extract.self, Test.self, Create.self, Delete.self, Info.self, Formats.self, Skill.self]
@@ -99,7 +99,7 @@ struct Extract: AsyncParsableCommand {
             worst = max(worst, status)
         }
         await session.results.print()
-        if worst != ExitStatus.ok { throw CLIFailure(message: "", code: worst) }
+        if worst != ExitStatus.ok { throw CommandFailure(message: "", code: worst) }
     }
 
     @MainActor
@@ -133,7 +133,7 @@ struct Extract: AsyncParsableCommand {
         do {
             state = try await opened(url, in: session)
         } catch {
-            return failed((error as? CLIFailure)?.message ?? error.localizedDescription)
+            return failed((error as? CommandFailure)?.message ?? error.localizedDescription)
         }
         if let reason = state.openError {
             return failed(reason)
@@ -159,7 +159,7 @@ struct Extract: AsyncParsableCommand {
             do {
                 folder = try Self.folder(group.folder, in: target)
             } catch {
-                outcome = .failed((error as? CLIFailure)?.message ?? error.localizedDescription)
+                outcome = .failed((error as? CommandFailure)?.message ?? error.localizedDescription)
                 break
             }
             let jobsBefore = Set(session.center.jobs.map(\.id))
@@ -188,13 +188,13 @@ struct Extract: AsyncParsableCommand {
     static func folder(_ names: [String], in target: URL) throws -> URL {
         var folder = target
         for name in names {
-            guard name != "..", name != "." else { throw CLIFailure(message: "\(name) is not a folder name") }
+            guard name != "..", name != "." else { throw CommandFailure(message: "\(name) is not a folder name") }
             folder.appendPathComponent(name, isDirectory: true)
             // the link itself, not what it points to
             switch (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.type] as? FileAttributeType {
             case nil: try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
             case .typeDirectory?: continue
-            default: throw CLIFailure(message: "\(folder.path) is not a folder")
+            default: throw CommandFailure(message: "\(folder.path) is not a folder")
             }
         }
         return folder
@@ -231,10 +231,10 @@ struct Test: AsyncParsableCommand {
                 else if result.isDamaged { status = ExitStatus.fatal; verdict = "damaged" }
                 else { status = ExitStatus.warning; verdict = "unchecked" }
                 if !json {
-                    Terminal.info("\(url.lastPathComponent): \(verdict == "ok" ? "OK" : verdict == "damaged" ? "DAMAGED" : "NOT FULLY CHECKED")")
-                    for name in result.damagedEntries { Terminal.info("  damaged:   \(name)") }
-                    for name in result.uncheckedEntries { Terminal.info("  unchecked: \(name)") }
-                    if let damage = result.archiveDamage { Terminal.info("  archive:   \(damage.rawValue)") }
+                    Console.info("\(url.lastPathComponent): \(verdict == "ok" ? "OK" : verdict == "damaged" ? "DAMAGED" : "NOT FULLY CHECKED")")
+                    for name in result.damagedEntries { Console.info("  damaged:   \(name)") }
+                    for name in result.uncheckedEntries { Console.info("  unchecked: \(name)") }
+                    if let damage = result.archiveDamage { Console.info("  archive:   \(damage.rawValue)") }
                 }
                 report.append([
                     "archive": url.path, "result": verdict,
@@ -245,7 +245,7 @@ struct Test: AsyncParsableCommand {
                 let outcome = await session.passwords.explain(tested.outcome)
                 status = code(for: outcome)
                 if case .failed(let reason) = outcome {
-                    if !json { Terminal.error("\(url.lastPathComponent): \(reason)") }
+                    if !json { Console.error("\(url.lastPathComponent): \(reason)") }
                     report.append(["archive": url.path, "result": "error", "error": reason])
                 } else {
                     report.append(["archive": url.path, "result": "cancelled"])
@@ -253,8 +253,8 @@ struct Test: AsyncParsableCommand {
             }
             worst = max(worst, status)
         }
-        if json { Terminal.json(report) }
-        if worst != ExitStatus.ok { throw CLIFailure(message: "", code: worst) }
+        if json { Console.json(report) }
+        if worst != ExitStatus.ok { throw CommandFailure(message: "", code: worst) }
     }
 }
 
@@ -323,7 +323,7 @@ struct Create: AsyncParsableCommand {
                 worst = max(worst, code(for: written.outcome))
             }
             await session.results.print()
-            if worst != ExitStatus.ok { throw CLIFailure(message: "", code: worst) }
+            if worst != ExitStatus.ok { throw CommandFailure(message: "", code: worst) }
             return
         }
 
@@ -358,7 +358,7 @@ struct Create: AsyncParsableCommand {
         // as it was written: the first volume of a split one
         await session.results.report(written.outcome, verb: "Created", url: written.archive, detail: [], fields: Self.volumes(of: written.archive))
         await session.results.print()
-        if written.outcome != .done { throw CLIFailure(message: json ? "" : "The archive was not written", code: code(for: written.outcome)) }
+        if written.outcome != .done { throw CommandFailure(message: json ? "" : "The archive was not written", code: code(for: written.outcome)) }
     }
 
     /// Each volume of `archive` when it was split — `x.7z.001`, `x.7z.002`,
@@ -378,16 +378,16 @@ struct Create: AsyncParsableCommand {
     @MainActor
     private func addToExisting(_ archive: URL, inputs: [URL], session: Session) async throws -> [String] {
         if volumeSize != nil {
-            throw CLIFailure(message: "\(archive.lastPathComponent) exists, and an archive is split into volumes only when it is written new.", code: ExitStatus.usage)
+            throw CommandFailure(message: "\(archive.lastPathComponent) exists, and an archive is split into volumes only when it is written new.", code: ExitStatus.usage)
         }
         session.passwords.given = try passwordOptions.resolve(for: archive.lastPathComponent)
         let state = try await opened(archive, in: session)
-        if let reason = state.openError { throw CLIFailure(message: "\(archive.lastPathComponent): \(reason)") }
+        if let reason = state.openError { throw CommandFailure(message: "\(archive.lastPathComponent): \(reason)") }
         guard state.canBeEdited, let type = state.type, let written = session.services.catalog.writtenFormat(of: type) else {
-            throw CLIFailure(message: "\(archive.lastPathComponent) exists and MacPacker cannot change this kind of archive.")
+            throw CommandFailure(message: "\(archive.lastPathComponent) exists and MacPacker cannot change this kind of archive.")
         }
         if format != nil, try Self.format(named: format, archive: nil, forWindows: false, catalog: session.services.catalog) != written {
-            throw CLIFailure(message: "\(archive.lastPathComponent) is a \(written.rawValue) archive, and --format says \(format ?? "").", code: ExitStatus.usage)
+            throw CommandFailure(message: "\(archive.lastPathComponent) is a \(written.rawValue) archive, and --format says \(format ?? "").", code: ExitStatus.usage)
         }
         var opts = try options(written, password: session.passwords.given)
         // What is added to an encrypted archive takes its password and cipher.
@@ -396,14 +396,14 @@ struct Create: AsyncParsableCommand {
         if state.isEncrypted == true { opts.password = nil }
         let added = contents ? try FileManager.default.contentsOfDirectory(at: inputs[0], includingPropertiesForKeys: nil) : inputs
         guard await state.add(urls: added).value else {
-            throw CLIFailure(message: state.error ?? "Could not add the files")
+            throw CommandFailure(message: state.error ?? "Could not add the files")
         }
         // a job, so that Ctrl-C stops the write and it cleans up after itself
         await state.save(options: opts, showingProgress: true)?.value
         session.progress.clear()
         try stopped(archive, session: session)
         // in the words the other commands use when it was the password
-        if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
+        if let error = state.saveError ?? state.error { throw CommandFailure(message: session.passwords.failure ?? error) }
         return added.map(\.lastPathComponent)
     }
 
@@ -417,20 +417,20 @@ struct Create: AsyncParsableCommand {
             named = catalog.writtenFormat(forExtension: lower)
                 ?? catalog.getType(for: lower).flatMap(catalog.writtenFormat(of:))
             guard named != nil else {
-                throw CLIFailure(message: "MacPacker writes \(writes), not '\(name)'.", code: ExitStatus.usage)
+                throw CommandFailure(message: "MacPacker writes \(writes), not '\(name)'.", code: ExitStatus.usage)
             }
         }
         let ext = archive?.pathExtension ?? ""
         let byExtension = ext.isEmpty ? nil : catalog.writtenFormat(forExtension: ext)
         if let named, let byExtension, named != byExtension {
-            throw CLIFailure(message: "\(archive?.lastPathComponent ?? "") is named as \(byExtension.rawValue), and --format says \(named.rawValue).", code: ExitStatus.usage)
+            throw CommandFailure(message: "\(archive?.lastPathComponent ?? "") is named as \(byExtension.rawValue), and --format says \(named.rawValue).", code: ExitStatus.usage)
         }
         if named == nil, byExtension == nil, !ext.isEmpty {
-            throw CLIFailure(message: "MacPacker writes \(writes), not '\(ext)': name the archive for one, or give --format.", code: ExitStatus.usage)
+            throw CommandFailure(message: "MacPacker writes \(writes), not '\(ext)': name the archive for one, or give --format.", code: ExitStatus.usage)
         }
         let format = named ?? byExtension ?? .newArchive
         if forWindows && format != .zip {
-            throw CLIFailure(message: "--for-windows writes zip, not \(format.rawValue).", code: ExitStatus.usage)
+            throw CommandFailure(message: "--for-windows writes zip, not \(format.rawValue).", code: ExitStatus.usage)
         }
         return format
     }
@@ -439,19 +439,19 @@ struct Create: AsyncParsableCommand {
         // Encryption asked for that would not happen is refused, not left out:
         // the archive would come out readable by anyone.
         if password?.isEmpty == true {
-            throw CLIFailure(message: "The password is empty.", code: ExitStatus.usage)
+            throw CommandFailure(message: "The password is empty.", code: ExitStatus.usage)
         }
         if password == nil, encryption != nil || encryptNames {
-            throw CLIFailure(message: "--encryption and --encrypt-names need a password: -p, --ask-password or MACPACKER_PASSWORD.", code: ExitStatus.usage)
+            throw CommandFailure(message: "--encryption and --encrypt-names need a password: -p, --ask-password or MACPACKER_PASSWORD.", code: ExitStatus.usage)
         }
         if encryptNames, !CompressionOptions.canEncryptFileNames(format) {
-            throw CLIFailure(message: "--encrypt-names is for 7z: a \(format.rawValue) lists its names in the clear.", code: ExitStatus.usage)
+            throw CommandFailure(message: "--encrypt-names is for 7z: a \(format.rawValue) lists its names in the clear.", code: ExitStatus.usage)
         }
         var opts = CompressionOptions(format: format, level: level ?? 5)
         if let method {
             guard let m = CompressionOptions.Method(rawValue: method.lowercased()),
                   CompressionOptions.methods(for: opts.format).contains(m) else {
-                throw CLIFailure(message: "Method '\(method)' is not available for \(opts.format.rawValue).", code: ExitStatus.usage)
+                throw CommandFailure(message: "Method '\(method)' is not available for \(opts.format.rawValue).", code: ExitStatus.usage)
             }
             opts.method = m
         }
@@ -460,23 +460,23 @@ struct Create: AsyncParsableCommand {
             switch encryption.lowercased() {
             case "aes256", "aes": opts.encryption = .aes256
             case "zipcrypto": opts.encryption = .zipCrypto
-            default: throw CLIFailure(message: "Encryption is aes256 or zipcrypto.", code: ExitStatus.usage)
+            default: throw CommandFailure(message: "Encryption is aes256 or zipcrypto.", code: ExitStatus.usage)
             }
         } else if password != nil && opts.format == .zip {
             opts.encryption = .aes256
         }
         if let password, opts.format == .zip, !CompressionOptions.isValidZipPassword(password, encryption: opts.encryption) {
-            throw CLIFailure(message: "A zip password must be printable ASCII (and at most \(CompressionOptions.zipAESPasswordLimit) characters for AES).", code: ExitStatus.usage)
+            throw CommandFailure(message: "A zip password must be printable ASCII (and at most \(CompressionOptions.zipAESPasswordLimit) characters for AES).", code: ExitStatus.usage)
         }
         opts.encryptFileNames = encryptNames
         opts.solidMode = solid
         if let dictionary {
-            guard let bytes = Format.size(dictionary) else { throw CLIFailure(message: "Bad --dictionary '\(dictionary)'.", code: ExitStatus.usage) }
+            guard let bytes = Format.size(dictionary) else { throw CommandFailure(message: "Bad --dictionary '\(dictionary)'.", code: ExitStatus.usage) }
             opts.dictionarySize = bytes
         }
         opts.wordSize = wordSize
         if let volumeSize {
-            guard let bytes = Format.size(volumeSize), bytes > 0 else { throw CLIFailure(message: "Bad --volume-size '\(volumeSize)'.", code: ExitStatus.usage) }
+            guard let bytes = Format.size(volumeSize), bytes > 0 else { throw CommandFailure(message: "Bad --volume-size '\(volumeSize)'.", code: ExitStatus.usage) }
             opts.volumeSize = bytes
         }
         opts.excludeMacData = excludeMacData || forWindows
@@ -514,18 +514,18 @@ struct Delete: AsyncParsableCommand {
     @MainActor
     private func remove(_ url: URL, session: Session) async throws -> Int {
         let state = try await opened(url, in: session)
-        if let reason = state.openError { throw CLIFailure(message: reason) }
-        guard state.canBeEdited else { throw CLIFailure(message: "MacPacker cannot change this kind of archive.") }
+        if let reason = state.openError { throw CommandFailure(message: reason) }
+        guard state.canBeEdited else { throw CommandFailure(message: "MacPacker cannot change this kind of archive.") }
         var items: [ArchiveItem] = []
         for path in entries {
-            guard let item = Listing.item(atPath: path, in: state) else { throw CLIFailure(message: "No entry \(path)") }
+            guard let item = Listing.item(atPath: path, in: state) else { throw CommandFailure(message: "No entry \(path)") }
             items.append(item)
         }
         state.remove(items: items)
         await state.save(showingProgress: true)?.value
         session.progress.clear()
         try stopped(url, session: session)
-        if let error = state.saveError ?? state.error { throw CLIFailure(message: session.passwords.failure ?? error) }
+        if let error = state.saveError ?? state.error { throw CommandFailure(message: session.passwords.failure ?? error) }
         return items.count
     }
 }
@@ -554,19 +554,19 @@ struct Info: AsyncParsableCommand {
                 let entries = await Listing.entries(of: state, includeHidden: true)
                 summary = await Listing.summary(of: state, url: url, entries: entries)
                 await state.clean()
-            } catch let failure as CLIFailure where failure.code == ExitStatus.fatal {
+            } catch let failure as CommandFailure where failure.code == ExitStatus.fatal {
                 summary = ["archive": url.path, "error": failure.message]
             }
             all.append(summary)
             if !json {
                 for key in ["archive", "format", "compound", "engine", "files", "folders", "size", "packedSize", "encrypted", "editable", "nameEncoding", "error"] {
-                    if let value = summary[key] { Terminal.info((key + ":").padding(toLength: 14, withPad: " ", startingAt: 0) + "\(value)") }
+                    if let value = summary[key] { Console.info((key + ":").padding(toLength: 14, withPad: " ", startingAt: 0) + "\(value)") }
                 }
-                if archives.count > 1 { Terminal.info("") }
+                if archives.count > 1 { Console.info("") }
             }
         }
-        if json { Terminal.json(archives.count == 1 ? all[0] : all) }
-        if all.contains(where: { $0["error"] != nil }) { throw CLIFailure(message: "Not every archive could be read") }
+        if json { Console.json(archives.count == 1 ? all[0] : all) }
+        if all.contains(where: { $0["error"] != nil }) { throw CommandFailure(message: "Not every archive could be read") }
     }
 }
 
@@ -581,21 +581,21 @@ struct Formats: AsyncParsableCommand {
         let catalog = ArchiveTypeCatalog()
         let types = catalog.getAllTypes().sorted { $0.id < $1.id }
         if json {
-            Terminal.json(types.map { type in [
+            Console.json(types.map { type in [
                 "id": type.id, "name": type.name, "extensions": type.extensions,
                 "writes": catalog.writtenFormat(of: type) != nil,
                 "engines": type.engines.map { ["id": $0.id, "default": $0.default ?? false, "capabilities": $0.capabilities] }
             ] })
             return
         }
-        Terminal.info("ID          Ext                         Engines (default first)        Name")
+        Console.info("ID          Ext                         Engines (default first)        Name")
         for type in types {
             let engines = type.engines.sorted { ($0.default ?? false) && !($1.default ?? false) }
                 .map { $0.id + ($0.canEdit ? "(rw)" : "") }.joined(separator: ", ")
             let exts = type.extensions.prefix(4).joined(separator: " ")
-            Terminal.info("\(type.id.padding(toLength: 11, withPad: " ", startingAt: 0)) \(exts.padding(toLength: 27, withPad: " ", startingAt: 0)) \(engines.padding(toLength: 30, withPad: " ", startingAt: 0)) \(type.name)")
+            Console.info("\(type.id.padding(toLength: 11, withPad: " ", startingAt: 0)) \(exts.padding(toLength: 27, withPad: " ", startingAt: 0)) \(engines.padding(toLength: 30, withPad: " ", startingAt: 0)) \(type.name)")
         }
-        Terminal.info("\n(rw) = MacPacker can also write and edit this format with that engine.")
+        Console.info("\n(rw) = MacPacker can also write and edit this format with that engine.")
     }
 }
 
@@ -608,12 +608,12 @@ func opened(_ url: URL, in session: Session, encoding: String? = nil) async thro
     // without the password its files need
     if state.root == nil, let failure = session.passwords.failure {
         state.clean()
-        throw CLIFailure(message: "\(url.lastPathComponent): \(failure)")
+        throw CommandFailure(message: "\(url.lastPathComponent): \(failure)")
     }
     if let encoding {
         guard let chosen = ArchiveNameEncoding.allCases.first(where: { $0.rawValue.lowercased() == encoding.lowercased() }) else {
             let known = ArchiveNameEncoding.allCases.map(\.rawValue).joined(separator: ", ")
-            throw CLIFailure(message: "Unknown encoding '\(encoding)'. Known: \(known)", code: ExitStatus.usage)
+            throw CommandFailure(message: "Unknown encoding '\(encoding)'. Known: \(known)", code: ExitStatus.usage)
         }
         state.readNames(as: chosen)
         _ = try? await state.openTask?.value
@@ -626,6 +626,6 @@ func opened(_ url: URL, in session: Session, encoding: String? = nil) async thro
 @MainActor
 func stopped(_ url: URL, session: Session) throws {
     if session.center.jobs.last?.state == .cancelled {
-        throw CLIFailure(message: "\(url.lastPathComponent): cancelled", code: ExitStatus.cancelled)
+        throw CommandFailure(message: "\(url.lastPathComponent): cancelled", code: ExitStatus.cancelled)
     }
 }

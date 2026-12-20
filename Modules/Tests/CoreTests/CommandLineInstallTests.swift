@@ -226,7 +226,7 @@ extension AllCoreTests {
 
         /// Homebrew's links, as a formula and as a cask makes them.
         static let homebrewTargets = ["../Cellar/macpacker/1.4.0/bin/macpacker",
-                                      "/opt/homebrew/Caskroom/macpacker-cli/1.5.0/macpacker"]
+                                      "/opt/homebrew/Caskroom/macpacker-command-line-tool/1.5.0/macpacker"]
 
         @Test(arguments: homebrewTargets)
         func homebrewsLinkIsHomebrews(target: String) throws {
@@ -291,7 +291,7 @@ extension AllCoreTests {
             #expect(CommandLineTool.newestTag(in: Data(#"{"message":"API rate limit exceeded"}"#.utf8)) == nil)
             // the repository's home: the old one answers with a redirect
             #expect(CommandLineTool.downloadURL(tag: "v1.4.1-beta.2").absoluteString
-                    == "https://github.com/MacPacker/MacPacker/releases/download/v1.4.1-beta.2/macpacker-cli.zip")
+                    == "https://github.com/MacPacker/MacPacker/releases/download/v1.4.1-beta.2/macpacker-command-line-tool.zip")
             #expect(CommandLineTool.newestReleaseQuery.absoluteString
                     == "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=1")
         }

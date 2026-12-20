@@ -1,10 +1,12 @@
 #!/bin/bash
 # ── macpacker command-line tool: the release build ───────────────────────────
-# Builds `macpacker` universal (arm64 + x86_64) in Release and writes
-# macpacker-cli.zip and macpacker-cli.zip.sha256, the two files Settings ▸ CLI
-# downloads from a GitHub release, into the output folder.
+# For CI, and for trying an install locally: nobody who uses MacPacker runs
+# this. They get the tool from Settings ▸ CLI, which downloads the two files
+# this writes, macpacker-command-line-tool.zip and its .sha256, from the GitHub
+# release. Builds `macpacker` universal (arm64 + x86_64) in Release.
 #
-#   scripts/build-cli.sh [output folder]          default: build/cli
+#   scripts/build-command-line-tool.sh [output folder]
+#                                      default: build/command-line-tool
 #
 # MACPACKER_VERSION is what `macpacker --version` says: CI passes the tag
 # (v1.5.0 says 1.5.0), as it sets the app's; the repository holds none.
@@ -18,11 +20,11 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-OUT="${1:-$ROOT/build/cli}"
+OUT="${1:-$ROOT/build/command-line-tool}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 # its own signing identifier, so nothing mistakes the tool for the app
-IDENTIFIER="$(plutil -extract bundle-id raw "$ROOT/Config/products/macpacker.json").cli"
+IDENTIFIER="$(plutil -extract bundle-id raw "$ROOT/Config/products/macpacker.json").command-line-tool"
 WORK=$(mktemp -d)
 # this run's own, never one of the user's by name
 KEYCHAIN="$WORK/signing.keychain-db"
@@ -53,7 +55,7 @@ ARCHS=" $(lipo -archs "$BIN") "
 for arch in arm64 x86_64; do
   [[ "$ARCHS" == *" $arch "* ]] || { echo "error: $BIN has no $arch slice" >&2; exit 1; }
 done
-rm -f "$OUT/macpacker" "$OUT/macpacker-cli.zip" "$OUT/macpacker-cli.zip.sha256"
+rm -f "$OUT/macpacker" "$OUT/macpacker-command-line-tool.zip" "$OUT/macpacker-command-line-tool.zip.sha256"
 cp "$BIN" "$OUT/macpacker"
 
 # ── Sign ─────────────────────────────────────────────────────────────────────
@@ -76,7 +78,7 @@ fi
 
 # the tool alone at the zip's top, without this Mac's extended attributes: the
 # app unpacks it and takes `macpacker`
-ditto -c -k --norsrc --noextattr --noacl "$OUT/macpacker" "$OUT/macpacker-cli.zip"
+ditto -c -k --norsrc --noextattr --noacl "$OUT/macpacker" "$OUT/macpacker-command-line-tool.zip"
 
 # ── Notarize ─────────────────────────────────────────────────────────────────
 # A bare tool cannot be stapled: Gatekeeper looks the ticket up on first run.
@@ -85,7 +87,7 @@ if [ -n "${ASC_KEY_ID:-}" ]; then
   KEY="$WORK/AuthKey_$ASC_KEY_ID.p8"
   (umask 077; echo "$ASC_KEY_BASE64" | base64 --decode > "$KEY")
   NOTARY=(--key "$KEY" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
-  RESULT=$(xcrun notarytool submit "$OUT/macpacker-cli.zip" "${NOTARY[@]}" --wait --output-format json) || true
+  RESULT=$(xcrun notarytool submit "$OUT/macpacker-command-line-tool.zip" "${NOTARY[@]}" --wait --output-format json) || true
   echo "$RESULT"
   if [ "$(plutil -extract status raw - <<< "$RESULT" 2>/dev/null)" != "Accepted" ]; then
     SUBMISSION=$(plutil -extract id raw - <<< "$RESULT" 2>/dev/null || true)
@@ -95,6 +97,6 @@ if [ -n "${ASC_KEY_ID:-}" ]; then
   fi
 fi
 
-(cd "$OUT" && shasum -a 256 macpacker-cli.zip > macpacker-cli.zip.sha256)
+(cd "$OUT" && shasum -a 256 macpacker-command-line-tool.zip > macpacker-command-line-tool.zip.sha256)
 "$OUT/macpacker" --version
-echo "$OUT/macpacker-cli.zip"
+echo "$OUT/macpacker-command-line-tool.zip"

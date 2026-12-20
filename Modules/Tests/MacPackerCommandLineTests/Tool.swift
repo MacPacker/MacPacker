@@ -1,6 +1,6 @@
 //
-//  CLI.swift
-//  MacPackerCLITests
+//  Tool.swift
+//  MacPackerCommandLineTests
 //
 //  The built `macpacker`, run the way an agent or a script runs it: in a
 //  folder of its own, with a home of its own, and no terminal.
@@ -9,7 +9,7 @@
 import Foundation
 import Testing
 
-final class CLI {
+final class Tool {
     private final class Marker {}
 
     /// `swift test` builds the tool next to the test bundle.
@@ -36,7 +36,7 @@ final class CLI {
 
     init() throws {
         root = FileManager.default.temporaryDirectory
-            .appending(component: "macpacker-cli-\(UUID().uuidString)", directoryHint: .isDirectory)
+            .appending(component: "macpacker-tool-\(UUID().uuidString)", directoryHint: .isDirectory)
         work = root.appending(component: "work", directoryHint: .isDirectory)
         home = root.appending(component: "home", directoryHint: .isDirectory)
         for folder in [work, home] {

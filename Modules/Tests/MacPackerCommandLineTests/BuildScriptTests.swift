@@ -1,8 +1,8 @@
 //
 //  BuildScriptTests.swift
-//  MacPackerCLITests
+//  MacPackerCommandLineTests
 //
-//  scripts/build-cli.sh, run with stand-ins for the tools that build, sign
+//  scripts/build-command-line-tool.sh, run with stand-ins for the tools that build, sign
 //  or touch a keychain: what it asks of `security` is logged, and nothing
 //  reaches the real one.
 //
@@ -14,12 +14,12 @@ struct BuildScriptTests {
 
     static let script = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: "scripts/build-cli.sh")
+        .appending(path: "scripts/build-command-line-tool.sh")
 
     /// Signing makes a keychain of its own and deletes only that one (Codex
-    /// review of #499: it deleted `cli.keychain` first, whoever's it was).
+    /// review of #499: it deleted `tool.keychain` first, whoever's it was).
     @Test func signingDeletesOnlyTheKeychainItMade() throws {
-        let root = FileManager.default.temporaryDirectory.appending(component: "build-cli-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appending(component: "build-tool-\(UUID().uuidString)")
         let stubs = root.appending(component: "stubs"), built = root.appending(component: "built")
         let log = root.appending(component: "security.log")
         defer { try? FileManager.default.removeItem(at: root) }

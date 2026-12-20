@@ -11,7 +11,7 @@ import Foundation
 public enum CommandLineTool {
     public static let name = "macpacker"
 
-    /// The section `scripts/build-cli.sh` links the version into. Every build
+    /// The section `scripts/build-command-line-tool.sh` links the version into. Every build
     /// of the tool holds this name, and a file of the user's called `macpacker`
     /// does not: it is how Settings tells the tool from theirs. Keep it.
     public static let versionSection = "__mp_version"
@@ -127,7 +127,7 @@ public enum CommandLineTool {
     /// The tool's zip on the GitHub release tagged `tag`; its checksum is the
     /// same URL with `.sha256`.
     public static func downloadURL(tag: String) -> URL {
-        URL(string: "https://github.com/MacPacker/MacPacker/releases/download/\(tag)/macpacker-cli.zip")!
+        URL(string: "https://github.com/MacPacker/MacPacker/releases/download/\(tag)/macpacker-command-line-tool.zip")!
     }
 
     /// The newest release, pre-releases included: a TestFlight build has no

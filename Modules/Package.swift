@@ -587,7 +587,7 @@ let package = Package(
         .library(name: "ArchiveUI", targets: ["ArchiveUI"]),
         .library(name: "FinderMenu", targets: ["FinderMenu"]),
         // The command-line tool: the same Core the app runs, without a window.
-        .executable(name: "macpacker", targets: ["MacPackerCLI"]),
+        .executable(name: "macpacker", targets: ["MacPackerCommandLine"]),
         //.library(name: "SevenZipBridge", targets: ["SevenZipBridge"])
     ],
     dependencies: [
@@ -722,7 +722,7 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "MacPackerCLI",
+            name: "MacPackerCommandLine",
             dependencies: [
                 "Core",
                 "Swift7zip",
@@ -740,15 +740,15 @@ let package = Package(
                 // The agent skill `macpacker skill install` writes; the app
                 // bundles the same file for Settings ▸ CLI.
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__mp_skill",
-                              "-Xlinker", "../MacPacker/Features/Terminal/MacPackerSkill.md"]),
+                              "-Xlinker", "../MacPacker/Features/CommandLine/MacPackerSkill.md"]),
             ]
         ),
         // The command-line tool: its parsing in-process, and every command run
         // as the built `macpacker`, which `swift test` builds next to the tests.
         .testTarget(
-            name: "MacPackerCLITests",
+            name: "MacPackerCommandLineTests",
             dependencies: [
-                "MacPackerCLI",
+                "MacPackerCommandLine",
                 "Core",
                 "Swift7zip"
             ],

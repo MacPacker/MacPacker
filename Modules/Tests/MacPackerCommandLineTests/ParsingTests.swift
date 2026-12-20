@@ -1,6 +1,6 @@
 //
 //  ParsingTests.swift
-//  MacPackerCLITests
+//  MacPackerCommandLineTests
 //
 //  What the tool reads from its command line, in-process: 7-Zip's forms, every
 //  option of every command, sizes, the format to write, the password prompt.
@@ -11,7 +11,7 @@ import Foundation
 import ArgumentParser
 import Core
 import Swift7zip
-@testable import MacPackerCLI
+@testable import MacPackerCommandLine
 
 struct SevenZipSyntaxTests {
 
@@ -203,7 +203,7 @@ struct ValueTests {
     func formatsNotWritten(name: String?, archive: String?, forWindows: Bool) {
         #expect {
             try Create.format(named: name, archive: archive.map { URL(fileURLWithPath: $0) }, forWindows: forWindows, catalog: ArchiveTypeCatalog())
-        } throws: { ($0 as? CLIFailure)?.code == ExitStatus.usage }
+        } throws: { ($0 as? CommandFailure)?.code == ExitStatus.usage }
     }
 }
 
@@ -219,16 +219,16 @@ struct PasswordTests {
         #expect(try PasswordPrompt.askNew(for: "b.7z", interactive: true, read: reader(["pw", "pw"])) == "pw")
         #expect {
             try PasswordPrompt.askNew(for: "b.7z", interactive: true, read: reader(["pw", "wp"]))
-        } throws: { ($0 as? CLIFailure)?.message == "The passwords do not match." }
+        } throws: { ($0 as? CommandFailure)?.message == "The passwords do not match." }
         #expect {
             try PasswordPrompt.askNew(for: "b.7z", interactive: true, read: reader(["pw", nil]))
-        } throws: { ($0 as? CLIFailure)?.code == ExitStatus.cancelled }
+        } throws: { ($0 as? CommandFailure)?.code == ExitStatus.cancelled }
     }
 
     @Test func askingNeedsATerminal() {
         #expect {
             try PasswordPrompt.ask(for: "a.7z", interactive: false, read: reader(["pw"]))
-        } throws: { ($0 as? CLIFailure)?.code == ExitStatus.fatal }
+        } throws: { ($0 as? CommandFailure)?.code == ExitStatus.fatal }
     }
 
     /// getpass(3) cut a password at 128 characters without a word.
@@ -236,7 +236,7 @@ struct PasswordTests {
         let long = String(repeating: "x", count: PasswordPrompt.limit)
         #expect(try PasswordPrompt.accept(long) == long)
         #expect(try PasswordPrompt.accept("") == nil)
-        #expect(throws: CLIFailure.self) { try PasswordPrompt.accept(long + "x") }
+        #expect(throws: CommandFailure.self) { try PasswordPrompt.accept(long + "x") }
     }
 
     @Test func missingAndWrongAreTwoThingsAndPerArchive() async {

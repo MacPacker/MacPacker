@@ -21,7 +21,7 @@ struct Skill: ParsableCommand {
     static var text: Data {
         get throws {
             guard let data = EmbeddedSection.data(segment: "__TEXT", section: "__mp_skill") else {
-                throw CLIFailure(message: "This build carries no skill.")
+                throw CommandFailure(message: "This build carries no skill.")
             }
             return data
         }
@@ -33,7 +33,7 @@ struct Skill: ParsableCommand {
         let wanted = agents.isEmpty ? ["detected"] : agents.map { $0.lowercased() }
         let known = Set(AgentSkillAgent.allCases.map(\.id) + ["all", "detected"])
         if let unknown = wanted.first(where: { !known.contains($0) }) {
-            throw CLIFailure(message: "Unknown agent '\(unknown)'. Use \(AgentSkillAgent.allCases.map(\.id).joined(separator: ", ")) or all.", code: ExitStatus.usage)
+            throw CommandFailure(message: "Unknown agent '\(unknown)'. Use \(AgentSkillAgent.allCases.map(\.id).joined(separator: ", ")) or all.", code: ExitStatus.usage)
         }
         return AgentSkillAgent.allCases.compactMap { agent in
             // "detected": every agent on this Mac, as Settings shows them

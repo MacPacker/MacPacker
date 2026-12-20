@@ -1,5 +1,5 @@
 //
-//  CLIInstaller.swift
+//  CommandLineInstaller.swift
 //  MacPacker
 //
 //  Downloads and installs the `macpacker` command-line tool. Modeled on
@@ -22,7 +22,7 @@ import CryptoKit
 import Foundation
 import tb
 
-private let log = tb.Logger(subsystem: "app.MacPacker", category: "cli")
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "commandline")
 
 extension FileManager {
     /// The user's real home. In a sandboxed app `NSHomeDirectory()` is the
@@ -36,14 +36,14 @@ extension FileManager {
 }
 
 @MainActor
-enum CLIInstaller {
+enum CommandLineInstaller {
     static let toolName = "macpacker"
 
-    private static let bookmarkKey = "cliInstallFolderBookmark"
-    private static let installedByKey = "cliInstalledByVersion"
+    private static let bookmarkKey = "commandLineInstallFolderBookmark"
+    private static let installedByKey = "commandLineInstalledByVersion"
     /// Debug builds only: where the zip comes from instead, e.g. a local
-    /// server: `defaults write <bundle id> cliDownloadURL http://127.0.0.1:8765/macpacker-cli.zip`
-    private static let downloadOverrideKey = "cliDownloadURL"
+    /// server: `defaults write <bundle id> commandLineDownloadURL http://127.0.0.1:8765/macpacker-command-line-tool.zip`
+    private static let downloadOverrideKey = "commandLineDownloadURL"
 
     enum Failure: LocalizedError {
         case cancelled
@@ -57,21 +57,21 @@ enum CLIInstaller {
         var errorDescription: String? {
             switch self {
             case .cancelled: nil
-            case .notFound: String(localized: .terminalErrorInstall("HTTP 404"))
-            case .install(let why): String(localized: .terminalErrorInstall(why))
-            case .remove(let why): String(localized: .terminalErrorUninstall(why))
+            case .notFound: String(localized: .commandLineErrorInstall("HTTP 404"))
+            case .install(let why): String(localized: .commandLineErrorInstall(why))
+            case .remove(let why): String(localized: .commandLineErrorUninstall(why))
             }
         }
     }
 
     // MARK: Where it comes from
 
-    /// The app's own version: the CLI built from the same tag as the app.
+    /// The app's own version: the tool built from the same tag as the app.
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     }
 
-    /// Debug builds only: the zip from `cliDownloadURL` instead of a release.
+    /// Debug builds only: the zip from `commandLineDownloadURL` instead of a release.
     private static var downloadOverride: URL? {
         #if DEBUG
         UserDefaults.standard.string(forKey: downloadOverrideKey).flatMap(URL.init(string:))
@@ -139,7 +139,7 @@ enum CLIInstaller {
     /// `start` once the panel grants it.
     static func uninstall(startingIn start: URL? = nil) throws {
         guard let folder = try installedFolder
-            ?? start.map({ try chooseFolder(startingIn: $0, prompt: String(localized: .terminalUninstall), message: nil) })
+            ?? start.map({ try chooseFolder(startingIn: $0, prompt: String(localized: .commandLineUninstall), message: nil) })
         else { return }
         let accessed = folder.startAccessingSecurityScopedResource()
         defer { if accessed { folder.stopAccessingSecurityScopedResource() } }
@@ -190,10 +190,10 @@ enum CLIInstaller {
             throw Failure.install(String(localized: .archiveTestChecksumMismatch))
         }
 
-        let work = FileManager.default.temporaryDirectory.appendingPathComponent("cli-\(UUID().uuidString)", isDirectory: true)
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("command-line-tool-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-            let zip = work.appendingPathComponent("macpacker-cli.zip")
+            let zip = work.appendingPathComponent("macpacker-command-line-tool.zip")
             try zipData.write(to: zip)
             // unpacked as MacPacker unpacks any zip; nothing is asked: the
             // folder is the app's own
@@ -258,8 +258,8 @@ enum CLIInstaller {
     /// confirmation.
     private static func chooseFolder(
         startingIn start: URL?,
-        prompt: String = String(localized: .terminalInstallHere),
-        message: String? = String(localized: .terminalChooseToolFolder)
+        prompt: String = String(localized: .commandLineInstallHere),
+        message: String? = String(localized: .commandLineChooseToolFolder)
     ) throws -> URL {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

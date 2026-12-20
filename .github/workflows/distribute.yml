@@ -87,8 +87,9 @@ jobs:
 
   # The command-line tool on the beta's pre-release: a TestFlight build, whose
   # version has no release yet, installs the newest release's. Built, signed
-  # and notarized by scripts/build-cli.sh; workflows-apple knows nothing of it.
-  cli:
+  # and notarized by scripts/build-command-line-tool.sh; workflows-apple knows
+  # nothing of it.
+  command-line-tool:
     needs: distribute
     if: github.repository == 'MacPacker/MacPacker' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, lb_27_xcode]
@@ -107,7 +108,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Build, sign and notarize
         if: steps.beta.outputs.tag != ''
-        run: scripts/build-cli.sh
+        run: scripts/build-command-line-tool.sh
         env:
           MACPACKER_VERSION:       ${{ steps.beta.outputs.tag }}
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
@@ -118,7 +119,7 @@ jobs:
           ASC_KEY_BASE64:          ${{ secrets.ASC_KEY_BASE64 }}
       - name: Attach to the pre-release
         if: steps.beta.outputs.tag != ''
-        run: gh release upload "$TAG" build/cli/macpacker-cli.zip build/cli/macpacker-cli.zip.sha256 --clobber
+        run: gh release upload "$TAG" build/command-line-tool/macpacker-command-line-tool.zip build/command-line-tool/macpacker-command-line-tool.zip.sha256 --clobber
         env:
           TAG: ${{ steps.beta.outputs.tag }}
           GH_TOKEN: ${{ github.token }}

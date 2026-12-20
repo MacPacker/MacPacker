@@ -8,7 +8,7 @@
 //  `macpacker` command.
 //
 //  One row per agent, each with the folder that agent reads, so nobody has to
-//  know where it lives. Sandboxed like the CLI install: the folder panel opens
+//  know where it lives. Sandboxed like the tool's install: the folder panel opens
 //  right on that folder, the click is the grant, a bookmark keeps it. Any
 //  other folder is `macpacker skill install --path`'s.
 //
@@ -18,12 +18,12 @@ import Core
 import Foundation
 import tb
 
-private let log = tb.Logger(subsystem: "app.MacPacker", category: "cli")
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "commandline")
 
 /// An agent whose skills folder MacPacker knows, as Settings shows it.
 extension AgentSkillAgent {
     var displayName: String {
-        self == .general ? String(localized: .terminalAgentGeneral) : name
+        self == .general ? String(localized: .commandLineAgentGeneral) : name
     }
 
     var skillsFolder: URL { skillsFolder(home: FileManager.realHome) }
@@ -56,7 +56,7 @@ enum SkillInstaller {
 
     static func install(for agent: AgentSkillAgent) throws {
         guard let source = bundledSkill, let skill = try? Data(contentsOf: source) else {
-            throw CLIInstaller.Failure.install("MacPackerSkill.md is missing")
+            throw CommandLineInstaller.Failure.install("MacPackerSkill.md is missing")
         }
         // the grant: the remembered folder, or the one chosen, which may be
         // above the skills folder while that does not exist yet
@@ -64,12 +64,12 @@ enum SkillInstaller {
         let accessed = granted.startAccessingSecurityScopedResource()
         defer { if accessed { granted.stopAccessingSecurityScopedResource() } }
         guard let folder = AgentSkill.skillsFolder(for: agent, chosen: granted, home: FileManager.realHome) else {
-            throw CLIInstaller.Failure.install(String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath)))
+            throw CommandLineInstaller.Failure.install(String(localized: .commandLineAgentSkillsFolder(agent.displayName, agent.displayPath)))
         }
         do {
             try AgentSkill.install(skill, into: folder)
         } catch {
-            throw CLIInstaller.Failure.install(error.localizedDescription)
+            throw CommandLineInstaller.Failure.install(error.localizedDescription)
         }
         // made while the grant above it is held: it carries the grant on
         if let data = try? folder.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
@@ -85,7 +85,7 @@ enum SkillInstaller {
         do {
             try AgentSkill.uninstall(from: folder)
         } catch {
-            throw CLIInstaller.Failure.remove(error.localizedDescription)
+            throw CommandLineInstaller.Failure.remove(error.localizedDescription)
         }
         UserDefaults.standard.removeObject(forKey: bookmarkKey(agent))
         log.notice("Removed the agent skill", context: ["agent": agent.rawValue, "folder": folder.path])
@@ -102,14 +102,14 @@ enum SkillInstaller {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
         panel.showsHiddenFiles = true
-        panel.prompt = String(localized: .terminalInstallHere)
+        panel.prompt = String(localized: .commandLineInstallHere)
         var start = agent.skillsFolder
         while !FileManager.default.fileExists(atPath: start.path), start.path != "/" {
             start = start.deletingLastPathComponent()
         }
         panel.directoryURL = start
-        panel.message = String(localized: .terminalAgentSkillsFolder(agent.displayName, agent.displayPath))
-        guard panel.runModal() == .OK, let chosen = panel.url else { throw CLIInstaller.Failure.cancelled }
+        panel.message = String(localized: .commandLineAgentSkillsFolder(agent.displayName, agent.displayPath))
+        guard panel.runModal() == .OK, let chosen = panel.url else { throw CommandLineInstaller.Failure.cancelled }
         return chosen
     }
 }

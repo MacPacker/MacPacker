@@ -23,14 +23,14 @@ enum ExitStatus {
     static let cancelled: Int32 = 255
 }
 
-struct CLIFailure: Error {
+struct CommandFailure: Error {
     let message: String
     var code: Int32 = ExitStatus.fatal
 }
 
-// MARK: Terminal
+// MARK: Console
 
-enum Terminal {
+enum Console {
     static var quiet = false
     static let stderrIsTTY = isatty(STDERR_FILENO) != 0
     static let stdinIsTTY = isatty(STDIN_FILENO) != 0
@@ -77,7 +77,7 @@ struct OutputOptions: ParsableArguments {
     var writesOver: Bool { yes || yesShort }
 
     func apply() {
-        Terminal.quiet = quiet
+        Console.quiet = quiet
     }
 }
 
@@ -118,7 +118,7 @@ struct EngineOptions: ParsableArguments {
     func selector(_ services: ArchiveServices) throws -> ArchiveEngineSelectorProtocol {
         guard let engine else { return services.engineSelector }
         guard let type = ArchiveEngineType(configId: engine) else {
-            throw CLIFailure(message: "Unknown engine '\(engine)'. Use 7zip, xad or swc.", code: ExitStatus.usage)
+            throw CommandFailure(message: "Unknown engine '\(engine)'. Use 7zip, xad or swc.", code: ExitStatus.usage)
         }
         return PinnedEngineSelector(pinned: type, catalog: services.catalog, fallback: services.engineSelector)
     }
@@ -157,7 +157,7 @@ enum PasswordPrompt {
     /// either: an agent's command or a script would wait on a prompt in the
     /// terminal it was started from.
     static func read(_ prompt: String) throws -> String? {
-        guard Terminal.stdinIsTTY else { return nil }
+        guard Console.stdinIsTTY else { return nil }
         // one byte more than the limit, so that a password over it shows
         var buffer = [CChar](repeating: 0, count: limit + 2)
         guard let raw = readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) else { return nil }
@@ -166,27 +166,27 @@ enum PasswordPrompt {
 
     static func accept(_ typed: String) throws -> String? {
         guard typed.utf8.count <= limit else {
-            throw CLIFailure(message: "The password is longer than \(limit) bytes.")
+            throw CommandFailure(message: "The password is longer than \(limit) bytes.")
         }
         return typed.isEmpty ? nil : typed
     }
 
-    static func ask(for name: String, interactive: Bool = Terminal.stdinIsTTY, read: (String) throws -> String? = read) throws -> String {
+    static func ask(for name: String, interactive: Bool = Console.stdinIsTTY, read: (String) throws -> String? = read) throws -> String {
         guard interactive else {
-            throw CLIFailure(message: "--ask-password needs a terminal: give the password with -p or MACPACKER_PASSWORD.")
+            throw CommandFailure(message: "--ask-password needs a terminal: give the password with -p or MACPACKER_PASSWORD.")
         }
         guard let typed = try read("Password for \(name): ") else { throw cancelled }
         return typed
     }
 
-    static func askNew(for name: String, interactive: Bool = Terminal.stdinIsTTY, read: (String) throws -> String? = read) throws -> String {
+    static func askNew(for name: String, interactive: Bool = Console.stdinIsTTY, read: (String) throws -> String? = read) throws -> String {
         let typed = try ask(for: name, interactive: interactive, read: read)
         guard let again = try read("Repeat the password: ") else { throw cancelled }
-        guard typed == again else { throw CLIFailure(message: "The passwords do not match.") }
+        guard typed == again else { throw CommandFailure(message: "The passwords do not match.") }
         return typed
     }
 
-    private static var cancelled: CLIFailure { CLIFailure(message: "No password given", code: ExitStatus.cancelled) }
+    private static var cancelled: CommandFailure { CommandFailure(message: "No password given", code: ExitStatus.cancelled) }
 }
 
 /// The password of the archive being worked on: the one given is tried first,
@@ -225,7 +225,7 @@ final class PasswordTries {
         do {
             return try PasswordPrompt.read("\(again)Password for \(request.url.lastPathComponent): ")
         } catch {
-            failure = (error as? CLIFailure)?.message
+            failure = (error as? CommandFailure)?.message
             return nil
         }
     }
@@ -247,7 +247,7 @@ final class ProgressLine {
     private let enabled: Bool
 
     init(center: ExtractionProgressCenter, enabled: Bool) {
-        self.enabled = enabled && Terminal.stderrIsTTY && !Terminal.quiet
+        self.enabled = enabled && Console.stderrIsTTY && !Console.quiet
         guard self.enabled else { return }
         cancellable = center.$jobs.sink { [weak self] jobs in
             MainActor.assumeIsolated { self?.show(jobs.last { !$0.isFinished }) }
@@ -271,13 +271,13 @@ final class ProgressLine {
         }
         guard line != lastLine else { return }
         lastLine = line
-        Terminal.status("\r\u{1B}[K" + line)
+        Console.status("\r\u{1B}[K" + line)
     }
 
     func clear() {
         guard enabled, !lastLine.isEmpty else { return }
         lastLine = ""
-        Terminal.status("\r\u{1B}[K")
+        Console.status("\r\u{1B}[K")
     }
 }
 
@@ -295,8 +295,8 @@ struct Session {
 
     init(output: OutputOptions, engine: EngineOptions? = nil, password: String? = nil, json: Bool = false) throws {
         output.apply()
-        // Outside the app group: the CLI's own defaults, so the app's settings
-        // are not read, and nothing the CLI does changes them.
+        // Outside the app group: the tool's own defaults, so the app's settings
+        // are not read, and nothing the tool does changes them.
         let services = ArchiveServices(defaults: .standard)
         let center = ExtractionProgressCenter()
         var actions = ArchiveActions(
@@ -306,7 +306,7 @@ struct Session {
         )
         // an agent's command has no terminal: it learns at once that the
         // password is missing, rather than waiting on a prompt nobody sees
-        let passwords = PasswordTries(given: password, interactive: Terminal.stdinIsTTY)
+        let passwords = PasswordTries(given: password, interactive: Console.stdinIsTTY)
         actions.passwordProvider = passwords.provider
         // not sandboxed: every path the user names can be read
         actions.folderAccessProvider = { _ in true }
@@ -351,15 +351,15 @@ final class Results {
         let name = url.lastPathComponent + ": "
         switch (outcome, json) {
         case (.done, false):
-            Terminal.info(line)
+            Console.info(line)
         case (.done, true):
             objects.append(["archive": url.path, "result": "ok"].merging(fields) { $1 })
         case (.cancelled, false):
-            Terminal.error(name + "cancelled")
+            Console.error(name + "cancelled")
         case (.cancelled, true):
             objects.append(["archive": url.path, "result": "cancelled"])
         case (.failed(let reason), false):
-            Terminal.error(reason.hasPrefix(name) ? reason : name + reason)
+            Console.error(reason.hasPrefix(name) ? reason : name + reason)
         case (.failed(let reason), true):
             objects.append(["archive": url.path, "result": "error", "error": reason.hasPrefix(name) ? String(reason.dropFirst(name.count)) : reason])
         }
@@ -369,16 +369,16 @@ final class Results {
     /// line, or with --json the archive's object, and the command ends with
     /// its code. A command-line error is no archive's: it stays a line.
     func fail(_ url: URL, _ error: Error) throws -> Never {
-        let failure = error as? CLIFailure ?? CLIFailure(message: error.localizedDescription)
+        let failure = error as? CommandFailure ?? CommandFailure(message: error.localizedDescription)
         guard json, failure.code != ExitStatus.usage else { throw error }
         add(failure.code == ExitStatus.cancelled ? .cancelled : .failed(failure.message), url: url, line: "")
         print()
-        throw CLIFailure(message: "", code: failure.code)
+        throw CommandFailure(message: "", code: failure.code)
     }
 
     /// The objects, with --json.
     func print() {
-        if json { Terminal.json(objects) }
+        if json { Console.json(objects) }
     }
 }
 
@@ -425,7 +425,7 @@ extension URL {
 
 func requireExisting(_ url: URL) throws {
     guard FileManager.default.fileExists(atPath: url.path) else {
-        throw CLIFailure(message: "\(url.path): no such file")
+        throw CommandFailure(message: "\(url.path): no such file")
     }
 }
 
@@ -460,7 +460,7 @@ enum Interrupt {
                 let running = center.jobs.filter { !$0.isFinished }
                 if running.isEmpty || count >= 3 { quit() }
                 requested = true
-                Terminal.status("\r\u{1B}[K")
+                Console.status("\r\u{1B}[K")
                 for job in running { center.requestCancel(job.id) }
             }
         }
@@ -470,12 +470,12 @@ enum Interrupt {
 
     static func check() throws {
         // the archive that was stopped said so already
-        if requested { throw CLIFailure(message: "", code: ExitStatus.cancelled) }
+        if requested { throw CommandFailure(message: "", code: ExitStatus.cancelled) }
     }
 
     private static func quit() -> Never {
-        Terminal.status("\r\u{1B}[K")
-        Terminal.error("cancelled")
+        Console.status("\r\u{1B}[K")
+        Console.error("cancelled")
         try? FileManager.default.removeItem(at: CacheCleaner.launchFolder)
         exit(ExitStatus.cancelled)
     }
