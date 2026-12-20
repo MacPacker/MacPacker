@@ -528,7 +528,7 @@ extension AllCoreTests {
             )
 
             // in the order a listing may give: an item before its `._` file, and after it
-            try await extractor.moveOut(
+            try extractor.moveOut(
                 ["Phasm.app", "._Phasm.app", "._notes.txt", "notes.txt", "readme.txt"].map { staging.appending(component: $0) },
                 into: destination
             )

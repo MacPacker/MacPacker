@@ -31,23 +31,23 @@ private func writeArchive(
     catalog: ArchiveTypeCatalog,
     engineSelector: ArchiveEngineSelectorProtocol
 ) async -> URL? {
-    log.notice("Compressing \(items.count) item(s) to \(destination.lastPathComponent)")
-    let state = ArchiveState(catalog: catalog, engineSelector: engineSelector)
-    // A save that hits a permission error asks for the folder and retries
-    // once: the volumes of a split go beside the file a save panel granted.
-    state.folderAccessProvider = { await FolderAccessStore.shared.ensureAccess(forFileIn: $0) }
-    guard await state.compress(items, to: destination, options: options, showingProgress: true) else {
-        if let error = state.error {
-            log.error("Compress failed", context: ["error": error])
-        } else {
-            log.notice("Compress cancelled", context: ["file": destination.lastPathComponent])
-        }
+    // the app's actions: a save that hits a permission error asks for the
+    // folder and retries once, as the volumes of a split go beside the file
+    // a save panel granted
+    let actions = ArchiveActions.forApp(catalog: catalog, engineSelector: engineSelector)
+    let (outcome, written) = await actions.compressArchive(items, to: destination, options: options)
+    switch outcome {
+    case .done:
+        // what the save reopened: the first volume, when it was split
+        log.notice("Compress done", context: ["file": written.lastPathComponent])
+        return written
+    case .cancelled:
+        log.notice("Compress cancelled", context: ["file": destination.lastPathComponent])
+        return nil
+    case .failed(let reason):
+        log.error("Compress failed", context: ["error": reason])
         return nil
     }
-    // what the save reopened: the first volume, when it was split
-    let written = state.url ?? destination
-    log.notice("Compress done", context: ["file": written.lastPathComponent])
-    return written
 }
 
 /// Finder actions "Compress to <name>.zip" and ".7z", optionally with the

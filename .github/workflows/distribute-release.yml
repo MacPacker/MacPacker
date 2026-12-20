@@ -67,3 +67,30 @@ jobs:
       # ── Discussion configuration ──
       create-discussion: true
       discussion-category: Announcements
+
+  # The command-line tool on the release: Settings ▸ CLI installs the one
+  # of the app's own tag. Built, signed and notarized by
+  # scripts/build-command-line-tool.sh; workflows-apple knows nothing of it.
+  command-line-tool:
+    needs: release
+    if: github.repository == 'MacPacker/MacPacker' && startsWith(github.ref_name, 'v')
+    runs-on: [self-hosted, lb_27_xcode]
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive   # 7-Zip and XADMaster; the test archives stay out (`update = none`)
+      - name: Build, sign and notarize
+        run: scripts/build-command-line-tool.sh
+        env:
+          MACPACKER_VERSION:       ${{ github.ref_name }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_PASSWORD:   ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          KEYCHAIN_PASSWORD:       ${{ secrets.KEYCHAIN_PASSWORD }}
+          ASC_KEY_ID:              ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID:           ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_BASE64:          ${{ secrets.ASC_KEY_BASE64 }}
+      - name: Attach to the release
+        run: gh release upload "$GITHUB_REF_NAME" build/command-line-tool/macpacker-command-line-tool.zip build/command-line-tool/macpacker-command-line-tool.zip.sha256 --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

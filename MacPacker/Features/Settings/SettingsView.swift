@@ -14,6 +14,7 @@ enum SettingsViewTab: Int, CaseIterable, Identifiable {
     case advanced
     case permissions
     case integration
+    case commandLine
     case support
     case about
     case debug
@@ -61,6 +62,13 @@ struct SettingsView: View {
                         Text(.settingsExtensions)
                     }
                     .tag(SettingsViewTab.integration)
+
+                CommandLineSettingsView()
+                    .tabItem {
+                        Image(systemName: "terminal")
+                        Text(.settingsCommandLine)
+                    }
+                    .tag(SettingsViewTab.commandLine)
                 
                 SupportSettingsView()
                     .tabItem {
