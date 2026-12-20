@@ -166,8 +166,9 @@ enum CommandLineInstaller {
             do {
                 zipData = try await fetch(zipURL)
             } catch Failure.notFound where downloadOverride == nil {
-                // a TestFlight build: its version has no release until it is
-                // released, so the newest release's tool it is
+                // a TestFlight build, whose version has no release until it is
+                // released, or a beta whose tool is not there yet: the newest
+                // tool there is
                 let tag = try await newestReleaseTag()
                 version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
                 zipURL = CommandLineTool.downloadURL(tag: tag)
@@ -213,7 +214,7 @@ enum CommandLineInstaller {
         }
     }
 
-    /// The tag of the newest release, pre-releases included.
+    /// The tag of the newest release that has the tool, pre-releases included.
     private static func newestReleaseTag() async throws -> String {
         var request = URLRequest(url: CommandLineTool.newestReleaseQuery)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")

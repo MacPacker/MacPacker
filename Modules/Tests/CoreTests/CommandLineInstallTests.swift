@@ -284,16 +284,31 @@ extension AllCoreTests {
             #expect(try !CommandLineTool.remove(from: folder))
         }
 
-        @Test func theNewestReleaseIsTheFirstGitHubLists() {
-            let answer = Data(#"[{"tag_name":"v1.4.1-beta.2","prerelease":true,"draft":false},{"tag_name":"v1.4.0"}]"#.utf8)
-            #expect(CommandLineTool.newestTag(in: answer) == "v1.4.1-beta.2")
-            #expect(CommandLineTool.newestTag(in: Data("[]".utf8)) == nil)
+        /// The newest release may not have the tool: it comes some minutes after
+        /// the app, and not at all when the beta's run fails half-way, as
+        /// v1.4.0-beta.3's and beta.4's did.
+        @Test func theNewestReleaseThatHasTheToolIsAsked() {
+            let zip = "macpacker-command-line-tool.zip", checksum = "macpacker-command-line-tool.zip.sha256"
+            func newest(_ releases: (tag: String, files: [String])...) -> String? {
+                let listed = releases.map { ["tag_name": $0.tag, "assets": $0.files.map { ["name": $0] }] as [String: Any] }
+                return (try? JSONSerialization.data(withJSONObject: listed)).flatMap(CommandLineTool.newestTag)
+            }
+            let before = (tag: "v1.5.0-beta.9", files: ["MacPacker_v1.5.0-beta.9.zip", zip, checksum])
+            #expect(newest(("v1.5.0-beta.10", ["MacPacker_v1.5.0-beta.10.zip", zip, checksum]), before) == "v1.5.0-beta.10")
+            #expect(newest(("v1.5.0-beta.10", ["MacPacker_v1.5.0-beta.10.zip"]), before) == "v1.5.0-beta.9")
+            // without its checksum it is not installed
+            #expect(newest(("v1.5.0-beta.10", ["MacPacker_v1.5.0-beta.10.zip", zip]), before) == "v1.5.0-beta.9")
+            #expect(newest(("v1.4.0", ["MacPacker_v1.4.0.zip"])) == nil)
+            #expect(newest() == nil)
             #expect(CommandLineTool.newestTag(in: Data(#"{"message":"API rate limit exceeded"}"#.utf8)) == nil)
-            // the repository's home: the old one answers with a redirect
+        }
+
+        @Test func theToolComesFromMacPackersRepository() {
+            // its home: the old one answers with a redirect
             #expect(CommandLineTool.downloadURL(tag: "v1.4.1-beta.2").absoluteString
                     == "https://github.com/MacPacker/MacPacker/releases/download/v1.4.1-beta.2/macpacker-command-line-tool.zip")
             #expect(CommandLineTool.newestReleaseQuery.absoluteString
-                    == "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=1")
+                    == "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=10")
         }
     }
 }

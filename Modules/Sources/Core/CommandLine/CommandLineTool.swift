@@ -124,19 +124,28 @@ public enum CommandLineTool {
 
     // MARK: Downloads
 
+    private static let zipName = "macpacker-command-line-tool.zip"
+
     /// The tool's zip on the GitHub release tagged `tag`; its checksum is the
     /// same URL with `.sha256`.
     public static func downloadURL(tag: String) -> URL {
-        URL(string: "https://github.com/MacPacker/MacPacker/releases/download/\(tag)/macpacker-command-line-tool.zip")!
+        URL(string: "https://github.com/MacPacker/MacPacker/releases/download/\(tag)/\(zipName)")!
     }
 
-    /// The newest release, pre-releases included: a TestFlight build has no
+    /// The newest releases, pre-releases included: a TestFlight build has no
     /// release of its own version until that version is released.
-    public static let newestReleaseQuery = URL(string: "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=1")!
+    public static let newestReleaseQuery = URL(string: "https://api.github.com/repos/MacPacker/MacPacker/releases?per_page=10")!
 
-    /// The tag of the newest release in GitHub's answer to `newestReleaseQuery`.
+    /// The tag of the newest release that has the tool, in GitHub's answer to
+    /// `newestReleaseQuery`. A beta gets the tool some minutes after the app,
+    /// and not at all when its run fails half-way.
     public static func newestTag(in answer: Data) -> String? {
-        struct Release: Decodable { let tag_name: String }
-        return (try? JSONDecoder().decode([Release].self, from: answer))?.first?.tag_name
+        struct Release: Decodable {
+            struct File: Decodable { let name: String }
+            let tag_name: String
+            let assets: [File]
+        }
+        return (try? JSONDecoder().decode([Release].self, from: answer))?
+            .first { Set($0.assets.map(\.name)).isSuperset(of: [zipName, zipName + ".sha256"]) }?.tag_name
     }
 }
