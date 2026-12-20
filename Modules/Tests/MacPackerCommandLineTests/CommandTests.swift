@@ -3,8 +3,8 @@
 //  MacPackerCommandLineTests
 //
 //  Every command and its options, run as the built `macpacker` on the smoke
-//  archives and on archives it writes itself. Exit codes are 7-Zip's: 0 ok,
-//  1 warning, 2 error, 7 command-line error, 255 cancelled.
+//  archives and on archives it writes itself. Exit codes: 0 ok, 1 warning,
+//  2 error, 7 command-line error, 255 cancelled.
 //
 
 import Testing
@@ -81,7 +81,7 @@ struct ListCommandTests {
         for entry in smokeEntries { #expect(result.out.contains(entry)) }
     }
 
-    @Test func sevenZipsFormsAndJson() throws {
+    @Test func shortFormsAndJson() throws {
         let tool = try Tool()
         #expect(try tool.run("l", Tool.smoke("7z")).out.contains("hello world.txt"))
         #expect(try tool.run("ls", Tool.smoke("zip")).code == 0)
@@ -128,7 +128,7 @@ struct ExtractCommandTests {
         #expect(tool.text("out/smoke/folder/README.md") != nil)
     }
 
-    @Test func noSmartAndSevenZipsX() throws {
+    @Test func noSmartAndTheShortX() throws {
         let tool = try Tool()
         #expect(try tool.run("extract", "--no-smart", Tool.smoke("7z"), "-o", "a").code == 0)
         #expect(tool.exists("a/hello world.txt") && tool.exists("a/folder/README.md"))
@@ -136,9 +136,9 @@ struct ExtractCommandTests {
         #expect(tool.exists("b/hello world.txt") && tool.exists("b/folder/README.md"))
     }
 
-    /// 7z x extracts the entries named after the archive, and nothing else
+    /// x extracts the entries named after the archive, and nothing else
     /// (Codex review of #499: all of it, then the entry tried as an archive).
-    @Test func sevenZipsXExtractsTheEntriesNamed() throws {
+    @Test func theShortXExtractsTheEntriesNamed() throws {
         let tool = try Tool()
         let result = try tool.run("x", Tool.smoke("zip"), "folder/README.md", "-oout")
         #expect(result.code == 0, "\(result.err)")
@@ -146,7 +146,7 @@ struct ExtractCommandTests {
         #expect(!tool.exists("out/hello world.txt"))
     }
 
-    /// With -y, as in 7-Zip's, what is there is written over: a file is
+    /// With -y, what is there is written over: a file is
     /// replaced, a folder merged into and what else it holds kept. Without,
     /// nothing is (Codex review of #499: -y did nothing).
     @Test func yesWritesOver() throws {
@@ -337,9 +337,9 @@ struct PasswordCommandTests {
         #expect(try tool.run("list", "enc.7z", "-p", "right").out.contains("in/secret.txt"))
     }
 
-    /// 7z's `a -p backup.7z d1 d2` asks for the password: without a terminal
+    /// `a -p backup.7z d1 d2` asks for the password: without a terminal
     /// that is an error, and nothing is written (PR #480 review: d1.zip).
-    @Test func sevenZipsBarePNeedsATerminal() throws {
+    @Test func aBarePNeedsATerminal() throws {
         let tool = try Tool()
         try tool.write("d1/a.txt", "a")
         try tool.write("d2/b.txt", "b")
@@ -558,7 +558,7 @@ struct CreateCommandTests {
         #expect(try tool.run("create", "t.tar.gz", "more").code == 2)
     }
 
-    /// A name without its extension is the archive with it, as in 7z a, and
+    /// A name without its extension is the archive with it, and
     /// adds to it when it exists (Codex review of #499: a new backup.zip was
     /// written over the old one).
     @Test func aNameWithoutItsExtensionAddsToTheArchiveWithIt() throws {
@@ -849,7 +849,7 @@ struct InterruptTests {
     }
 
     /// A second Ctrl-C stops the job as the first does, so what it wrote is
-    /// still removed; only a third quits at once, as in 7-Zip (Codex review
+    /// still removed; only a third quits at once (Codex review
     /// of #499: the second quit at once and left the archive).
     @Test func aSecondCtrlCStillCleansUp() async throws {
         let tool = try Tool()

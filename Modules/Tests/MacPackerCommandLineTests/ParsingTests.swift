@@ -2,7 +2,7 @@
 //  ParsingTests.swift
 //  MacPackerCommandLineTests
 //
-//  What the tool reads from its command line, in-process: 7-Zip's forms, every
+//  What the tool reads from its command line, in-process: the short forms, every
 //  option of every command, sizes, the format to write, the password prompt.
 //
 
@@ -13,7 +13,7 @@ import Core
 import Swift7zip
 @testable import MacPackerCommandLine
 
-struct SevenZipSyntaxTests {
+struct CommandLineSyntaxTests {
 
     @Test(arguments: [
         (["x", "a.7z", "-oOut", "-pSecret", "-y"], ["extract", "--no-smart", "a.7z", "--output", "Out", "--password", "Secret", "--yes"]),
@@ -27,22 +27,22 @@ struct SevenZipSyntaxTests {
         (["a", "-m0=Deflate", "-mem=AES256", "b.zip", "f"], ["create", "--method", "deflate", "--encryption", "aes256", "b.zip", "f"]),
         (["a", "-mhe=on", "-ms=on", "-v100m", "b.7z", "f"], ["create", "--encrypt-names", "--solid", "--volume-size", "100m", "b.7z", "f"]),
         (["a", "-mhe", "-ms=off", "b.7z", "f"], ["create", "--encrypt-names", "--no-solid", "b.7z", "f"]),
-        // 7z x: what follows the archive are its entries (Codex review of #499)
+        // x: what follows the archive are its entries (Codex review of #499)
         (["x", "a.zip", "docs/a.txt", "src", "-oOut"], ["extract", "--no-smart", "a.zip", "--entry", "docs/a.txt", "--entry", "src", "--output", "Out"]),
         (["x", "-o", "Out", "a.zip", "docs/a.txt"], ["extract", "--no-smart", "-o", "Out", "a.zip", "--entry", "docs/a.txt"]),
         (["x", "a.zip", "--engine", "xad", "b.txt"], ["extract", "--no-smart", "a.zip", "--engine", "xad", "--entry", "b.txt"]),
         // after `--` nothing is a switch
         (["x", "a.7z", "--", "-oOut"], ["extract", "--no-smart", "a.7z", "--", "-oOut"]),
-        // MacPacker's own forms stay as they are
+        // the long forms stay as they are
         (["extract", "-p", "pw", "a.zip"], ["extract", "-p", "pw", "a.zip"]),
         (["create", "--format", "7z", "b", "f"], ["create", "--format", "7z", "b", "f"]),
         (["list", "--json", "a.zip"], ["list", "--json", "a.zip"]),
     ])
     func rewrites(args: [String], expected: [String]) {
-        #expect(SevenZipSyntax.rewrite(args) == expected)
+        #expect(CommandLineSyntax.rewrite(args) == expected)
     }
 
-    /// 7z's bare -p asks for the password wherever it is; the archive after it
+    /// A bare -p asks for the password wherever it is; the archive after it
     /// is not the password (PR #480 review: `a -p backup.7z d1 d2` made d1.zip).
     @Test(arguments: [
         ["a", "-p", "backup.7z", "d1", "d2"],
@@ -50,21 +50,21 @@ struct SevenZipSyntaxTests {
         ["x", "-p", "a.7z"],
         ["t", "a.7z", "-p"],
     ])
-    func aBarePInSevenZipsFormAsksForThePassword(args: [String]) {
-        let rewritten = SevenZipSyntax.rewrite(args)
+    func aBarePInTheShortFormAsksForThePassword(args: [String]) {
+        let rewritten = CommandLineSyntax.rewrite(args)
         #expect(rewritten.contains("--ask-password"))
         #expect(!rewritten.contains("-p") && !rewritten.contains("--password"))
     }
 
-    @Test func aBarePAtTheEndOfMacPackersFormAsksToo() {
-        #expect(SevenZipSyntax.rewrite(["extract", "a.7z", "-p"]) == ["extract", "a.7z", "--ask-password"])
+    @Test func aBarePAtTheEndOfTheLongFormAsksToo() {
+        #expect(CommandLineSyntax.rewrite(["extract", "a.7z", "-p"]) == ["extract", "a.7z", "--ask-password"])
     }
 }
 
 struct OptionParsingTests {
 
     private func parse<C: ParsableCommand>(_ args: [String], as type: C.Type) throws -> C {
-        let command = try MacPackerCommand.parseAsRoot(SevenZipSyntax.rewrite(args))
+        let command = try MacPackerCommand.parseAsRoot(CommandLineSyntax.rewrite(args))
         return try #require(command as? C, "\(args) parsed as \(Swift.type(of: command))")
     }
 
@@ -76,7 +76,7 @@ struct OptionParsingTests {
         #expect(list.encoding == "shiftJIS")
         #expect(list.passwordOptions.password == "pw")
         #expect(list.engineOptions.engine == "xad")
-        // -y is 7-Zip's: always --yes
+        // -y is always --yes
         #expect(list.output.quiet && list.output.noProgress && list.output.yes)
         #expect(try parse(["ls", "a.zip"], as: List.self).archive == "a.zip")
     }
@@ -108,14 +108,14 @@ struct OptionParsingTests {
     ])
     func refused(args: [String], message: String) {
         #expect {
-            _ = try MacPackerCommand.parseAsRoot(SevenZipSyntax.rewrite(args))
+            _ = try MacPackerCommand.parseAsRoot(CommandLineSyntax.rewrite(args))
         } throws: { error in
             MacPackerCommand.message(for: error).contains(message)
         }
     }
 
     @Test func test() throws {
-        // in 7-Zip's form the password is glued on: `-p pw` asks, and pw is an archive
+        // in the short form the password is glued on: `-p pw` asks, and pw is an archive
         let test = try parse(["t", "a.zip", "b.zip", "--json", "-ppw", "--engine", "7zip"], as: Test.self)
         #expect(test.archives == ["a.zip", "b.zip"])
         #expect(test.json)

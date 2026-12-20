@@ -13,7 +13,7 @@ struct MacPackerCommand: AsyncParsableCommand {
         commandName: "macpacker",
         abstract: "Open, extract, test and create archives — MacPacker on the command line.",
         discussion: """
-        7-Zip's short forms work too: macpacker x archive.7z -oOut -pSecret,
+        Short forms work too: macpacker x archive.7z -oOut -pSecret,
         macpacker a -tzip -mx=9 backup.zip Documents, macpacker l, t, d.
 
         Exit codes: 0 ok, 1 warning (not every entry could be checked),
@@ -35,7 +35,7 @@ struct List: AsyncParsableCommand {
         aliases: ["l", "ls"])
 
     @Argument(help: "The archive.") var archive: String
-    @Flag(help: "One block of properties per entry, like 7z -slt.") var details = false
+    @Flag(help: "One block of properties per entry.") var details = false
     @Flag(help: "Print JSON.") var json = false
     @Flag(name: .customLong("no-hidden"), help: "Leave out hidden entries (.DS_Store, ._*).") var noHidden = false
     @Option(help: ArgumentHelp("Read file names in this encoding (shiftJIS, gb18030, dosLatin, …). Default: detected.", valueName: "encoding")) var encoding: String?
@@ -80,7 +80,7 @@ struct Extract: AsyncParsableCommand {
 
     func validate() throws {
         guard !archives.isEmpty else { throw ValidationError("Name at least one archive.") }
-        if flat { throw ValidationError("7z e (extract without paths) is not supported yet; use x.") }
+        if flat { throw ValidationError("e (extract without paths) is not supported yet; use x.") }
         if here && output != nil { throw ValidationError("--here and --output exclude each other.") }
         if !entries.isEmpty && archives.count > 1 { throw ValidationError("--entry needs exactly one archive.") }
         if !entries.isEmpty && toFolder { throw ValidationError("--entry and --to-folder exclude each other.") }
@@ -265,8 +265,8 @@ struct Create: AsyncParsableCommand {
         abstract: "Create an archive, or add files to an existing one.",
         discussion: """
         The format follows the archive's extension (.zip or .7z) unless --format
-        says otherwise. Naming an archive that exists adds the files to it, as
-        7z a does — for formats MacPacker can write.
+        says otherwise. Naming an archive that exists adds the files to it, for
+        formats MacPacker can write.
 
         With --each, every input becomes its own archive and no archive name is
         given: macpacker create --each -o Archives photos/*.
@@ -278,7 +278,7 @@ struct Create: AsyncParsableCommand {
     @Option(name: .shortAndLong, help: ArgumentHelp("Compression level 0 (store) to 9 (ultra). Default 5.", valueName: "0-9")) var level: UInt32?
     @Option(name: .shortAndLong, help: ArgumentHelp("deflate, lzma, lzma2, bzip2, ppmd, copy.", valueName: "method")) var method: String?
     @Option(help: ArgumentHelp("zip encryption: aes256 (default) or zipcrypto.", valueName: "kind")) var encryption: String?
-    @Flag(name: .customLong("encrypt-names"), help: "7z: encrypt the file names too (7z -mhe=on).") var encryptNames = false
+    @Flag(name: .customLong("encrypt-names"), help: "7z: encrypt the file names too.") var encryptNames = false
     @Flag(inversion: .prefixedNo, help: "7z: solid compression.") var solid: Bool?
     @Option(help: ArgumentHelp("Dictionary size, e.g. 64m.", valueName: "size")) var dictionary: String?
     @Option(name: .customLong("word-size"), help: ArgumentHelp("Word size, e.g. 64.", valueName: "n")) var wordSize: UInt32?
@@ -331,8 +331,8 @@ struct Create: AsyncParsableCommand {
         let inputs = paths.dropFirst().map(URL.init(commandLinePath:))
         try inputs.forEach(requireExisting)
 
-        // A name without an extension is the archive with the new one's, as in
-        // 7z a: `backup` is backup.zip, and that one is added to when it exists.
+        // A name without an extension is the archive with the new one's:
+        // `backup` is backup.zip, and that one is added to when it exists.
         if archive.pathExtension.isEmpty, !FileManager.default.fileExists(atPath: archive.path) {
             archive.appendPathExtension(try Self.format(named: self.format, archive: archive, forWindows: forWindows, catalog: catalog).rawValue)
         }
@@ -372,8 +372,8 @@ struct Create: AsyncParsableCommand {
         return ["volumes": names.sorted().filter { $0.range(of: volume, options: .regularExpression) != nil }.map { folder.appending(component: $0).path }]
     }
 
-    /// Adds to an archive that exists, as 7z a does, in its own format: what
-    /// the options say goes for what is added.
+    /// Adds to an archive that exists, in its own format: what the options say
+    /// goes for what is added.
     /// - Returns: the names added at its top level
     @MainActor
     private func addToExisting(_ archive: URL, inputs: [URL], session: Session) async throws -> [String] {

@@ -11,7 +11,7 @@ import ArgumentParser
 import Core
 import Foundation
 
-let arguments = SevenZipSyntax.rewrite(Array(CommandLine.arguments.dropFirst()))
+let arguments = CommandLineSyntax.rewrite(Array(CommandLine.arguments.dropFirst()))
 
 Task { @MainActor in
     let code: Int32
@@ -59,7 +59,7 @@ func parserExit(_ error: Error) -> Int32 {
         return ExitStatus.ok
     }
     if !message.isEmpty { FileHandle.standardError.write(Data((message + "\n").utf8)) }
-    // 7-Zip's code for a command-line error, so scripts written for 7z read it alike
+    // a command-line error is 7 here, not ArgumentParser's 64
     return parserCode == ExitCode.validationFailure.rawValue ? ExitStatus.usage : parserCode
 }
 

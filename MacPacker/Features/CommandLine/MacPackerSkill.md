@@ -43,7 +43,7 @@ and are relative to its top level, exactly as `list --json` prints them.
   the archive.
 - `-i` entries keep the folders they are in: `-i docs/a.txt` writes
   `<folder>/docs/a.txt`.
-- `-y` extracts over what is there, as in 7-Zip: files are replaced, folders
+- `-y` extracts over what is there: files are replaced, folders
   merged into. A link there is replaced, never followed.
 - Split archives: pass any volume; the others are found next to it.
 - Tarballs (`.tar.gz`, `.tar.xz`, …) extract in one step.
@@ -69,15 +69,15 @@ contents without the folder itself). MacPacker writes only zip and 7z. Adding to
 an existing archive keeps its format and applies the options to what is added;
 an encrypted archive needs its password for that too.
 
-## Exit codes (same as 7-Zip)
+## Exit codes
 
 0 ok · 1 warning (some entries could not be checked) · 2 error (unreadable,
 damaged, wrong or missing password) · 7 command-line error · 255 cancelled
 (Ctrl-C stops the archive being written, removes what it wrote, and starts no
 further archive).
 
-## 7-Zip spelling
+## Short forms
 
-7-Zip users' commands work too: `macpacker x a.7z -oOut -pPW`,
-`macpacker a -tzip -mx=9 b.zip dir`, `macpacker l`, `macpacker t`. Prefer the
-long forms above in anything you write for the user.
+`macpacker x a.7z -oOut -pPW`, `macpacker a -tzip -mx=9 b.zip dir`,
+`macpacker l` and `macpacker t` work too. Prefer the long forms above in
+anything you write for the user.

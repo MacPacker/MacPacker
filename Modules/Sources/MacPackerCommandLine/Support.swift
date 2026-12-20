@@ -13,7 +13,7 @@ import Foundation
 
 // MARK: Exit codes
 
-/// 7-Zip's exit codes, so a script written for `7z` reads MacPacker's alike.
+/// The tool's exit codes, modelled on 7-Zip's.
 enum ExitStatus {
     static let ok: Int32 = 0
     /// Done, but not everything: entries a test could not check.
@@ -69,11 +69,11 @@ struct OutputOptions: ParsableArguments {
     @Flag(name: .customShort("y"), help: .hidden)
     var yesShort = false
 
-    @Flag(name: .customLong("yes"), help: "Extract over what is there, as 7-Zip's -y: files are replaced, folders merged into.")
+    @Flag(name: .customLong("yes"), help: "Extract over what is there: files are replaced, folders merged into.")
     var yes = false
 
-    /// Extracting writes over what is there, as 7-Zip's -y has it; without,
-    /// a taken name gets a free one.
+    /// Extracting writes over what is there; without, a taken name gets a
+    /// free one.
     var writesOver: Bool { yes || yesShort }
 
     func apply() {
@@ -442,8 +442,8 @@ func code(for outcome: ArchiveActionOutcome) -> Int32 {
 /// Ctrl-C stops the running jobs the way the progress window's Stop does, so
 /// a half-written archive or extraction is removed rather than left behind,
 /// and what is left of a batch is not started. With no job running there is
-/// nothing to take back, and it quits at once; so does a third Ctrl-C, as in
-/// 7-Zip, for a job that does not stop.
+/// nothing to take back, and it quits at once; so does a third Ctrl-C, for a
+/// job that does not stop.
 @MainActor
 enum Interrupt {
     private static var source: DispatchSourceSignal?

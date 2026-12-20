@@ -34,8 +34,8 @@ final actor ArchiveExtractor {
     /// Moves an extracted item into place: `FileManager.moveItem`, unless a
     /// test watches where the moves run.
     private let moveItem: @Sendable (_ from: URL, _ to: URL) throws -> Void
-    /// Whether what is extracted goes over what is there, as 7-Zip's -y has
-    /// it, rather than beside it under a free name: see `place`.
+    /// Whether what is extracted goes over what is there, for the tool's -y,
+    /// rather than beside it under a free name: see `place`.
     private let replaces: Bool
 
     init(

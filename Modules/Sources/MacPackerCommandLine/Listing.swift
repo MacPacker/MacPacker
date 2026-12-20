@@ -2,8 +2,8 @@
 //  Listing.swift
 //  macpacker
 //
-//  The entries of an opened archive as rows, a 7z-like table, -slt-like
-//  blocks or JSON.
+//  The entries of an opened archive as rows: a table, a block of properties
+//  per entry, or JSON.
 //
 
 import Core

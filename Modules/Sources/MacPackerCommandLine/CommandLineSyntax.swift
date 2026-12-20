@@ -1,44 +1,44 @@
 //
-//  SevenZipSyntax.swift
+//  CommandLineSyntax.swift
 //  macpacker
 //
-//  Lets the 7-Zip forms people already type work as they are:
+//  MacPacker's short forms, rewritten into its long ones:
 //
-//      7z x archive.7z -oOut -pSecret -y        → macpacker extract … --output Out --password Secret --yes
-//      7z x archive.7z docs/a.txt                → macpacker extract … archive.7z --entry docs/a.txt
-//      7z a -tzip -mx=9 backup.zip Documents     → macpacker create --format zip --level 9 …
-//      7z l archive.rar / 7z t archive.zip       → macpacker list / test
+//      macpacker x archive.7z -oOut -pSecret -y       → extract … --output Out --password Secret --yes
+//      macpacker x archive.7z docs/a.txt              → extract … --entry docs/a.txt
+//      macpacker a -tzip -mx=9 backup.zip Documents   → create --format zip --level 9 …
+//      macpacker l archive.rar, t archive.zip         → list, test
 //
-//  7-Zip glues values to its switches (-oDIR, -pPW, -mx9), which no regular
-//  parser reads, so they are rewritten before parsing. Only the switches with
-//  a MacPacker meaning are mapped; anything else is left for the parser to
-//  reject with a clear message.
+//  The syntax is MacPacker's own: 7-Zip's was the model, and it may part from
+//  it. Values are glued to their switches (-oDIR, -pPW, -mx9), which
+//  ArgumentParser does not read, so they are rewritten before parsing. What is
+//  no short form is left for the parser to reject with a clear message.
 //
 
 import Foundation
 
-enum SevenZipSyntax {
-    /// 7-Zip's one-letter commands.
+enum CommandLineSyntax {
+    /// The one-letter commands.
     static let commands: [String: String] = [
         "a": "create",
         "x": "extract",
-        "e": "extract",   // 7z e drops the paths; see `--flat`
+        "e": "extract",   // without the paths; see `--flat`
         "l": "list",
         "t": "test",
         "d": "delete",
-        "i": "formats",   // 7z i lists the supported formats
+        "i": "formats",
     ]
 
     static func rewrite(_ args: [String]) -> [String] {
         guard let first = args.first else { return args }
         var out: [String] = []
         var rest = args[...]
-        let sevenZipForm = commands[first] != nil
+        let shortForm = commands[first] != nil
         if let command = commands[first] {
             out.append(command)
             if first == "e" { out.append("--flat") }
-            // 7z x puts the entries straight into the output folder; so does
-            // MacPacker's x. A later --smart still wins.
+            // x puts the entries straight into the output folder, extract makes
+            // a folder where it needs one. A later --smart still wins.
             if first == "x" { out.append("--no-smart") }
             rest = args.dropFirst()
         }
@@ -49,10 +49,10 @@ enum SevenZipSyntax {
                 out.append(arg)
                 continue
             }
-            // 7z's bare -p asks for the password; MacPacker's -p takes one. In
-            // 7z's form it is 7z's, wherever it is: `7z a -p backup.7z docs`.
-            // In MacPacker's, a bare -p at the end can only mean the first.
-            if arg == "-p", sevenZipForm || offset == rest.count - 1 {
+            // In the short form a bare -p asks for the password, wherever it
+            // is: `a -p backup.7z docs`. In the long form -p takes one, so only
+            // a -p at the end, with nothing to take, asks.
+            if arg == "-p", shortForm || offset == rest.count - 1 {
                 out.append("--ask-password")
                 continue
             }
@@ -64,7 +64,7 @@ enum SevenZipSyntax {
     /// extract's options that take the next argument as their value.
     private static let extractValueOptions: Set<String> = ["--output", "-o", "--entry", "-i", "--password", "-p", "--engine"]
 
-    /// 7z x reads what follows the archive as entries to extract:
+    /// x reads what follows the archive as the entries to extract:
     /// `x a.zip docs/a.txt` extracts docs/a.txt alone.
     static func entriesAfterTheArchive(_ args: [String]) -> [String] {
         var out: [String] = []
@@ -85,9 +85,9 @@ enum SevenZipSyntax {
         return out
     }
 
-    /// One 7-Zip switch into MacPacker options; anything else unchanged.
+    /// One short switch into its long options; anything else unchanged.
     static func rewriteSwitch(_ arg: String) -> [String] {
-        // long options and plain values are never 7-Zip switches
+        // long options and plain values are never short switches
         guard arg.hasPrefix("-"), !arg.hasPrefix("--"), arg.count > 1 else { return [arg] }
         let body = String(arg.dropFirst())
 
