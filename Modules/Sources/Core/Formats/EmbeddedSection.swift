@@ -2,7 +2,11 @@
 //  EmbeddedSection.swift
 //  Core
 //
-//  Reads a section linked into the main executable (`-sectcreate`).
+//  Files built into the `macpacker` tool. The app keeps such files in its
+//  bundle; the tool is one file, copied anywhere, and has none. So the linker
+//  puts them into the executable (`-sectcreate`, in Package.swift and
+//  scripts/build-command-line-tool.sh) and this reads them back: the format
+//  catalog, the tool's version and the agent skill.
 //
 
 import Foundation
