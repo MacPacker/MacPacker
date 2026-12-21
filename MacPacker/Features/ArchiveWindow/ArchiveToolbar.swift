@@ -8,6 +8,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 
 extension NSToolbarItem.Identifier {
@@ -307,24 +308,6 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
 
     @objc private func showArchiveInfo(_ sender: Any?) {
         if let url = archiveState.url { contentService.openGetInfoWnd(for: [url]) }
-    }
-}
-
-extension NSOpenPanel {
-    /// Asks for the folder to extract into, a new one if need be.
-    static func chooseExtractionFolder(_ chosen: @escaping @MainActor (URL) -> Void) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = String(localized: .commonExtract)
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
-            Task { @MainActor in
-                chosen(url)
-            }
-        }
     }
 }
 
