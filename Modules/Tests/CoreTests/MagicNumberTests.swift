@@ -50,18 +50,7 @@ extension AllCoreTests {
             #expect(result?.type.id == id)
         }
 
-        // MARK: - ZIP magic-bytes coverage (EOCD vs spanned-marker collision)
-        //
-        // A normal ZIP begins with the local-file-header signature `50 4B 03 04`,
-        // but an EMPTY zip is just a lone 22-byte End-of-Central-Directory record
-        // (`50 4B 05 06` + 18 zero bytes). That same `50 4B 05 06` signature is
-        // also the zip-spanned split marker in Catalog.json — these tests prove the
-        // two uses do not collide: an empty EOCD is matched as plain `zip`, while a
-        // spanned terminal volume (EOCD with a non-zero disk field) still wins the
-        // spanned classification. Each case uses in-memory bytes + a temp file
-        // (same shape as the fixture-less EdgeCaseTests), since the real
-        // `empty.zip` / spanned fixtures live in the MacPacker-TestArchives
-        // submodule (a maintainer follow-up to add there).
+        // MARK: - ZIP by content (#503)
 
         private func writeTemp(_ bytes: [UInt8], named name: String) -> URL {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
@@ -69,11 +58,10 @@ extension AllCoreTests {
             return url
         }
 
-        /// A 22-byte End-of-Central-Directory record (a lone-EOCD / empty ZIP).
-        /// `diskNumber` is the 2-byte field at offset 4 — the field the
-        /// zip-spanned marker tests for `nonzero`. 0 = a real empty ZIP;
-        /// >0 emulates a spanned terminal volume.
-        private func eocd(diskNumber: UInt16 = 0) -> [UInt8] {
+        /// A 22-byte End-of-Central-Directory record. `diskNumber` is the 2-byte
+        /// field at offset 4 that the zip-spanned marker tests: 0 in an empty ZIP,
+        /// above 0 in the last volume of a spanned one.
+        private func eocd(diskNumber: UInt16) -> [UInt8] {
             var b = [UInt8](repeating: 0x00, count: 22)
             b[0] = 0x50; b[1] = 0x4B; b[2] = 0x05; b[3] = 0x06   // EOCD signature
             b[4] = UInt8(diskNumber & 0xFF)                       // number of this disk (LE)
@@ -81,44 +69,28 @@ extension AllCoreTests {
             return b
         }
 
-        @Test func magicNumberNormalZipByBytes() {
-            // Local-file-header signature → matched as plain `zip` by magic.
-            let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
-            let normalZip = [0x50, 0x4B, 0x03, 0x04] + [UInt8](repeating: 0x00, count: 28)
-            let url = writeTemp(normalZip, named: "normal_\(UUID().uuidString).bin")
-            defer { try? FileManager.default.removeItem(at: url) }
+        /// An empty ZIP is its end record alone, so it starts with `50 4B 05 06`
+        /// instead of `50 4B 03 04`. Where the name doesn't tell the type either,
+        /// opening it failed with "is not a recognised archive type" (#503).
+        @Test(arguments: ["empty", "empty.bin"])
+        func anEmptyZipOpensByItsContent(name: String) async throws {
+            let zips = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let url = dir.appendingPathComponent(name)
+            try FileManager.default.copyItem(at: zips.appendingPathComponent("empty.zip"), to: url)
 
-            let result = detector.detectByMagicNumber(for: url)
+            let loader = ArchiveLoader(
+                archiveTypeDetector: ArchiveTypeDetector(catalog: ArchiveTypeCatalog()),
+                archiveEngineSelector: ArchiveEngineSelector7zip(),
+                passwordResolver: { _ in nil }
+            )
+            let result = try await loader.loadEntries(url: url)
 
-            #expect(result?.type.id == "zip")
-            #expect(result?.source == .magic)
-        }
-
-        @Test func magicNumberEmptyZip() {
-            // A lone 22-byte EOCD (entry count = 0) is an empty ZIP — detected as
-            // `zip` from the `50 4B 05 06` magic, not left unidentified.
-            let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
-            let url = writeTemp(eocd(), named: "empty_\(UUID().uuidString).bin")
-            defer { try? FileManager.default.removeItem(at: url) }
-
-            let result = detector.detectByMagicNumber(for: url)
-
-            #expect(result?.type.id == "zip")
-            #expect(result?.source == .magic)
-        }
-
-        @Test func emptyZipEocdIsNotFlaggedAsSpanned() {
-            // The empty EOCD shares `50 4B 05 06` with the zip-spanned marker, yet
-            // its disk field is 0 — so it must NOT be classified as a split.
-            let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
-            let url = writeTemp(eocd(), named: "empty_\(UUID().uuidString).bin")
-            defer { try? FileManager.default.removeItem(at: url) }
-
-            let result = detector.detect(for: url)
-
-            #expect(result?.type.id == "zip")
-            #expect(result?.source == .magic)
-            #expect(result?.split == nil, "an empty ZIP (disk field 0) must not look like a spanned volume")
+            #expect(result.type.id == "zip")
+            #expect(result.entries.isEmpty)
+            #expect(result.firstVolumeURL == nil, "taken for the last volume of a spanned ZIP")
         }
 
         @Test func spannedZipEocdIsNotSwallowedByPlainZipMagic() {
