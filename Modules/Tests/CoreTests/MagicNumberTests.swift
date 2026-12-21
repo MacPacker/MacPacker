@@ -93,6 +93,16 @@ extension AllCoreTests {
             #expect(result.firstVolumeURL == nil, "taken for the last volume of a spanned ZIP")
         }
 
+        /// No ZIP record has either signature. The catalog listed both, so a file
+        /// that starts with one was taken for a ZIP (#503).
+        @Test(arguments: [[0x50, 0x4B, 0x03, 0x06], [0x50, 0x4B, 0x03, 0x08]] as [[UInt8]])
+        func invalidZipSignaturesAreNotRecognized(signature: [UInt8]) {
+            let url = writeTemp(signature + [UInt8](repeating: 0x00, count: 28), named: "\(UUID().uuidString).bin")
+            defer { try? FileManager.default.removeItem(at: url) }
+
+            #expect(ArchiveTypeDetector(catalog: ArchiveTypeCatalog()).detect(for: url) == nil)
+        }
+
         @Test func spannedZipEocdIsNotSwallowedByPlainZipMagic() {
             // An EOCD with a non-zero disk field is the terminal volume of a
             // spanned set. Adding `50 4B 05 06` to zip's magic must not make the
