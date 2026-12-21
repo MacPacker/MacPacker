@@ -12707,6 +12707,18 @@
         }
       }
     },
+    "commonCalculate": {
+      "comment": "Button in the Checksums section of the archive window's inspector, shown instead of the checksums of a file over 10 MB: unpacks the file, computes its checksums and deletes the unpacked copy. A smaller file has them computed as soon as it is selected.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculate"
+          }
+        }
+      }
+    },
     "commonCancel": {
       "comment": "Alert button that keeps the app running so the extraction can finish.\nButton in the save-on-close prompt that keeps the window open",
       "extractionState": "manual",
@@ -16012,6 +16024,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "法律聲明"
+          }
+        }
+      }
+    },
+    "commonInfo": {
+      "comment": "Title of a section of the archive window's inspector that opens and closes: where the selected file is in the archive, its size, packed size, compression ratio, date and permissions. As in Finder's Get Info.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info"
           }
         }
       }
@@ -25194,18 +25218,6 @@
         }
       }
     },
-    "inspectorCalculate": {
-      "comment": "Button in the Checksums section of the archive window's inspector, shown instead of the checksums of a file over 10 MB: unpacks the file, computes its checksums and deletes the unpacked copy. A smaller file has them computed as soon as it is selected.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calculate"
-          }
-        }
-      }
-    },
     "inspectorCompareWithClipboard": {
       "comment": "Button in the Checksums section of the archive window's inspector, above a file's checksums: reads the clipboard and says whether it holds one of them, for example a checksum copied from the page the file was downloaded from. The clipboard is read only on this click.",
       "extractionState": "manual",
@@ -25226,18 +25238,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Inspector"
-          }
-        }
-      }
-    },
-    "inspectorInfo": {
-      "comment": "Title of a section of the archive window's inspector that opens and closes: where the selected file is in the archive, its size, packed size, compression ratio, date and permissions. As in Finder's Get Info.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Info"
           }
         }
       }

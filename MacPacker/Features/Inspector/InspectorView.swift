@@ -45,7 +45,7 @@ struct InspectorView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     InspectorHeader(info: info, icon: icon)
                     Divider()
-                    InspectorSection(title: Text(.inspectorInfo), isExpanded: $infoExpanded) {
+                    InspectorSection(title: Text(.commonInfo), isExpanded: $infoExpanded) {
                         InspectorInfoRows(info: info)
                     }
                     if subject != nil {
@@ -250,7 +250,7 @@ private struct InspectorChecksumRows: View {
             EmptyView()
         case .waiting:
             Button(action: calculate) {
-                Text(.inspectorCalculate)
+                Text(.commonCalculate)
             }
         case .reading(let part):
             ProgressView(value: part)
