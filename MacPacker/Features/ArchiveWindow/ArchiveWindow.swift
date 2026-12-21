@@ -272,9 +272,9 @@ final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemVali
             .sink { [weak self] in MainActor.assumeIsolated { self?.follow() } }
             .store(in: &subscriptions)
         // dragged shut by its edge: hidden as with the button, in every window
-        collapse = self.inspector.observe(\.isCollapsed) { [weak self] item, _ in
+        collapse = self.inspector.observe(\.isCollapsed) { [weak self] _, _ in
             MainActor.assumeIsolated {
-                guard let self, item.isCollapsed, self.isWanted else { return }
+                guard let self, self.inspector.isCollapsed, self.isWanted else { return }
                 UserDefaults.standard.set(false, forKey: Keys.showsInspector)
             }
         }
