@@ -10,6 +10,7 @@ import Foundation
 import Swift7zip
 import SwiftUI
 import tb
+import UniformTypeIdentifiers
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "archive")
 private let extractLog = tb.Logger(subsystem: "app.MacPacker", category: "extraction")
@@ -2408,6 +2409,66 @@ extension ArchiveState {
             progressCenter.finish(jobId, .failed(error.localizedDescription))
             throw error
         }
+    }
+
+    /// Whether a row dragged out goes as the file itself, unpacked as the drag
+    /// begins, rather than as a promise: an app (#477, see `DragOutFile`).
+    public static func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
+        // a folder's `ext` is empty; as a file, "app" is an application-file
+        item.type != .file && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
+            .conforms(to: .applicationBundle) == true
+    }
+
+    /// Starts unpacking an app dragged out, for the drop to copy (#477).
+    public func dragOutAsFile(item: ArchiveItem) throws -> DragOutFile {
+        // all it needs from the window now: the window may close before the
+        // unpacking is done, and goes on to show another archive
+        guard let batch = try ArchiveBatchResolver().resolveBatches(for: [item], in: entries, using: effectiveEngineSelector).first else {
+            throw ArchiveError.extractionFailed("Could not resolve batch")
+        }
+        guard let folder = ArchiveSupportUtilities().createTempDirectory()?.url else {
+            throw ArchiveError.extractionFailed("Could not create temp directory")
+        }
+        // Not in `tempDirectories`: dropped, the app is Finder's to copy, from
+        // when it is all there, and the window may close before. It goes as
+        // the app quits, once Finder has read it (`CacheCleaner`).
+        let app = folder.appending(component: item.name)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: false)
+        let hold = CoordinatedWrite(app)
+        let drag = DragOutFile(url: app, center: progressCenter, archiveName: name ?? url?.lastPathComponent ?? "Archive")
+        let tempDirs = ExtractionTempDirectories()
+        let extractor = ArchiveExtractor(
+            archiveEngineSelector: effectiveEngineSelector,
+            passwordResolver: makePasswordResolver(),
+            onTempDirectoryCreated: { tempDirs.add($0) },
+            // over the empty folder Finder saw, in one step
+            moveItem: { from, to in
+                guard rename(from.path, to.path) == 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+            }
+        )
+        drag.work = Task {
+            defer { hold.release() }
+            do {
+                _ = try await extractor.extract(
+                    batch: batch,
+                    as: app,
+                    onProgress: drag.progress.callback(center: progressCenter, cancelFlag: drag.cancelFlag)
+                )
+                drag.finished(.done)
+            } catch {
+                // no empty app for the drop to copy
+                try? FileManager.default.removeItem(at: app)
+                if !(error is CancellationError) { extractLog.error(error) }
+                drag.finished(error is CancellationError ? .cancelled : .failed(error.localizedDescription))
+            }
+            tempDirectories.append(contentsOf: tempDirs.all)
+        }
+        drag.discard = { [tempDirs] in
+            for directory in [folder] + tempDirs.all { await self.forget(directory) }
+        }
+        return drag
     }
 
     /// True when `items` selects every top-level entry of the archive — the

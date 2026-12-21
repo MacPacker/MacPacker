@@ -123,6 +123,8 @@ public final class ArchiveOutlineController: NSViewController {
     private var scrolledAtSave = NSPoint.zero
     private var seenRereads = 0
     private var dragOut: ArchiveDragOut?
+    /// The apps the drag under way carries, unpacked as it goes (#477).
+    private var draggedFiles: [DragOutFile] = []
 
     public init(features: ArchiveOutlineFeatures) {
         self.features = features
@@ -747,12 +749,28 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         // a row inside a folder dragged along comes with the folder (#251 C4)
         let dragged = state.selectedItems.contains { $0 === item } ? state.selectedItems : [item]
         guard state.withoutNested(dragged).contains(where: { $0 === item }) else { return nil }
+        if ArchiveState.dragsOutAsFile(item) {
+            do {
+                let file = try state.dragOutAsFile(item: item)
+                draggedFiles.append(file)
+                let writer = NSPasteboardItem()
+                writer.setString(file.url.absoluteString, forType: .fileURL)
+                return writer
+            } catch {
+                PreviewLog.drag.error("An app could not be unpacked for the drag", context: ["error": error.localizedDescription])
+            }
+        }
         if dragOut?.state !== state { dragOut = ArchiveDragOut(state: state) }
         let type = (item.ext.isEmpty ? UTType.data : UTType(filenameExtension: item.ext))?.identifier
             ?? UTType.data.identifier
         let provider = NSFilePromiseProvider(fileType: type, delegate: dragOut!)
         provider.userInfo = item
         return provider
+    }
+
+    public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        for file in draggedFiles { file.dragEnded(dropped: operation != []) }
+        draggedFiles = []
     }
 
     public func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {

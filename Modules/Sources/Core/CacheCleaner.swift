@@ -102,12 +102,19 @@ public final actor CacheCleaner {
         }
     }
 
+    /// Coordinated: Finder copies an app dragged out from here, and the app
+    /// may quit while it still does. The removal waits for the copy (#477).
     private static func removeLogged(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let start = Date()
         for url in urls {
             do {
-                try removeItem(at: url)
+                var coordinationError: NSError?
+                var removalError: Error?
+                NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
+                    do { try removeItem(at: url) } catch { removalError = error }
+                }
+                if let error = coordinationError ?? removalError { throw error }
             } catch {
                 log.error("Could not clear cache", context: ["error": error.localizedDescription])
             }

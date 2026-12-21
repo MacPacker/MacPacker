@@ -540,6 +540,99 @@ extension AllCoreTests {
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: a) == nil, "the file comes a second time, beside its folder")
         }
 
+        /// Probe.app (Contents/Info.plist, Contents/MacOS/Probe) and notes.txt.
+        private func openAppArchive(in dir: URL) async throws -> ArchiveState {
+            let source = dir.appendingPathComponent("source")
+            for path in ["Probe.app/Contents/Info.plist", "Probe.app/Contents/MacOS/Probe", "notes.txt"] {
+                let url = source.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(path.utf8).write(to: url)
+            }
+            let archive = dir.appendingPathComponent("app.zip")
+            try run("/usr/bin/zip", ["-r", archive.path, "."], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let defaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.defaults = defaults
+            state.listDefaults = defaults
+            state.open(url: archive)
+            try await state.openTask?.value
+            return state
+        }
+
+        /// What a reader that coordinates, as Finder's copy does, finds at `url`.
+        private func coordinatedContents(of url: URL) async throws -> [String] {
+            // off the main thread, which the unpacking reports to
+            try await runBlocking { @Sendable in
+                var error: NSError?
+                var names: [String] = []
+                NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { url in
+                    names = (FileManager.default.subpaths(atPath: url.path) ?? []).sorted()
+                }
+                if let error { throw error }
+                return names
+            }
+        }
+
+        /// #477. An app dragged out goes as the file itself, for Finder to
+        /// copy, not as a promise: an app MacPacker put in place itself, macOS
+        /// runs from a random hidden copy. Finder turns down a drag whose file
+        /// isn't there yet, and copies only once the app is all there. Every
+        /// other row stays a promise.
+        @Test func anAppIsDraggedOutAsAFile() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let notes = try #require(state.childItems?.first { $0.name == "notes.txt" })
+
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: notes) is NSFilePromiseProvider)
+            let writer = try #require(list.outlineView(list.outlineView, pasteboardWriterForItem: app) as? NSPasteboardItem,
+                                      "the app goes as a promise")
+            let url = try #require(writer.string(forType: .fileURL).flatMap(URL.init(string:)))
+            #expect(url.lastPathComponent == "Probe.app")
+            #expect(FileManager.default.fileExists(atPath: url.path), "nothing there for Finder to see as the drag reaches it")
+            #expect(try await coordinatedContents(of: url) == ["Contents", "Contents/Info.plist", "Contents/MacOS", "Contents/MacOS/Probe"])
+        }
+
+        /// #477. An app is unpacked as the drag begins, so every drag of it
+        /// unpacks it: dropped nowhere, what was unpacked goes as the drag
+        /// ends, not when the window closes.
+        @Test func anAppDroppedNowhereIsNotKept() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let drag = try state.dragOutAsFile(item: app)
+            await drag.work?.value
+            let folder = drag.url.deletingLastPathComponent()
+            #expect(FileManager.default.fileExists(atPath: drag.url.path))
+
+            drag.dragEnded(dropped: false)
+
+            #expect(try await eventually { !FileManager.default.fileExists(atPath: folder.path) }, "the unpacked app is kept")
+        }
+
+        /// #477. Finder copies the dropped app from where it was unpacked, and
+        /// when it does is Finder's affair: dropped while still unpacked, it
+        /// starts once the app is all there. The window closed right after
+        /// the drop leaves the app for that copy; it goes as the app quits.
+        @Test func closingTheWindowLeavesADroppedAppToFinder() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let drag = try state.dragOutAsFile(item: app)
+
+            drag.dragEnded(dropped: true)
+            state.clean()
+            await state.cleanTask?.value
+            await drag.work?.value
+
+            #expect(try await coordinatedContents(of: drag.url) == ["Contents", "Contents/Info.plist", "Contents/MacOS", "Contents/MacOS/Probe"],
+                    "gone before Finder copied it")
+        }
+
         /// #251 C. A row dragged out shows its icon and its name, as in
         /// Finder: the other columns add nothing to its image. Their cells,
         /// with no image or text outlet, went in as snapshots, a band across

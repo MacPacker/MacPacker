@@ -296,6 +296,39 @@ extension AllCoreTests {
             #expect(exists("other", in: cache))
         }
 
+        /// #477. Finder copies an app dragged out from the cache, and the app
+        /// may quit while it still does: what is being read goes once the
+        /// reader is done with it, not under it.
+        @Test func waitsForAReaderOfWhatItRemoves() async throws {
+            let cache = try makeCache(holding: "temp/Probe.app/Contents")
+            let file = cache.appending(path: "temp/Probe.app/Contents/Info.plist")
+            try Data("plist".utf8).write(to: file)
+            let reading = DispatchSemaphore(value: 0)
+            let removed = DispatchSemaphore(value: 0)
+            // Finder's copy: a coordinated read, under way as the cache goes
+            let reader = Task.detached {
+                try await runBlocking { @Sendable in
+                    var found = false
+                    var error: NSError?
+                    NSFileCoordinator().coordinate(readingItemAt: file.deletingLastPathComponent().deletingLastPathComponent(), options: [], error: &error) { _ in
+                        reading.signal()
+                        // the removal done, or waiting for this read
+                        _ = removed.wait(timeout: .now() + 0.3)
+                        found = FileManager.default.fileExists(atPath: file.path)
+                    }
+                    if let error { throw error }
+                    return found
+                }
+            }
+            try await runBlocking { @Sendable in reading.wait() }
+
+            await CacheCleaner().remove([cache.appending(component: "temp")])
+            removed.signal()
+
+            #expect(try await reader.value, "removed while Finder read it")
+            #expect(!exists("temp", in: cache))
+        }
+
         /// At launch, what earlier launches left goes, but not this launch's
         /// folder: a window may be extracting into it already (#301).
         @Test func leftoversGoButThisLaunchsFolderStays() async throws {
