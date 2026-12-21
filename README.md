@@ -1,22 +1,40 @@
-<h1 align="center">
-  <br>
-  <a href="https://macpacker.app"><img src="https://raw.githubusercontent.com/sarensw/MacPacker/main/assets/AppIcon-iOS-Default-1024x1024@1x.png" alt="MacPacker" width="128"></a>
-  <br>
-  MacPacker
-  <br>
-</h1>
-
 <p align="center">
-  <b>The archive manager for macOS that should have existed all along.</b><br>
-  Browse archives like folders, preview files without extracting, and drag out only the ones you need.
+  <a href="https://macpacker.app#gh-light-mode-only"><img src="assets/readme/banner-light.png" alt="MacPacker: the archive manager for macOS that should have existed all along" width="100%"></a><a href="https://macpacker.app#gh-dark-mode-only"><img src="assets/readme/banner-dark.png" alt="MacPacker: the archive manager for macOS that should have existed all along" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sarensw/MacPacker/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/sarensw/MacPacker/total?style=flat-square&color=00834a&label=downloads"></a>
-  <a href="https://github.com/sarensw/MacPacker/releases/latest"><img alt="Latest release downloads" src="https://img.shields.io/github/downloads/sarensw/MacPacker/latest/total?style=flat-square&color=00834a&label=latest%20downloads"></a>
-  <a href="https://github.com/sarensw/MacPacker/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sarensw/MacPacker?style=flat-square&color=00834a&label=release"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-00834a?style=flat-square"></a>
-  <img alt="Platform: macOS 14.6+" src="https://img.shields.io/badge/macOS-14.6%2B-00834a?style=flat-square">
+  Peek inside 40+ archive formats and drag out only what you need — <b>free and open source.</b>
+</p>
+
+<p align="center">
+  <sub>opens&nbsp; <b>zip · rar · 7z · tar.gz · dmg · iso · cab · sit · pkg · deb</b> &nbsp;and <a href="#supported-formats">30+ more</a></sub><br>
+  <sub>works in&nbsp; <b>Finder · Quick Look · Services menu</b> &nbsp;·&nbsp; speaks <a href="#languages">23 languages</a></sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/MacPacker/MacPacker/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MacPacker/MacPacker?style=flat&logo=github&label=release&color=00834a"></a>
+  <a href="https://github.com/MacPacker/MacPacker/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/MacPacker/MacPacker/total?style=flat&logo=github&label=downloads&color=00834a"></a>
+  <a href="https://github.com/MacPacker/MacPacker/releases/latest"><img alt="Latest release downloads" src="https://img.shields.io/github/downloads/MacPacker/MacPacker/latest/total?style=flat&logo=github&label=latest%20downloads&color=00834a"></a>
+  <a href="https://github.com/MacPacker/MacPacker/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/MacPacker/MacPacker?style=flat&logo=github&label=stars&color=dfb317"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-3366cc?style=flat"></a>
+  <br>
+  <img alt="Platform: macOS 14.6+" src="https://img.shields.io/badge/macOS-14.6%2B-000000?style=flat&logo=apple&logoColor=white">
+  <a href="https://formulae.brew.sh/cask/macpacker"><img alt="Homebrew cask" src="https://img.shields.io/homebrew/cask/v/macpacker?style=flat&logo=homebrew&logoColor=white&label=homebrew&color=fbb040"></a>
+  <a href="https://apps.apple.com/us/app/macpacker/id6473273874"><img alt="Download on the Mac App Store" src="https://img.shields.io/badge/Mac%20App%20Store-download-0d96f6?style=flat&logo=apple&logoColor=white"></a>
+  <a href="https://discord.gg/dTawuWEvBx"><img alt="Discord: join the community" src="https://img.shields.io/badge/Discord-join%20the%20community-5865f2?style=flat&logo=discord&logoColor=white"></a>
+  <a href="https://x.com/sarensw"><img alt="Follow @sarensw on X" src="https://img.shields.io/badge/follow-%40sarensw-000000?style=flat&logo=x&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://trendshift.io/repositories/118621#gh-light-mode-only"><img src="https://trendshift.io/api/badge/repositories/118621" alt="MacPacker on GitHub Trending, via Trendshift" width="250" height="55"></a><a href="https://trendshift.io/repositories/118621#gh-dark-mode-only"><img src="https://trendshift.io/api/badge/repositories/118621?theme=dark" alt="MacPacker on GitHub Trending, via Trendshift" width="250" height="55"></a>
+  <a href="https://trendshift.io/repositories/118621#gh-light-mode-only"><img src="https://trendshift.io/api/badge/trendshift/repositories/118621/daily?language=Swift" alt="MacPacker on Trendshift: Swift repository of the day" width="250" height="55"></a><a href="https://trendshift.io/repositories/118621#gh-dark-mode-only"><img src="https://trendshift.io/api/badge/trendshift/repositories/118621/daily?language=Swift&theme=dark" alt="MacPacker on Trendshift: Swift repository of the day" width="250" height="55"></a>
+</p>
+
+<p align="center">
+  <sub>sponsored by</sub><br>
+  <a href="https://jdtrust.de/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-light-mode-only"><img src="assets/sponsors/jdtrust-light.svg" alt="JD Trust GmbH" height="72" align="middle"></a><a href="https://jdtrust.de/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-dark-mode-only"><img src="assets/sponsors/jdtrust-dark.svg" alt="JD Trust GmbH" height="72" align="middle"></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://leanbytes.io/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-light-mode-only"><img src="assets/sponsors/leanbytes-light.svg" alt="LeanBytes" height="40" align="middle"></a><a href="https://leanbytes.io/?utm_source=github&utm_medium=referral&utm_campaign=macpacker#gh-dark-mode-only"><img src="assets/sponsors/leanbytes-dark.svg" alt="LeanBytes" height="40" align="middle"></a>
 </p>
 
 <p align="center">
@@ -24,41 +42,66 @@
   <a href="#installation">Install</a> ·
   <a href="#supported-formats">Formats</a> ·
   <a href="https://macpacker.app/en/docs">Docs</a> ·
+  <a href="https://discord.gg/dTawuWEvBx">Discord</a> ·
   <a href="#support-the-project">Support</a> ·
-  <a href="#contributing">Contribute</a>
+  <a href="#contributing">Contribute</a> ·
+  <a href="https://poeditor.com/join/project/J2Qq2SUzYr">Translate</a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/sarensw/MacPacker/main/assets/v0.15.4_main.gif" alt="MacPacker demo" />
+  <b>Join the community on <a href="https://discord.gg/dTawuWEvBx">Discord</a></b> — questions, help, and what's being built next.
 </p>
 
-MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. Open source, because essential tools should be free. Inspired by 7-Zip, but built natively for the Mac.
+<p align="center">
+  New features ship steadily. Follow <a href="https://x.com/sarensw">@sarensw on X</a> for all of it, and reach out there with feedback.
+</p>
+
+---
+
+<p align="center">
+  <a href="assets/readme/demo-light.gif#gh-light-mode-only"><img src="assets/readme/demo-light.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a><a href="assets/readme/demo-dark.gif#gh-dark-mode-only"><img src="assets/readme/demo-dark.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a>
+</p>
+
+MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP and 7z archives, optionally with a password and split into volumes. Open source, because essential tools should be free. A native Mac app that uses [7-Zip](https://www.7-zip.org) (LGPL) underneath.
 
 ## Features
 
-- **Peek inside** — Browse the full contents of any archive without extracting a single byte.
-- **Nested archives** — Archives inside archives? Drill in seamlessly, with no intermediate extractions.
+- **Peek inside** — Browse the full contents of any archive as a tree, without extracting a single byte.
+- **Nested archives** — Archives inside archives? Drill in seamlessly, in the app and in Quick Look, with no intermediate extractions.
 - **Selective extraction** — Drag out exactly the files you need. No more 2 GB extractions for one config file.
-- **Edit & save** — Modify and re-save ZIP archives in place. Editing for more formats is on the way.
-- **Quick Look** — Preview archive contents straight from Finder with the spacebar.
-- **Finder integration** — Right-click any archive to extract here or to a folder, without opening the app.
+- **Smart extraction** — Several top-level items land in a folder named after the archive; a single folder never ends up nested inside another. Optionally, opening an archive extracts it right away.
+- **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like.
+- **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, nested ones included, then save in place.
+- **Test archives** — Check an archive for damage without extracting it.
+- **Split archives** — Open multi-volume ZIP and 7z archives, and split new ones into volumes.
+- **Quick Look** — Preview archive contents straight from Finder with the spacebar, comic book archives (cbz, cbr) included.
+- **Finder integration** — Right-click to extract or compress without leaving Finder. Choose which menu entries appear in Settings. In iCloud Drive and other cloud folders, use the Services menu.
 - **Encrypted archives** — Open password-protected and encrypted archives.
-- **Built for the keyboard** — Navigate archives with the same keys you use in Finder, with breadcrumbs and sortable columns.
+- **Keeps Mac file information** — Finder tags, custom icons, permissions, and symbolic links survive archiving and extraction, so extracted apps still launch. Sharing with Windows? Leave all Mac-specific data out.
+- **Readable file names** — Detects the encoding of file names in older archives, and lets you pick another.
+- **Built for the keyboard** — Navigate archives with the same keys you use in Finder, with breadcrumbs, sortable columns, and search.
 - **Smart detection** — Recognizes formats by their magic number, not just the file extension.
-- **Speaks your language** — Available in 13 languages.
+- **Speaks your language** — Available in [23 languages](#languages).
 
 ## Supported Formats
 
-MacPacker reads and extracts 40+ formats across archives, disk images, and compression containers. ZIP archives can also be edited and re-saved.
+MacPacker reads and extracts 40+ formats across archives, disk images, and compression containers. ZIP and 7z archives can also be created, edited, and split into volumes.
 
 | Category | Formats |
 | --- | --- |
-| **Archives** | 7z · ar · arj · cab · chm · cpio · deb · exe · lha · lzh · lzx · msi · pkg · rar · rpm · sea · sit · sitx · tar · xar · zip · zipx |
+| **Archives** | 7z · aar · apk · ar · arj · cab · cbr · cbz · chm · cpio · deb · exe · jar · lha · lzh · lzx · msi · pkg · rar · rpm · sea · sit · tar · xar · zip · zipx |
 | **Disk images** | dmg · fat · iso · ntfs · qcow2 · squashfs · vdi · vhd · vhdx · vmdk · wim |
-| **Compression** | bz2 · gz · lz4 · xz · z |
-| **Tarballs** | tar.gz (tgz) · tar.bz2 (tbz2) · tar.xz (txz) · tar.lz4 · tar.z (taz) |
+| **Compression** | bz2 · gz · lz4 · lzma · xz · z · zst |
+| **Tarballs** | tar.gz (tgz) · tar.bz2 (tbz2) · tar.lzma (tlzma) · tar.xz (txz) · tar.lz4 · tar.z (taz) · tar.zst (tzst) |
+| **Split archives** | zip.001 · z01 · 7z.001 |
 
-See the [full format reference and per-format guides](https://macpacker.app/en/docs) on the website.
+See the [full format reference and per-format guides](https://macpacker.app/en/docs) on the website. Missing a format? See what is [planned](#roadmap), or [request it](https://github.com/sarensw/MacPacker/issues/new?template=feature_request.md).
+
+## Languages
+
+MacPacker is available in 23 languages. Missing yours, or spotted a mistake? [Help translate](#translation).
+
+<table><tr><td>ar&nbsp;🇸🇦 · ca&nbsp;🇦🇩 · cs&nbsp;🇨🇿 · de&nbsp;🇩🇪 · el&nbsp;🇬🇷 · en&nbsp;🇬🇧 · es&nbsp;🇲🇽 · fa&nbsp;🇮🇷 · fr&nbsp;🇫🇷 · hi&nbsp;🇮🇳 · it&nbsp;🇮🇹 · ja&nbsp;🇯🇵 · ko&nbsp;🇰🇷 · nb&nbsp;🇳🇴 · nl&nbsp;🇳🇱 · pl&nbsp;🇵🇱 · pt&nbsp;🇧🇷 · ru&nbsp;🇷🇺 · tr&nbsp;🇹🇷 · uk&nbsp;🇺🇦 · vi&nbsp;🇻🇳 · zh&nbsp;🇨🇳 · zh&nbsp;🇹🇼</td></tr></table>
 
 ## Installation
 
@@ -83,6 +126,7 @@ MacPacker is free and built in the open. If it saves you time, here are a few wa
 
 - [GitHub Sponsors](https://github.com/sponsors/sarensw)
 - [Buy Me a Coffee](https://www.buymeacoffee.com/sarensw)
+- [Ko-fi](https://ko-fi.com/sarensw)
 
 **Free ways to help**
 
@@ -95,7 +139,10 @@ MacPacker is free and built in the open. If it saves you time, here are a few wa
 
 MacPacker is built by [Stephan Arenswald](https://x.com/sarensw). If you like it, take a look at the other apps:
 
+- **[FrameBeast](https://leanbytes.io/#framebeast)** — Marketing assets for your app, from localized App Store screenshots to social headers.
 - **[FileFillet](https://www.filefillet.com)** — Organize files quickly on macOS.
+- **[TailBeat UI](https://ui.tailbeat.dev)** — Native log viewer for Apple developers that your AI coding agent can read too.
+- **[FlowMoose](https://flowmoose.app)** — Voice dictation in any Mac app, entirely on your Mac.
 
 ## Contributing
 
@@ -112,18 +159,17 @@ Translations are managed on POEditor. To improve an existing language or add a n
 
 ### Pull Requests
 
-MacPacker is still in early development and a few breaking changes are ahead, so pull requests may need rework or some wait time before they can be merged. Opening an issue first to discuss larger changes is appreciated.
+Pull requests may need rework or some wait time before they can be merged. Opening an issue first to discuss larger changes is appreciated.
 
 ## Building from Source
 
 **Prerequisites**
 
-- macOS 14.6 or later
-- Xcode 16 or later
+- Xcode 26 or later
 
 **Steps**
 
-1. **Clone the repository** (it uses submodules for vendored dependencies and test archives):
+1. **Clone the repository** (it uses submodules for vendored dependencies):
    ```bash
    git clone --recurse-submodules https://github.com/sarensw/MacPacker.git
    cd MacPacker
@@ -145,17 +191,22 @@ MacPacker is still in early development and a few breaking changes are ahead, so
 
 ## Roadmap
 
-- [x] Browse and navigate nested archives
-- [x] Breadcrumb and Finder-style keyboard navigation
-- [x] Extract selected files via drag & drop to any target
-- [x] Extract the full archive at once
-- [x] Preview files without extraction (via the system previewer)
-- [x] Quick Look and Finder extensions for quick access
-- [x] Open password-protected and encrypted archives
-- [x] Wide format coverage (40+ formats)
-- [x] Edit and re-save ZIP archives
-- [ ] Delete files and folders inside archives (coming next)
-- [ ] Create archives and edit more formats
+- [x] Tree view of an archive's contents ([#251](https://github.com/sarensw/MacPacker/issues/251))
+- [ ] Edit a file in an archive with any app and save it back ([#157](https://github.com/sarensw/MacPacker/issues/157))
+- [ ] Checksums for files ([#233](https://github.com/sarensw/MacPacker/issues/233))
+- [ ] Choose what happens when an extracted file already exists ([#140](https://github.com/sarensw/MacPacker/issues/140))
+- [ ] Open more formats: DAR, ESD, Mach-O ([#276](https://github.com/sarensw/MacPacker/issues/276), [#379](https://github.com/sarensw/MacPacker/issues/379), [#369](https://github.com/sarensw/MacPacker/issues/369))
+- [ ] Create more formats: tar.gz, tar, xz, zstd, bzip2 ([#227](https://github.com/sarensw/MacPacker/issues/227), [#228](https://github.com/sarensw/MacPacker/issues/228))
+- [ ] Convert an archive to another format ([#229](https://github.com/sarensw/MacPacker/issues/229))
+- [ ] Command line and automation ([#193](https://github.com/sarensw/MacPacker/issues/193))
+
+The whole backlog is in the [issues](https://github.com/sarensw/MacPacker/issues), and what comes next in the [milestones](https://github.com/sarensw/MacPacker/milestones).
+
+## Acknowledgements
+
+MacPacker uses [7-Zip](https://www.7-zip.org) (LGPL, with the unRAR restriction for RAR code) by Igor Pavlov to open, test, and write archives. [XADMaster](https://github.com/MacPaw/XADMaster) (LGPL) opens StuffIt and ZIPX, [SWCompression](https://github.com/tsolomko/SWCompression) (MIT) opens LZ4, and [Sparkle](https://sparkle-project.org) (MIT) updates the direct download.
+
+The app lists every component with its license in Settings ▸ About ▸ Acknowledgements.
 
 ## License
 

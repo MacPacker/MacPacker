@@ -26,10 +26,20 @@ struct MacPackerApp: App {
     init() {
         tb.start()
         Keys.registerDefaults()
+        Keys.carryOverExcludeDSStore()
+        // the sort order and the columns, which Quick Look now reads too (#251)
+        Keys.moveListSettingsToSharedDefaults()
         log.notice("MacPackerApp.init — app process starting")
         
         #if DEBUG
         SandboxPilot.start()
+        // A screenshot plan's arguments come through SandboxPilot's own store,
+        // not the argument domain. Copied in, real arguments winning, they pin a
+        // preference (-dropWindowFormat zip) for this launch as `open --args` does.
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        let pilot: [String: Any] = SandboxPilot.launchParameters
+        UserDefaults.standard.setVolatileDomain(pilot.merging(arguments) { _, real in real },
+                                                forName: UserDefaults.argumentDomain)
         #endif
     }
     
@@ -44,7 +54,13 @@ struct MacPackerApp: App {
                     appDelegate.appState.selectedSettingsTab = .about
                     openSettings()
                 } label: {
-                    Text("About \(Bundle.main.displayName)", comment: "Link to the About page of the app. The order depends on the language. For example: English: About MacPacker, Japanese: MacPackerについて")
+                    Text(.commonAbout(Bundle.main.displayName))
+                }
+                Button {
+                    appDelegate.appState.selectedSettingsTab = .support
+                    openSettings()
+                } label: {
+                    Text(.supportMenuItem(Constants.appName))
                 }
             }
 #if !STORE
@@ -58,7 +74,7 @@ struct MacPackerApp: App {
                     appDelegate.openCreateArchiveWindow()
                 } label: {
                     Label {
-                        Text("New Archive", comment: "File menu entry that opens a window with a new, empty archive ready to be filled and saved")
+                        Text(.commonNewArchive)
                     } icon: {
                         Image(systemName: "doc.badge.plus")
                     }
@@ -69,25 +85,46 @@ struct MacPackerApp: App {
                     appDelegate.openNewArchiveWindow()
                 } label: {
                     Label {
-                        Text("New \(Bundle.main.displayName) Window")
+                        Text(.commonNewWindow(Bundle.main.displayName))
                     } icon: {
                         Image(systemName: "plus.rectangle")
                     }
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+
+                Button {
+                    appDelegate.showDropWindow()
+                } label: {
+                    Label {
+                        Text(.commonQuickCompressWindow)
+                    } icon: {
+                        Image(systemName: "shippingbox")
+                    }
+                }
+                .keyboardShortcut("d", modifiers: [.command, .option])
             }
 
             ArchiveCommands()
 
             CommandGroup(after: .newItem) {
-                
+
                 Button {
                     appDelegate.openArchiveUsingOpenPanel()
                 } label: {
                     Label {
-                        Text("Open…")
+                        Text(.commonOpen)
                     } icon: {
                         Image(systemName: "arrow.up.right.square")
+                    }
+                }
+
+                Button {
+                    appDelegate.testArchivesUsingOpenPanel()
+                } label: {
+                    Label {
+                        Text(.commonTestArchive)
+                    } icon: {
+                        Image(systemName: "checkmark.seal")
                     }
                 }
             }

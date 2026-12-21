@@ -268,23 +268,165 @@ extension AllCoreTests {
 
     // MARK: - 6. CacheCleaner
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct CacheCleanerTests {
 
-        @Test func cleanRemovesTempDirectory() throws {
-            let tempDir = FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-            #expect(FileManager.default.fileExists(atPath: tempDir.path))
-
-            let cleaner = CacheCleaner()
-            cleaner.clean(tempDirectories: [tempDir])
-
-            #expect(!FileManager.default.fileExists(atPath: tempDir.path))
+        /// A cache of the test's own: other test runs on this Mac may be
+        /// extracting into the real one.
+        private func makeCache(holding folders: String...) throws -> URL {
+            let cache = FileManager.default.temporaryDirectory
+                .appending(component: UUID().uuidString, directoryHint: .isDirectory)
+            for folder in folders {
+                try FileManager.default.createDirectory(
+                    at: cache.appending(path: folder, directoryHint: .isDirectory), withIntermediateDirectories: true)
+            }
+            return cache
         }
 
-        @Test func cleanEmptyArrayDoesNotCrash() {
-            let cleaner = CacheCleaner()
-            cleaner.clean(tempDirectories: [])
+        private func exists(_ path: String, in cache: URL) -> Bool {
+            FileManager.default.fileExists(atPath: cache.appending(path: path).path)
+        }
+
+        @Test func removesTheGivenFolders() async throws {
+            let cache = try makeCache(holding: "temp/sub", "other")
+
+            await CacheCleaner().remove([cache.appending(component: "temp")])
+
+            #expect(!exists("temp", in: cache))
+            #expect(exists("other", in: cache))
+        }
+
+        /// At launch, what earlier launches left goes, but not this launch's
+        /// folder: a window may be extracting into it already (#301).
+        @Test func leftoversGoButThisLaunchsFolderStays() async throws {
+            let cache = try makeCache(holding: "earlier/temp", "current/temp")
+
+            await CacheCleaner().removeLeftovers(
+                in: cache, keeping: cache.appending(component: "current"), legacy: cache.appending(component: "old"))
+
+            #expect(!exists("earlier", in: cache))
+            #expect(exists("current/temp", in: cache))
+        }
+
+        /// macOS may empty a cache folder whenever it runs short of space, also
+        /// under a window still using what is in it: an archive opened inside
+        /// the archive, a file handed to another app.
+        @Test func temporaryFoldersAreNotInACache() throws {
+            let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+
+            #expect(!CacheCleaner.folder.standardizedFileURL.path.hasPrefix(caches.standardizedFileURL.path))
+        }
+
+        /// The app and its extensions make them in their own Application Support,
+        /// which macOS leaves alone. Outside a sandbox that folder is the user's,
+        /// so the unit tests use the temporary folder.
+        @Test func theSandboxedAppMakesThemInApplicationSupport() {
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+
+            #expect(CacheCleaner.folder(sandboxed: true).deletingLastPathComponent().standardizedFileURL
+                == support.standardizedFileURL)
+        }
+
+        /// Application Support goes into backups; temporary files do not belong there.
+        @Test func temporaryFoldersAreLeftOutOfBackups() throws {
+            let temp = try #require(ArchiveSupportUtilities().createTempDirectory()).url
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            #expect(try CacheCleaner.folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        }
+
+        /// Earlier versions made them in `Caches/ta`. Nothing writes there any
+        /// more, so all of it goes at the next launch.
+        @Test func theOldCacheFolderGoesWithTheLeftovers() async throws {
+            let cache = try makeCache(holding: "new/current/temp", "old/earlier/temp")
+
+            await CacheCleaner().removeLeftovers(
+                in: cache.appending(component: "new"),
+                keeping: cache.appending(path: "new/current"),
+                legacy: cache.appending(component: "old"))
+
+            #expect(!exists("old", in: cache))
+            #expect(exists("new/current/temp", in: cache))
+        }
+
+        /// What `removeLeftovers` keeps is where this launch extracts to.
+        @Test func temporaryFoldersAreMadeInThisLaunchsFolder() throws {
+            let temp = try #require(ArchiveSupportUtilities().createTempDirectory()).url
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            #expect(temp.deletingLastPathComponent().path == CacheCleaner.launchFolder.path)
+        }
+
+        /// As Quick Look opens an archive, what earlier previews left goes, in
+        /// earlier extension processes and in this one. Nothing else removes
+        /// them, and they had grown to 20 GB. The preview now loading keeps its
+        /// files.
+        @Test func quickLookRemovesEarlierPreviewsButNotTheOneLoading() async throws {
+            let cache = try makeCache(holding: "earlier/temp", "current/previous", "old/earlier/temp")
+            let current = cache.appending(component: "current", directoryHint: .isDirectory)
+
+            let removal = CacheCleaner.removeEarlierPreviews(
+                in: cache, keeping: current, legacy: cache.appending(component: "old"))
+            // what the preview makes once it loads
+            try FileManager.default.createDirectory(
+                at: current.appending(component: "loading"), withIntermediateDirectories: true)
+            await removal.value
+
+            #expect(!exists("earlier", in: cache))
+            #expect(!exists("current/previous", in: cache))
+            #expect(!exists("old", in: cache))
+            #expect(exists("current/loading", in: cache))
+        }
+
+        /// A tar.gz that fails to open leaves no tar behind: the state learns of
+        /// the tar's folder only from a load that finished.
+        @Test func aCompoundThatFailsToOpenLeavesNoTar() async throws {
+            let before = launchFolderContents()
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+
+            state.open(url: Bundle.module.url(forResource: "damaged", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("crc.tar.gz"))
+            try await state.openTask?.value
+
+            #expect(state.error != nil)
+            #expect(launchFolderContents() == before)
+        }
+
+        /// Closing a window or a Quick Look preview while its archive still
+        /// loads stops the load, and nothing it wrote stays.
+        @Test func closingDuringALoadLeavesNothing() async throws {
+            let before = launchFolderContents()
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+
+            state.open(url: Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("defaultArchive.tar.gz"))
+            state.clean()
+            try await state.openTask?.value
+            await state.cleanTask?.value
+
+            #expect(state.root == nil)
+            #expect(launchFolderContents() == before)
+        }
+
+        private func launchFolderContents() -> Set<String> {
+            Set((try? FileManager.default.contentsOfDirectory(atPath: CacheCleaner.launchFolder.path)) ?? [])
+        }
+
+        /// Quit and Settings > Clear cache: this launch's files go too.
+        @Test func removeAllLeavesNothing() async throws {
+            let cache = try makeCache(holding: "earlier/temp", "current/temp")
+
+            await CacheCleaner().removeAll(in: cache)
+
+            #expect(!FileManager.default.fileExists(atPath: cache.path))
+        }
+
+        /// No cache is the usual case at launch, and it was logged as an error
+        /// on every launch (#301).
+        @Test func aCacheThatIsNotThereIsNoError() throws {
+            let missing = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+
+            #expect(throws: Never.self) { try CacheCleaner.removeItem(at: missing) }
         }
     }
 
@@ -432,12 +574,13 @@ extension AllCoreTests {
 
     // MARK: - 9. ArchiveTypeDetector
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveTypeDetectorTests {
 
         @Test func detectForZipFileReturnsZip() {
             let catalog = ArchiveTypeCatalog()
             let detector = ArchiveTypeDetector(catalog: catalog)
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = detector.detect(for: url)
@@ -523,7 +666,7 @@ extension AllCoreTests {
         @Test func detectByMagicNumberWithTestArchive() {
             let catalog = ArchiveTypeCatalog()
             let detector = ArchiveTypeDetector(catalog: catalog)
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = detector.detectByMagicNumber(for: url)

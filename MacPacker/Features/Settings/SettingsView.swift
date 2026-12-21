@@ -12,7 +12,10 @@ enum SettingsViewTab: Int, CaseIterable, Identifiable {
     case general
     case formats
     case advanced
+    case permissions
     case integration
+    case commandLine
+    case support
     case about
     case debug
     
@@ -28,35 +31,56 @@ struct SettingsView: View {
                 GeneralSettingsView()
                     .tabItem {
                         Image(systemName: "gear")
-                        Text("General", comment: "General settings")
+                        Text(.settingsGeneral)
                     }
                     .tag(SettingsViewTab.general)
                 
                 FormatSettingsView()
                     .tabItem {
                         Image(systemName: "doc.badge.gearshape")
-                        Text("Archive Formats")
+                        Text(.settingsArchiveFormats)
                     }
                     .tag(SettingsViewTab.formats)
                 
                 AdvancedSettingsView()
                     .tabItem {
                         Image(systemName: "exclamationmark.octagon")
-                        Text("Advanced", comment: "Advanced settings")
+                        Text(.settingsAdvanced)
                     }
                     .tag(SettingsViewTab.advanced)
+                
+                PermissionsSettingsView()
+                    .tabItem {
+                        Image(systemName: "lock.shield")
+                        Text(.columnPermissions)
+                    }
+                    .tag(SettingsViewTab.permissions)
                 
                 IntegrationSettingsView()
                     .tabItem {
                         Image(systemName: "puzzlepiece.extension")
-                        Text("Extensions")
+                        Text(.settingsExtensions)
                     }
                     .tag(SettingsViewTab.integration)
+
+                CommandLineSettingsView()
+                    .tabItem {
+                        Image(systemName: "terminal")
+                        Text(.settingsCommandLine)
+                    }
+                    .tag(SettingsViewTab.commandLine)
+                
+                SupportSettingsView()
+                    .tabItem {
+                        Image(systemName: "heart")
+                        Text(.settingsSupport)
+                    }
+                    .tag(SettingsViewTab.support)
                 
                 AboutSettingsView()
                     .tabItem {
                         Image(systemName: "info.circle")
-                        Text("About")
+                        Text(.settingsAbout)
                     }
                     .tag(SettingsViewTab.about)
                 

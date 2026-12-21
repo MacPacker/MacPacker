@@ -21,12 +21,32 @@ import SandboxPilotKit
 ///   -ArchivePath  <path>    open this archive in a window
 ///   -NavigatePath a/b/c     navigate into these folder / nested-archive segments, in order
 ///   -SearchQuery  <text>    filter the listing by this text
-///   -SelectItem   a,b,c     select these items in the final folder (comma-separated)
+///   -ExpandItem   a,b/c     open these folders and archives inside in the tree
+///   -SelectItem   a,b/c     select these items (comma-separated); a path
+///                           (b/c) opens the folders on its way
 ///   -NewArchive   1         open a window with a fresh, empty archive instead
+///   -DropWindow   1         open only the floating Compress (drop) window;
+///                           with -AddFiles it also compresses those files
+///                           right away, as if they had been dropped on it
 ///   -AddFiles     a,b,c     add these files — to the new archive, or to the
 ///                           opened one at the navigated-to path
+///   -SkipWelcome  1         don't show the welcome window (what's new)
+///   -DisableUpdateChecks 1  don't check for updates at launch
 ///
-/// This is a normal, shipping feature — not gated to debug builds. It also
+/// Debug builds only — states a screenshot or preview needs that a scripted
+/// launch can't reach otherwise, or not the same way on every run:
+///
+///   -QuickLookPreview <path>  show this archive in the Quick Look harness
+///   -ExtractDemo  1         show the extraction progress window with mock progress
+///   -DropZone     add|open|compress
+///                           pin that drop zone in its dragged-over state
+///   -RecentArchives a,b,c   list these as the start page's recent archives,
+///                           in place of the remembered ones
+///
+/// Any preference can be pinned for one launch the same way (`-dropWindowFormat
+/// zip`): that is the standard argument domain, and nothing is saved.
+///
+/// Apart from that second list this is a normal, shipping feature. It also
 /// encapsulates *where a parameter comes from*: it resolves each one from two
 /// sources, in priority order —
 ///   1. a real command-line launch argument (`open -a MacPacker --args …`), read
@@ -41,11 +61,16 @@ enum LaunchParameters {
     static let navigatePathKey = "NavigatePath"
     static let searchQueryKey = "SearchQuery"
     static let selectItemKey = "SelectItem"
+    static let expandItemKey = "ExpandItem"
     static let newArchiveKey = "NewArchive"
+    static let dropWindowKey = "DropWindow"
     static let addFilesKey = "AddFiles"
     static let extractDemoKey = "ExtractDemo"
+    static let quickLookPreviewKey = "QuickLookPreview"
     static let dropZoneKey = "DropZone"
+    static let recentArchivesKey = "RecentArchives"
     static let disableUpdateChecksKey = "DisableUpdateChecks"
+    static let skipWelcomeKey = "SkipWelcome"
 
     /// Resolves a launch parameter from its two sources (command line first,
     /// then SandboxPilot in debug builds).
@@ -71,9 +96,27 @@ enum LaunchParameters {
     /// True when launch parameters ask for a fresh, empty archive to fill.
     static var createsArchive: Bool { flag(newArchiveKey) }
 
+    /// True when launch parameters ask for the floating drop window. On its own
+    /// it is the whole session: no archive window, no welcome screen — MacPacker
+    /// sits there and compresses what you drop on it.
+    static var opensDropWindow: Bool { flag(dropWindowKey) }
+
     /// True when launch parameters put a window on screen themselves — the app
     /// then skips the empty launch window and the welcome screen.
-    static var opensWindow: Bool { opensArchive || createsArchive }
+    static var opensWindow: Bool {
+        opensArchive || createsArchive || opensDropWindow || previewsInQuickLookHarness
+    }
+
+    /// `-QuickLookPreview <path>`: opens the Quick Look harness on that archive,
+    /// the same UI the extension runs, without clicking through Settings ▸ Debug.
+    /// Debug-only, like the harness itself.
+    static var previewsInQuickLookHarness: Bool {
+        #if DEBUG
+        value(quickLookPreviewKey) != nil
+        #else
+        false
+        #endif
+    }
 
     /// True when launch parameters request the extraction preview (debug).
     static var isExtractDemo: Bool { flag(extractDemoKey) }
@@ -88,22 +131,42 @@ enum LaunchParameters {
         default: nil
         }
     }
+
+    /// Screenshot-only: pins the start page's compress area in its dragged-over
+    /// state. It is its own drop target now, so it is not one of `ArchiveView`'s
+    /// zones and needs its own switch.
+    static var pinsCompressArea: Bool { value(dropZoneKey) == "compress" }
+
+    /// Screenshot-only: the start page lists these as its recent archives in
+    /// place of the remembered ones, so the shot comes out the same on every Mac
+    /// and every run, CI included. Nothing is written.
+    static var recentArchives: [URL]? { value(recentArchivesKey).map(files) }
     #endif
 
     /// True when launch parameters ask to skip the startup update check.
     static var disableUpdateChecks: Bool { flag(disableUpdateChecksKey) }
 
+    /// True when launch parameters ask to skip the welcome window: a launch
+    /// from a script or automation has no one to welcome.
+    static var skipsWelcome: Bool { flag(skipWelcomeKey) }
+
     /// Opens the requested archive (if any), navigates to the requested path,
     /// and selects the requested item.
     static func applyIfNeeded(windowManager: ArchiveWindowManager) {
+        #if DEBUG
+        if let path = value(quickLookPreviewKey) {
+            QuickLookHarnessWindowController().show(preview: resolveInputFile(path))
+            return
+        }
+        #endif
         if createsArchive {
             // The window already holds the added files; drive it for the rest,
             // so -SearchQuery and -SelectItem mean the same thing here as they
             // do for an opened archive rather than being silently dropped.
             let state = windowManager.openCreateArchiveWindow(with: filesToAdd)
             Task {
-                await drive(state, navigate: nil, add: [],
-                            search: value(searchQueryKey), select: value(selectItemKey))
+                await drive(state, navigate: nil, add: [], search: value(searchQueryKey),
+                            expand: value(expandItemKey), select: value(selectItemKey))
             }
             return
         }
@@ -111,24 +174,26 @@ enum LaunchParameters {
         let url = resolveInputFile(archivePath)
         let navigate = value(navigatePathKey)
         let search = value(searchQueryKey)
+        let expand = value(expandItemKey)
         let select = value(selectItemKey)
         let add = filesToAdd
 
         // A plain -ArchivePath just opens the archive; only bind the state and
         // drive it when something was actually requested on top.
-        guard navigate != nil || search != nil || select != nil || !add.isEmpty else {
+        guard navigate != nil || search != nil || expand != nil || select != nil || !add.isEmpty else {
             windowManager.openArchiveWindow(for: url)
             return
         }
         let state = windowManager.openArchiveWindow(for: url)
-        Task { await drive(state, navigate: navigate, add: add, search: search, select: select) }
+        Task { await drive(state, navigate: navigate, add: add, search: search, expand: expand, select: select) }
     }
 
     /// The `-AddFiles` list, resolved to readable urls.
-    private static var filesToAdd: [URL] {
-        (value(addFilesKey) ?? "")
-            .split(separator: ",")
-            .map { resolveInputFile($0.trimmingCharacters(in: .whitespaces)) }
+    static var filesToAdd: [URL] { files(value(addFilesKey) ?? "") }
+
+    /// A comma-separated list of files, resolved to readable urls.
+    private static func files(_ list: String) -> [URL] {
+        list.split(separator: ",").map { resolveInputFile($0.trimmingCharacters(in: .whitespaces)) }
     }
 
     /// Resolves a file named by a launch parameter (the archive to open, or a
@@ -197,13 +262,16 @@ enum LaunchParameters {
 
     /// Waits for the initial load, walks the requested path segment by segment
     /// (awaiting each nested-archive unfold), adds the requested files, applies
-    /// the search filter, then selects the requested items — in that order,
-    /// because files land in the folder being shown, navigating clears the
-    /// search, and searching clears the selection.
+    /// the search filter, opens the requested rows in the tree, then selects
+    /// the requested items — in that order, because files land in the folder
+    /// being shown, navigating clears the search, and searching clears the
+    /// selection.
     private static func drive(
-        _ state: ArchiveState, navigate: String?, add: [URL], search: String?, select: String?
+        _ state: ArchiveState, navigate: String?, add: [URL], search: String?, expand: String?, select: String?
     ) async {
         try? await state.openTask?.value
+        // what a new archive was opened with is read off the main actor
+        _ = await state.addTask?.value
 
         if let navigate, !navigate.isEmpty {
             for segment in navigate.split(separator: "/").map(String.init) {
@@ -215,24 +283,43 @@ enum LaunchParameters {
             }
         }
 
-        for file in add {
-            state.add(url: file)
+        if !add.isEmpty {
+            _ = await state.add(urls: add).value
         }
 
         if let search, !search.isEmpty {
             state.search(search)
         }
 
-        if let select, !select.isEmpty {
-            let names = select.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            let items = names.compactMap { name in state.childItems?.first { $0.name == name } }
-            if items.count != names.count {
-                log.error("Launch parameter select item(s) not found: \(select)")
+        // each path's entries, outer ones first; an archive inside on the way opens in place
+        func along(_ list: String?) async -> [[ArchiveItem]] {
+            var found: [[ArchiveItem]] = []
+            for path in (list ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+                guard let items = try? await state.entries(along: path), !items.isEmpty else {
+                    log.error("Launch parameter item not found: \(path)")
+                    continue
+                }
+                found.append(items)
             }
-            if !items.isEmpty {
-                state.selectedItems = items
-                state.isReloadNeeded = true
+            return found
+        }
+
+        var open: [ArchiveItem] = []
+        for items in await along(expand) {
+            // an archive inside opens before its row does, so the row opens at once
+            if let last = items.last, last.type == .file, last.children == nil {
+                try? await state.openInPlace(item: last)
             }
+            open += items
+        }
+        let selected = await along(select)
+        open += selected.flatMap { $0.dropLast() }
+        state.itemsToShowOpen = open
+        if !selected.isEmpty {
+            state.selectedItems = selected.compactMap(\.last)
+        }
+        if !open.isEmpty || !selected.isEmpty {
+            state.isReloadNeeded = true
         }
     }
 }

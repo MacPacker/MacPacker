@@ -9,7 +9,7 @@ import Core
 import SwiftUI
 
 extension NSImage {
-    static func menuIcon(named name: String, pointSize: CGFloat = 16) -> NSImage {
+    static func menuIcon(named name: String, pointSize: CGFloat = 24) -> NSImage {
         let src = NSImage(imageLiteralResourceName: name)
         src.size = NSSize(width: pointSize, height: pointSize)
         return src
@@ -18,6 +18,7 @@ extension NSImage {
 
 struct ArchiveContentToolbarView: ToolbarContent {
     @EnvironmentObject private var appState: AppState
+    @Environment(\.openQuickCompressWindow) private var openQuickCompressWindow
     @Environment(\.openURL) private var openURL
     @Environment(\.openSettings) private var openSettings
     @State private var isExportingItem: Bool = false
@@ -33,20 +34,18 @@ struct ArchiveContentToolbarView: ToolbarContent {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = String(localized: "Add", comment: "Prompt of the open panel used to add files to an archive")
+        panel.prompt = String(localized: .commonAdd)
         let state = archiveState
         panel.begin { response in
             guard response == .OK else { return }
             Task { @MainActor in
-                for url in panel.urls {
-                    state.add(url: url)
-                }
+                state.add(urls: panel.urls)
             }
         }
     }
 
     private var moreAppsTitle: AttributedString {
-        var title = AttributedString(localized: LocalizedStringResource("More Apps", comment: "Hint to the user that the submenu contains links for more apps that they might like."))
+        var title = AttributedString(localized: .LeanBytes.moreApps)
         title.append(AttributedString(stringLiteral: " "))
         
 //        var dot = AttributedString(stringLiteral: "●")
@@ -58,30 +57,44 @@ struct ArchiveContentToolbarView: ToolbarContent {
     }
 
     var body: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button {
+                archiveState.openParent()
+            } label: {
+                Label {
+                    Text(.commonBack)
+                } icon: {
+                    Image(systemName: "chevron.backward")
+                }
+            }
+            .help(Text(.archiveBrowseEnclosingFolder))
+            .disabled(!archiveState.canGoUp)
+        }
+
         ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 addFilesViaOpenPanel()
             } label: {
                 Label {
-                    Text("Add", comment: "Button in the tooblar that allows the user to add a file to the current archive path.")
+                    Text(.commonAdd)
                 } icon: {
                     Image(systemName: "plus")
                 }
             }
-            .help("Add files or folders to the archive")
-            .disabled(!archiveState.canBeEdited || archiveState.isSaving)
+            .help(.archiveContentViewerAddHint)
+            .disabled(!archiveState.canAddHere)
 
             Button {
                 archiveState.remove(items: archiveState.selectedItems)
             } label: {
                 Label {
-                    Text("Delete", comment: "Button in the toolbar that deletes the selected files from the archive.")
+                    Text(.commonDelete)
                 } icon: {
                     Image(systemName: "trash")
                 }
             }
-            .help("Delete the selected items from the archive")
-            .disabled(!archiveState.canBeEdited || archiveState.selectedItems.isEmpty || archiveState.isSaving)
+            .help(.archiveBrowseDeleteSelectedHint)
+            .disabled(!archiveState.canRemove(archiveState.selectedItems))
 
             Spacer()
             
@@ -89,23 +102,25 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 archiveState.updateSelectedItemForQuickLook()
             } label: {
                 Label {
-                    Text("Preview", comment: "Button in the tooblar that allows the user to preview the selected file.")
+                    Text(.commonPreview)
                 } icon: {
                     Image("custom.document.badge.eye")
                 }
             }
-            .help("Quick Look")
-            
+            .help(.archiveBrowseQuickLook)
+            .disabled(!archiveState.canReadArchive || archiveState.selectedItems.isEmpty)
+
             Button {
                 isExportingItem.toggle()
             } label: {
                 Label {
-                    Text("Extract selected", comment: "Button in the tooblar that allows the user to extract the selected files.")
+                    Text(.commonExtractSelected)
                 } icon: {
                     Image("custom.document.badge.arrow.down")
                 }
             }
-            .help("Extract selected")
+            .help(.commonExtractSelected)
+            .disabled(!archiveState.canReadArchive || archiveState.selectedItems.isEmpty)
             .fileImporter(
                 isPresented: $isExportingItem,
                 allowedContentTypes: [.folder],
@@ -115,7 +130,8 @@ struct ArchiveContentToolbarView: ToolbarContent {
                    let folderURL = urls.first {
                         archiveState.extract(
                             items: archiveState.selectedItems,
-                            to: folderURL)
+                            to: folderURL,
+                            smart: Keys.smartExtractionEnabled())
                 }
             }
             
@@ -123,12 +139,13 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 isExportingAll.toggle()
             } label: {
                 Label {
-                    Text("Extract archive", comment: "Button in the toolbar that allows the user to extract the full archive to a target directory.")
+                    Text(.commonExtractArchive)
                 } icon: {
                     Image("custom.shippingbox.badge.arrow.down")
                 }
             }
-            .help("Extract archive")
+            .help(.commonExtractArchive)
+            .disabled(!archiveState.canReadArchive)
             .fileImporter(
                 isPresented: $isExportingAll,
                 allowedContentTypes: [.folder],
@@ -137,19 +154,47 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 if case .success(let urls) = result,
                    let folderURL = urls.first {
                         archiveState.extract(
-                            to: folderURL)
+                            to: folderURL,
+                            smart: Keys.smartExtractionEnabled())
                 }
             }
             
             Spacer()
             
+            Button {
+                if let url = archiveState.url { archiveState.test(url) }
+            } label: {
+                Label {
+                    Text(.commonTestArchive)
+                } icon: {
+                    Image(systemName: "checkmark.seal")
+                }
+            }
+            .help(.commonTestArchive)
+            .disabled(!archiveState.canReadArchive)
+
+            Spacer()
+
             Menu {
+                Button {
+                    openQuickCompressWindow()
+                } label: {
+                    Label {
+                        Text(.commonQuickCompressWindow)
+                    } icon: {
+                        Image(systemName: "shippingbox")
+                    }
+                    .labelStyle(.titleAndIcon)
+                }
+
+                Divider()
+
                 Button {
                     appState.selectedSettingsTab = .general
                     openSettings()
                 } label: {
                     Label {
-                        Text("Settings...", comment: "Used to open the settings/preferences window")
+                        Text(.commonSettings)
                     } icon: {
                         Image(systemName: "gear")
                     }
@@ -164,7 +209,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                     }
                 } label: {
                     Label {
-                        Text("Archive info", comment: "Used to open Quick Look feature for the current archive file")
+                        Text(.archiveContentViewerArchiveInfo)
                     } icon: {
                         Image(systemName: "info.circle")
                     }
@@ -179,7 +224,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                     openURL(URL(string: "https://poeditor.com/join/project/J2Qq2SUzYr")!)
                 } label: {
                     Label {
-                        Text("Help with translation", comment: "Menu item that opens the translation contribution page")
+                        Text(.commonHelpWithTranslation)
                     } icon: {
                         Image(systemName: "flag")
                     }
@@ -191,7 +236,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                         openURL(URL(string: "https://github.com/sarensw/MacPacker/issues/new?assignees=&labels=enhancement&projects=&template=&title=")!)
                     } label: {
                         Label {
-                            Text("... request a Feature", comment: "This is the second part of the text 'Go here to ...'. It is used in the archive window 'More' menu and shall give users a hint about the secondary options to reach out to the dev.")
+                            Text(.contactFeature)
                         } icon: {
                             Image(systemName: "shippingbox")
                         }
@@ -202,7 +247,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                         openURL(URL(string: "https://github.com/sarensw/MacPacker/issues/new?assignees=&labels=bug&projects=&template=bug_report.md&title=")!)
                     } label: {
                         Label {
-                            Text("... raise a Bug", comment: "This is the second part of the text 'Go here to ...'. It is used in the archive window 'More' menu and shall give users a hint about the secondary options to reach out to the dev.")
+                            Text(.contactBug)
                         } icon: {
                             Image(systemName: "ladybug")
                         }
@@ -213,7 +258,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                         openURL(URL(string: "mailto:\(Constants.supportMail)")!)
                     } label: {
                         Label {
-                            Text("... send a mail to \(Constants.supportMail)", comment: "This is the second part of the text 'Go here to ...'. It is used in the archive window 'More' menu and shall give users a hint about the secondary options to reach out to the dev.")
+                            Text(.contactEmail(Constants.supportMail))
                         } icon: {
                             Image(systemName: "mail")
                         }
@@ -221,7 +266,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                     }
                 } label: {
                     Label {
-                        Text("Go here to ...", comment: "This is the menu in the 'More' menu of the archive window to give customers a hint what they can do to reach the dev. A submenu will open with links to GitHub, a bug report form, and a mail to the developer.")
+                        Text(.contactMenuIntro)
                     } icon: {
                         Image(systemName: "exclamationmark.bubble")
                     }
@@ -237,22 +282,46 @@ struct ArchiveContentToolbarView: ToolbarContent {
                         Label {
                             Text(verbatim: "\(Constants.otherAppFlowMoose)")
                         } icon: {
-                            Image(nsImage: .menuIcon(named: "AppIcon_FlowMoose", pointSize: 16))
+                            Image(nsImage: .menuIcon(named: "AppIcon_FlowMoose"))
                         }
                         .labelStyle(.titleAndIcon)
-                        Text("Voice-2-Text working everywhere", comment: "Short description of the FlowMoose app")
+                        Text(.LeanBytes.flowMooseShort)
                     }
                     
                     Button {
-                        openURL(URL(string: "https://filefillet.com/?utm_source=macpacker&utm_content=moremenu&utm_medium=ui")!)
+                        openURL(Constants.otherAppFileFilletURL)
                     } label: {
                         Label {
                             Text(verbatim: "\(Constants.otherAppFileFillet)")
                         } icon: {
-                            Image(nsImage: .menuIcon(named: "AppIcon_FileFillet", pointSize: 16))
+                            Image(nsImage: .menuIcon(named: "AppIcon_FileFillet"))
                         }
                         .labelStyle(.titleAndIcon)
-                        Text("Organize files. Fast.", comment: "Short description of the FileFillet app")
+                        Text(.LeanBytes.fileFilletShort)
+                    }
+
+                    Button {
+                        openURL(Constants.otherAppFrameBeastURL)
+                    } label: {
+                        Label {
+                            Text(verbatim: "\(Constants.otherAppFrameBeast)")
+                        } icon: {
+                            Image(nsImage: .menuIcon(named: "AppIcon_FrameBeast"))
+                        }
+                        .labelStyle(.titleAndIcon)
+                        Text(.LeanBytes.frameBeast)
+                    }
+
+                    Button {
+                        openURL(Constants.otherAppTailBeatURL)
+                    } label: {
+                        Label {
+                            Text(verbatim: "\(Constants.otherAppTailBeat)")
+                        } icon: {
+                            Image(nsImage: .menuIcon(named: "AppIcon_TailBeat"))
+                        }
+                        .labelStyle(.titleAndIcon)
+                        Text(.LeanBytes.tailBeatShort)
                     }
                 } label: {
                     Label {
@@ -266,7 +335,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 Button {
                     openURL(URL(string: "https://macpacker.app/?utm_source=macpacker&utm_content=moremenu&utm_medium=ui")!)
                 } label: {
-                    Text("Website", comment: "Hint to the user that the button links to the app's website.")
+                    Text(.commonWebsite)
                 }
                 
                 Button {
@@ -276,11 +345,17 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 }
                 
                 Button {
+                    openURL(Constants.discordURL)
+                } label: {
+                    Text(verbatim: "Discord")
+                }
+                
+                Button {
                     appState.selectedSettingsTab = .about
                     openSettings()
                 } label: {
                     Label {
-                        Text("About \(Bundle.main.displayName)")
+                        Text(.commonAbout(Bundle.main.displayName))
                     } icon: {
                         Image(systemName: "info.circle")
                     }
@@ -288,7 +363,7 @@ struct ArchiveContentToolbarView: ToolbarContent {
                 }
             } label: {
                 Label {
-                    Text("More", comment: "The 'More' menu in the archive window")
+                    Text(.commonMore)
                 } icon: {
                     Image(systemName: "ellipsis")
                 }

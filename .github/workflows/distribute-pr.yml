@@ -1,11 +1,10 @@
-# ── Per-app PR shell (workflows-macos v0.4.6, product-file model) ─────────────
+# ── Per-app PR shell (workflows-apple v0.6.15, product-file model) ────────────
 # Trigger-only: the orchestrator discovers every Config/products/<id>.json and
-# compiles each product (unsigned, fork-PR safe), then runs the Swift package
+# compiles every leg (unsigned, fork-PR safe), then runs the Swift package
 # tests. Identity + channels live in the product files, not here.
 #
-# Runs on GitHub-hosted runners by design: MacPacker is a PUBLIC repo, and
-# pointing a public-repo PR build at a self-hosted runner would let fork PRs
-# execute arbitrary code on that machine.
+# No `environment`: the signing secrets live in the `release` environment,
+# which serves only main and the release tags.
 # ─────────────────────────────────────────────────────────────────────────────
 name: Distribute PR
 
@@ -18,10 +17,38 @@ permissions:
 
 jobs:
   pr:
-    uses: LeanBytes/workflows-macos/.github/workflows/distribute-pr.yml@v0.4.6
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute-pr.yml@v0.6.15
+    secrets:
+      # The private test archives (`update = none` in .gitmodules). A fork PR
+      # gets no secrets: it skips them, and so do the tests that need them.
+      SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
     with:
-      artifact-retention-days: 90   # CI artifacts kept 90 days
+      runs-on-discover: '["self-hosted","lb_27_xcode"]'
+      runs-on-build:    '["self-hosted","lb_27_xcode"]'
+      runs-on-test:     '["self-hosted","lb_27_xcode"]'
+
+      artifact-retention-days: 90   # test results
+
+      # Runs on the bundle each compile leg just built, with the .app as $1.
+      # Fails the PR when a bundled binary is missing its arm64 or x86_64 slice.
+      post-build-script: scripts/check-architectures.sh
       # ── Test configuration ──
       run-tests: true
       test-runner: swift
       swift-package-path: Modules
+      # The Swift tests check their archives against the current 7-Zip (`7zz`),
+      # installed through the shared pre-build hook, so nothing app-specific
+      # lives in workflows-apple.
+      pre-build-script: .ci/install-sevenzip.sh
+
+  # The command-line tool, built as a release builds it: universal, Release,
+  # unsigned here. scripts/build-command-line-tool.sh holds every step, so it
+  # moves with us when we leave GitHub Actions; workflows-apple knows nothing of
+  # it.
+  command-line-tool:
+    runs-on: [self-hosted, lb_27_xcode]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive   # 7-Zip and XADMaster; the test archives stay out (`update = none`)
+      - run: scripts/build-command-line-tool.sh

@@ -5,6 +5,7 @@
 //  Created by Stephan Arenswald on 31.08.23.
 //
 
+import ArchiveUI
 import Foundation
 import QuickLook
 import Core
@@ -14,35 +15,32 @@ import tb
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "archive")
 
-/// Where a dragged file lands. Which zones exist depends on the window: an empty
-/// one only opens, a read-only archive only opens, an editable archive offers both.
-enum ArchiveDropZone: Equatable {
-    case add
-    case open
-
-    var name: String { self == .add ? "add" : "open" }
-}
-
 struct ArchiveView: View {
     @Environment(\.openArchiveInNewWindow) private var openArchiveInNewWindow
+    @Environment(\.fileDragOverWindow) private var fileDragOverWindow
     @EnvironmentObject private var state: ArchiveState
 
-    @AppStorage(Keys.showColumnCompressedSize) var showCompressedSize: Bool = true
-    @AppStorage(Keys.showColumnUncompressedSize) var showUncompressedSize: Bool = true
-    @AppStorage(Keys.showColumnModificationDate) var showModificationDate: Bool = true
-    @AppStorage(Keys.showColumnPosixPermissions) var showPermissions: Bool = false
+    @AppStorage(Keys.showHiddenFiles, store: .macPackerShared) var showHiddenFiles: Bool = false
 
-    @State private var selection: IndexSet?
     /// nil while no file is over the window; otherwise the zone the pointer is in.
     @State private var activeZone: ArchiveDropZone?
     /// The file being dragged, while it is over the window. nil when it couldn't be
     /// read off the drag pasteboard (a promised file, say).
     @State private var draggedURL: URL?
-    @State private var contentSize: CGSize = .zero
+    /// How far the read-only archive's drop card sits inside the window.
+    private static let dropInset: CGFloat = 12
 
-    /// Adding needs an archive that the format can write, and no in-flight save.
-    private var canAdd: Bool {
-        state.hasArchive && state.canBeEdited && !state.isSaving
+    /// An archive that can be written takes a dropped file in its list, its
+    /// rows deciding where (#251 G2).
+    private var listTakesDrops: Bool {
+        state.hasArchive && state.canBeEdited
+    }
+
+    /// Why a file can't go in where the window is, for the status bar: the
+    /// archive inside that can't be changed, named as the list names it.
+    private var cantAddHereHint: ArchiveDropHint {
+        let shown = state.selectedItem ?? state.root
+        return .cantChange(shown.flatMap(state.archiveThatCantBeChanged(down:))?.name ?? state.name ?? "")
     }
 
     /// Dropping a non-archive doesn't open anything — it starts a new archive with
@@ -57,33 +55,20 @@ struct ArchiveView: View {
     var body: some View {
         Group {
             if state.hasArchive {
-                ArchiveTableViewRepresentable(
-                    selection: $selection,
-                    isReloadNeeded: $state.isReloadNeeded,
-                    showCompressedSizeColumn: $showCompressedSize,
-                    showUncompressedSizeColumn: $showUncompressedSize,
-                    showModificationDateColumn: $showModificationDate,
-                    showPosixPermissionsColumn: $showPermissions
-                )
+                ArchiveListView()
             } else {
                 HomeView()
             }
         }
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { contentSize = proxy.size }
-                    .onChange(of: proxy.size) { _, size in contentSize = size }
-            }
-        )
-        // Two visible targets beat a hidden modifier: the drag itself says what
-        // will happen. One drop target decides by pointer position rather than
-        // nested `onDrop`s, which a drag already in flight would never register.
+        // The rows take a file themselves; this is the rest of the list (its
+        // header, its scroller), the start page, and a read-only archive.
         .onDrop(of: [.fileURL], delegate: ArchiveDropDelegate(
             activeZone: $activeZone,
             draggedURL: $draggedURL,
             zone: zone(at:),
             perform: handleDrop,
+            fileDrag: fileDragOverWindow,
+            sayRefused: { refused in state.dropHint = refused ? cantAddHereHint : nil },
             window: state.name ?? "(empty)"
         ))
         .overlay {
@@ -91,6 +76,7 @@ struct ArchiveView: View {
                 dropZones(active: activeZone)
             }
         }
+        .onChange(of: showHiddenFiles) { _, show in state.showsHiddenFiles = show }
         .onAppear {
             if state.openWithUrls.count > 0 {
                 state.openDropped(url: state.openWithUrls[0])
@@ -98,19 +84,24 @@ struct ArchiveView: View {
             #if DEBUG
             // -DropZone add|open pins the overlay for a screenshot: no drag is
             // in flight, so nothing would arm it.
-            activeZone = LaunchParameters.dropZone
+            if !listTakesDrops { activeZone = LaunchParameters.dropZone }
             #endif
         }
+        #if DEBUG
+        // An editable archive's: the card over the toolbar, and where the file goes.
+        .onChange(of: state.canBeEdited, initial: true) { _, editable in
+            guard editable, LaunchParameters.dropZone != nil else { return }
+            fileDragOverWindow(.entered)
+            state.dropHint = .addInto([])
+        }
+        #endif
         .quickLookPreview($state.previewItemUrl)
     }
 
     // MARK: - Drop
 
-    /// Top half adds, bottom half opens — matching the cards drawn below. With
-    /// nothing to add to, the whole window opens.
     private func zone(at location: CGPoint) -> ArchiveDropZone {
-        guard canAdd, contentSize.height > 0 else { return .open }
-        return location.y < contentSize.height / 2 ? .add : .open
+        state.dropZoneOutsideTheRows
     }
 
     private func handleDrop(_ zone: ArchiveDropZone, _ providers: [NSItemProvider]) {
@@ -120,8 +111,22 @@ struct ArchiveView: View {
         let state = self.state
         log.notice("File drop performed", context: [
             "providers": "\(providers.count)",
-            "zone": zone == .add ? "add" : "open"
+            "zone": "\(zone)"
         ])
+
+        // One drop is one add, however many files it holds. Added file by file,
+        // each was read, put into the archive and shown on its own: a thousand
+        // files, a thousand times over.
+        if zone == .add {
+            // where the drop landed, not where the window is once its files are read
+            let folder = state.selectedItem
+            loadDroppedFileURLs(from: providers) { urls in
+                log.notice("Drop → add to current archive", context: ["files": "\(urls.count)"])
+                if let folder { state.add(urls: urls, into: folder) } else { state.add(urls: urls) }
+            }
+            return
+        }
+
         for provider in providers {
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { data, _ in
                 guard let data = data as? Data,
@@ -130,15 +135,11 @@ struct ArchiveView: View {
                     return
                 }
                 Task { @MainActor in
-                    switch zone {
-                    case .add:
-                        log.notice("Drop → add to current archive", context: ["file": url.lastPathComponent])
-                        state.add(url: url)
-                    case .open where state.hasArchive:
+                    if state.hasArchive {
                         // This window is taken (and may hold unsaved edits).
                         log.notice("Drop → open in a new window", context: ["file": url.lastPathComponent])
                         openInNewWindowAction(url)
-                    case .open:
+                    } else {
                         log.notice("Drop → open in this window", context: ["file": url.lastPathComponent])
                         if state.isSupportedArchive(url: url) { RecentArchives.note(url) }
                         state.openDropped(url: url)
@@ -152,81 +153,54 @@ struct ArchiveView: View {
 
     private var openZoneIcon: String {
         if dropCreatesArchive { return "doc.badge.plus" }
-        return state.hasArchive ? "macwindow.badge.plus" : "shippingbox.fill"
+        // outline weights, not filled: the whole overlay is hairlines and tints now
+        return state.hasArchive ? "macwindow.badge.plus" : "shippingbox"
     }
 
     private var openZoneTitle: String {
         if dropCreatesArchive {
-            return String(localized: "Create a new archive",
-                          comment: "Drop zone shown while dragging a file that isn't an archive: releasing here starts a new archive containing that file.")
+            return String(localized: .archiveCreateNewArchive)
         }
         return state.hasArchive
-            ? String(localized: "Open in a new window",
-                     comment: "Drop zone shown while dragging an archive over a window that already holds one: releasing here opens it in a new window.")
-            : String(localized: "Open",
-                     comment: "Drop zone shown while dragging an archive over an empty window: releasing here opens it.")
+            ? String(localized: .archiveBrowseOpenInNewWindow)
+            : String(localized: .commonOpen)
     }
 
+    /// The one card of a read-only archive, over the whole window. An editable
+    /// one shows none here: its rows mark where the file goes, and its card that
+    /// opens is over the toolbar. The start page shows nothing either: its
+    /// compress area is its own drop target and marks itself.
     @ViewBuilder
     private func dropZones(active: ArchiveDropZone) -> some View {
-        VStack(spacing: 10) {
-            if canAdd {
-                zoneCard(
-                    .add,
-                    active: active,
-                    icon: "plus.rectangle.on.folder.fill",
-                    title: String(
-                        localized: "Add to “\(state.name ?? "")”",
-                        comment: "Drop zone shown while dragging a file over an editable archive: releasing here adds the file to that archive. The placeholder is the archive's file name."
-                    ),
-                    subtitle: nil
-                )
-            }
-            zoneCard(
-                .open,
-                active: active,
-                icon: openZoneIcon,
-                title: openZoneTitle,
-                subtitle: nil
-            )
+        if state.hasArchive, active == .open {
+            zoneShape(zone: .open, active: active, icon: openZoneIcon, title: openZoneTitle)
+                .padding(Self.dropInset)
+                .background(.regularMaterial)
         }
-        .padding(12)
-        .background(.regularMaterial)
     }
 
-    private func zoneCard(
-        _ zone: ArchiveDropZone,
+    /// One card, for a window that already holds an archive.
+    private func zoneShape(
+        zone: ArchiveDropZone,
         active: ArchiveDropZone,
         icon: String,
-        title: String,
-        subtitle: String?
+        title: String
     ) -> some View {
         let isActive = active == zone
-        return VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 28))
-            Text(verbatim: title)
-                .font(.headline)
-            if let subtitle {
-                Text(verbatim: subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        return RoundedRectangle(cornerRadius: 12)
+            .fill(Color.primary.opacity(isActive ? 0.07 : 0.02))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.primary.opacity(isActive ? 0.42 : 0.14), lineWidth: 1.5)
+            )
+            .overlay {
+                VStack(spacing: 10) {
+                    Image(systemName: icon).font(.system(size: 30, weight: .light))
+                    Text(verbatim: title).font(.callout.weight(.medium))
+                }
+                .foregroundStyle(Color.primary.opacity(isActive ? 0.85 : 0.45))
             }
-        }
-        .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color.accentColor.opacity(isActive ? 0.15 : 0.03))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(
-                    isActive ? Color.accentColor : Color.secondary.opacity(0.4),
-                    style: StrokeStyle(lineWidth: isActive ? 2 : 1, dash: isActive ? [] : [6, 4])
-                )
-        )
-        .animation(.easeOut(duration: 0.12), value: isActive)
+            .animation(.easeOut(duration: 0.12), value: isActive)
     }
 }
 
@@ -237,6 +211,10 @@ private struct ArchiveDropDelegate: DropDelegate {
     @Binding var draggedURL: URL?
     let zone: (CGPoint) -> ArchiveDropZone
     let perform: (ArchiveDropZone, [NSItemProvider]) -> Void
+    /// Tells the window, whose card over the toolbar shows for an editable archive.
+    let fileDrag: @MainActor (ArchiveFileDrag) -> Void
+    /// Says in the status bar why the file can't go in, or stops saying it.
+    let sayRefused: @MainActor (Bool) -> Void
     /// only for the log — which window's delegate is talking
     let window: String
 
@@ -252,10 +230,12 @@ private struct ArchiveDropDelegate: DropDelegate {
         draggedURL = (NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self]) as? [URL])?.first
         log.info("drop: entered", context: [
             "window": window,
-            "zone": entered.name,
+            "zone": "\(entered)",
             "file": draggedURL?.lastPathComponent ?? "(unknown)"
         ])
         activeZone = entered
+        if entered == .refused { sayRefused(true) }
+        fileDrag(.entered)
     }
 
     /// Only *moves* the highlight, never arms it: `dropUpdated` keeps arriving for
@@ -263,23 +243,27 @@ private struct ArchiveDropDelegate: DropDelegate {
     /// pointer doesn't leave the window), which would put the zones back on screen
     /// and leave them there. Arming is `dropEntered`'s job alone.
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard activeZone != nil else { return DropProposal(operation: .copy) }
         let current = zone(info.location)
-        if activeZone != current { activeZone = current }
-        return DropProposal(operation: .copy)
+        if activeZone != nil, activeZone != current { activeZone = current }
+        return DropProposal(operation: current == .refused ? .forbidden : .copy)
     }
 
     func dropExited(info: DropInfo) {
         log.info("drop: exited", context: ["window": window])
+        if activeZone == .refused { sayRefused(false) }
         activeZone = nil
         draggedURL = nil
+        fileDrag(.exited)
     }
 
     func performDrop(info: DropInfo) -> Bool {
         let target = zone(info.location)
-        log.info("drop: performed", context: ["window": window, "zone": target.name])
+        log.info("drop: performed", context: ["window": window, "zone": "\(target)"])
+        if activeZone == .refused { sayRefused(false) }
         activeZone = nil
         draggedURL = nil
+        fileDrag(.ended)
+        guard target != .refused else { return false }
         perform(target, info.itemProviders(for: [.fileURL]))
         return true
     }

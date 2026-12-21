@@ -4,6 +4,8 @@
 //
 //  Created by Stephan Arenswald on 25.09.25.
 //
+// Note: This is code only meant for development. Strings in here are not supposed to be translated.
+//
 
 import AppKit
 import SwiftUI
@@ -21,7 +23,7 @@ struct DebugSettingsView: View {
                 
                 VStack(alignment: .leading) {
                     Button {
-                        WelcomeWindowController().show()
+                        WelcomeWindowController(appState: appState).show()
                     } label: {
                         Text(verbatim: "Show Welcome window")
                     }

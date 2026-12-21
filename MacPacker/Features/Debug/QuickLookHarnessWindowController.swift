@@ -3,14 +3,16 @@
 //  MacPacker
 //
 //  Developer harness window that hosts the shared Quick Look preview UI
-//  (`ArchivePreviewUI.ArchivePreviewViewController`) in-process, so the exact
+//  (`ArchiveUI.ArchivePreviewViewController`) in-process, so the exact
 //  code that runs inside the QuickLook appex can be exercised with the debugger
 //  attached — no appex host, no `qlmanage`. Run MacPacker (⌘R) and open it from
 //  Settings ▸ Debug ▸ "Open Quick Look Harness…" (the Debug tab is DEBUG-only).
 //
+// Note: This is code only meant for development. Strings in here are not supposed to be translated.
+//
 
 import AppKit
-import ArchivePreviewUI
+import ArchiveUI
 
 final class QuickLookHarnessWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let previewController = ArchivePreviewViewController()
@@ -47,15 +49,20 @@ final class QuickLookHarnessWindowController: NSWindowController, NSToolbarDeleg
         window.toolbar = toolbar
     }
 
-    /// Shows the harness window (and opens a file picker on first show so the
-    /// debug workflow is "open harness → pick archive → step through").
-    func show() {
+    /// Shows the harness window. Without an archive it opens a file picker on
+    /// first show, so the debug workflow is "open harness → pick archive → step
+    /// through"; `-QuickLookPreview <path>` passes one instead.
+    func show(preview url: URL? = nil) {
         let firstShow = window?.isVisible == false
         Self.retained = self
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        if firstShow { presentOpenPanel() }
+        if let url {
+            load(url)
+        } else if firstShow {
+            presentOpenPanel()
+        }
     }
 
     func windowWillClose(_ notification: Notification) {

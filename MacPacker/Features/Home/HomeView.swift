@@ -12,9 +12,43 @@
 import AppKit
 import Core
 import SwiftUI
+import UniformTypeIdentifiers
+import tb
+
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "home")
+
+/// Numbers the home screen and the drag overlay both need: the overlay draws its
+/// "compress" card exactly over the compress column, so the two can't disagree
+/// about where dropping compresses.
+enum HomeLayout {
+    /// Wide enough for a long section title beside the header controls. German
+    /// "Schnelles Komprimieren" is the measure: 153pt at `.headline` vs 104pt en.
+    static let sideColumnWidth: CGFloat = 264
+
+    /// One height for every header, text or control — otherwise the column with a
+    /// control in its header starts lower and nothing below lines up.
+    /// ponytail: one number rather than measuring; raise it if a control needs more.
+    static let sectionHeaderHeight: CGFloat = 22
+}
 
 struct HomeView: View {
     @EnvironmentObject private var state: ArchiveState
+    @EnvironmentObject private var compressor: DropCompressor
+    /// Quick Compress's settings: the start page shows only their format.
+    @EnvironmentObject private var quickCompressOptions: ArchiveSaveOptions
+    @Environment(\.openQuickCompressWindow) private var openQuickCompressWindow
+
+    /// Off hides the Recent section outright — an empty section for a list you
+    /// switched off is noise, not information.
+    @AppStorage(Keys.rememberRecentArchives) private var remembersRecents: Bool = true
+
+    /// SwiftUI owns this binding and resets it when no drag is in flight, so the
+    /// screenshot pin has to be a separate flag.
+    @State private var isDropTargeted = false
+    /// Screenshot-only: forces the marked state with no drag in flight.
+    @State private var pinnedTarget = false
+
+    private var isCompressTargeted: Bool { isDropTargeted || pinnedTarget }
 
     /// Read once when the window appears: a window showing this view has no
     /// archive, so opening one from here replaces the view anyway.
@@ -28,12 +62,15 @@ struct HomeView: View {
                 HStack(alignment: .top, spacing: 32) {
                     VStack(alignment: .leading, spacing: 24) {
                         startSection
-                        recentSection
+                        if remembersRecents { recentSection }
                     }
                     .frame(maxWidth: 460, alignment: .leading)
 
-                    learnSection
-                        .frame(width: 220, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 24) {
+                        compressSection
+                        learnSection
+                    }
+                    .frame(width: HomeLayout.sideColumnWidth, alignment: .leading)
 
                     Spacer(minLength: 0)
                 }
@@ -45,32 +82,45 @@ struct HomeView: View {
             .padding(.bottom, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .onAppear { recents = Array(RecentArchives.urls.prefix(maxRecents)) }
+        .onAppear {
+            recents = Array(RecentArchives.urls.prefix(maxRecents))
+            #if DEBUG
+            // -DropZone compress pins the marked state for a screenshot: no drag
+            // is in flight, so nothing would arm it.
+            if LaunchParameters.pinsCompressArea { pinnedTarget = true }
+            #endif
+        }
     }
 
     // MARK: - Sections
 
     private var startSection: some View {
-        section("Start") {
+        section(LocalizedStringResource.commonStart) {
             VStack(spacing: 10) {
                 StartCard(
                     icon: "folder",
-                    title: String(localized: "Open Archive…", comment: "Start-page card that shows the open panel")
+                    title: String(localized: .commonOpenArchive)
                 ) { openUsingPanel() }
 
                 // Also the name the new archive carries until it is saved.
-                let newArchive = String(localized: "New Archive", comment: "Start-page card that starts a new, empty archive in this window")
+                let newArchive = String(localized: .commonNewArchive)
                 StartCard(icon: "doc.badge.plus", title: newArchive) { state.create(named: newArchive) }
+
+                StartCard(icon: "checkmark.seal", title: String(localized: .commonTestArchive)) {
+                    ArchiveTestPanel.run { state.test($0) }
+                }
+                // the toolbar's Test Archive is on this window too
+                .accessibilityIdentifier("home.testArchive")
             }
         }
     }
 
     private var recentSection: some View {
-        section("Recent", trailing: recents.isEmpty ? nil : AnyView(
-            Button("Clear", action: clearRecents).buttonStyle(.link)
+        section(LocalizedStringResource.homeRecent, trailing: recents.isEmpty ? nil : AnyView(
+            Button(.commonClear, action: clearRecents).buttonStyle(.link)
         )) {
             if recents.isEmpty {
-                Text("No recent archives.", comment: "Shown in place of the recents list on the start page when nothing has been opened yet")
+                Text(.homeNoRecentArchives)
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 8)
             } else {
@@ -81,27 +131,101 @@ struct HomeView: View {
         }
     }
 
+    /// The quick path: drop files, get an archive next to them. Its own drop
+    /// target — SwiftUI hit-tests to the innermost target that accepts, so a
+    /// release here compresses and a release anywhere else opens.
+    private var compressSection: some View {
+        section(LocalizedStringResource.commonQuickCompress, trailing: AnyView(compressHeaderControls), pinTrailingRight: true) {
+            Image(systemName: CompressDropIcon.name)
+                .font(.system(size: 26, weight: .light))
+                .foregroundStyle(isCompressTargeted ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 22)
+                .background(RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.primary.opacity(isCompressTargeted ? 0.09 : 0.04)))
+                .overlay(RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color.primary.opacity(isCompressTargeted ? 0.42 : 0.35),
+                                  style: StrokeStyle(lineWidth: 1.5, dash: isCompressTargeted ? [] : [5])))
+                .overlay(alignment: .bottom) {
+                    if isCompressTargeted {
+                        Text(.archiveCompressHere)
+                            .font(.callout.weight(.medium))
+                            .padding(.bottom, 10)
+                    }
+                }
+                .animation(.easeOut(duration: 0.08), value: isCompressTargeted)
+                .accessibilityIdentifier("home.compressDropArea")
+                .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                    handleCompressDrop(providers)
+                    return true
+                }
+                .padding(.horizontal, 8)
+
+            // Progress and failures stay here rather than opening a window: a drop
+            // on the start page should report on the start page.
+            CompressJobList(compressor: compressor)
+                .padding(.horizontal, 8)
+        }
+    }
+
+    /// One drop is one archive, so the urls are collected and handed over together.
+    /// The start page shows no options: the format picked here, defaults for the rest.
+    private func handleCompressDrop(_ providers: [NSItemProvider]) {
+        let options = quickCompressOptions.startPageOptions
+        let compressor = self.compressor
+        loadDroppedFileURLs(from: providers) { urls in
+            log.notice("Start page compress drop", context: ["files": "\(urls.count)"])
+            compressor.compress(files: urls, options: options)
+        }
+    }
+
+    private var compressHeaderControls: some View {
+        HStack(spacing: 2) {
+            CompressFormatMenu(options: quickCompressOptions)
+
+            Button {
+                showDropWindow()
+            } label: {
+                Image(systemName: "macwindow.on.rectangle")
+            }
+            // .plain, not .borderless: a borderless button carries its own
+            // trailing inset, which pushes the icon past the right edge of the
+            // drop area below it.
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+            .help(Text(.commonQuickCompressWindow))
+        }
+    }
+
     private var learnSection: some View {
-        section("Learn") {
-            DocLinkRow(icon: "book", title: String(localized: "Learn to use \(Bundle.main.displayName)"),
-                       detail: String(localized: "Guides & documentation", comment: "Detail line of the documentation link on the start page"),
+        section(LocalizedStringResource.commonLearn) {
+            DocLinkRow(icon: "book", title: String(localized: .homeLearnToUse(Constants.appName)),
+                       detail: String(localized: .homeDocs),
                        url: Constants.docsURL)
-            DocLinkRow(icon: "sparkles", title: String(localized: "What's new", comment: "Start-page link to the release notes"),
-                       detail: String(localized: "Release notes", comment: "Detail line of the release-notes link on the start page"),
+            DocLinkRow(icon: "sparkles", title: String(localized: .commonWhatsNew),
+                       detail: String(localized: .homeReleaseNotes),
                        url: Constants.changelogURL)
         }
     }
 
+    /// `pinTrailingRight` puts the trailing view at the column's right edge, where
+    /// a control belongs; "Recent ▸ Clear" reads as title and stays put.
     @ViewBuilder
-    private func section<Content: View>(_ title: LocalizedStringKey, trailing: AnyView? = nil,
+    private func section<Content: View>(_ title: LocalizedStringResource, trailing: AnyView? = nil,
+                                        pinTrailingRight: Bool = false,
                                         @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if pinTrailingRight { Spacer(minLength: 4) }
                 if let trailing { trailing.font(.callout) }
             }
+            .controlSize(.small)
+            .frame(height: HomeLayout.sectionHeaderHeight)
             .padding(.horizontal, 8)
             content()
         }
@@ -109,10 +233,15 @@ struct HomeView: View {
 
     // MARK: - Actions
 
-    /// Opens in *this* window — it's empty, that's why the start page is up.
+    /// Opens in *this* window — it's empty, that's why the start page is up —
+    /// unless another window has the archive open: that one comes forward.
     private func open(_ url: URL) {
         if state.isSupportedArchive(url: url) { RecentArchives.note(url) }
         state.openDropped(url: url)
+    }
+
+    private func showDropWindow() {
+        openQuickCompressWindow()
     }
 
     private func clearRecents() {
@@ -165,6 +294,23 @@ private struct StartCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+}
+
+/// Everything except finished successes: a running compress keeps its row so the
+/// write has a progress bar, a failure has nowhere else to show, and a finished
+/// archive announces itself by appearing in the Finder window the files came from.
+/// A type rather than inline lines because `@ObservedObject` needs a view.
+private struct CompressJobList: View {
+    @ObservedObject var compressor: DropCompressor
+
+    var body: some View {
+        let visible = compressor.jobs.filter { !$0.succeeded }
+        if !visible.isEmpty {
+            VStack(spacing: 4) {
+                ForEach(visible) { DropJobRow(job: $0) }
+            }
+        }
     }
 }
 

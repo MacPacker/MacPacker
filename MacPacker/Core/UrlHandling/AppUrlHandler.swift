@@ -5,54 +5,59 @@
 //  Created by Stephan Arenswald on 24.09.25.
 //
 
-import Foundation
 import AppKit
+import Combine
+import Core
+import FinderMenu
+import Foundation
+import tb
+
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "url")
 
 @MainActor
 protocol AppUrlHandler {
-    func handle(appUrl: AppUrl, archiveWindowManager: ArchiveWindowManager)
+    /// Does all of the action's work, and returns when it is done.
+    func handle(appUrl: AppUrl, archiveWindowManager: ArchiveWindowManager) async
 }
 
 extension AppUrlHandler {
-    func requestAccess(
-        for fileUrl: URL,
-        dirHint: URL.DirectoryHint,
-        completion: @escaping (NSApplication.ModalResponse, URL?) -> Void
-    ) {
-        let message = "MacPacker needs access to \(fileUrl.lastPathComponent)"
-        let openPanel = NSOpenPanel()
-        openPanel.allowsMultipleSelection = false
-        openPanel.canChooseFiles = dirHint == .notDirectory
-        openPanel.canChooseDirectories = dirHint == .isDirectory
-        openPanel.allowsOtherFileTypes = false
-        openPanel.prompt = "Give access to MacPacker"
-        openPanel.message = message
-        openPanel.directoryURL = fileUrl
-        openPanel.level = .floating
-        openPanel.begin() { response in
-            completion(response, openPanel.url)
-        }
+    /// Opens `archive`, extracts all of it into `destination` and waits for
+    /// the job to end. Returns what the extraction added to `destination`, so
+    /// the caller can select it in Finder. Extracting never writes over what
+    /// is there, so that is nothing when it failed or was cancelled.
+    ///
+    /// `smart` is the caller's: an entry that already created the folder it
+    /// named passes `false`, so the extraction does not wrap a second one.
+    ///
+    /// "Added" is found by comparing the folder before and after rather than
+    /// by predicting names, so it stays right however the extraction names
+    /// what it creates.
+    func extractArchive(
+        _ archive: URL,
+        into destination: URL,
+        smart: Bool,
+        catalog: ArchiveTypeCatalog,
+        engineSelector: ArchiveEngineSelectorProtocol
+    ) async -> [URL] {
+        // The loader resolves a split to its first volume and asks for
+        // source-folder access itself, via the provider — like a password.
+        let actions = ArchiveActions.forApp(catalog: catalog, engineSelector: engineSelector)
+        return await actions.extract(archive, into: destination, smart: smart).added
     }
-    
-    func requestAccessToFile(
-        for fileUrl: URL,
-        completion: @escaping (NSApplication.ModalResponse, URL?) -> Void
-    ) {
-        requestAccess(
-            for: fileUrl,
-            dirHint: .notDirectory,
-            completion: completion
-        )
-    }
-    
-    func requestAccessToDir(
-        for fileUrl: URL,
-        completion: @escaping (NSApplication.ModalResponse, URL?) -> Void
-    ) {
-        requestAccess(
-            for: fileUrl,
-            dirHint: .isDirectory,
-            completion: completion
+}
+
+extension ArchiveActions {
+    /// The actions as the app runs them: progress in the progress window,
+    /// passwords from the password window, folder access from the stored
+    /// grants or the open panel.
+    @MainActor
+    static func forApp(catalog: ArchiveTypeCatalog, engineSelector: ArchiveEngineSelectorProtocol) -> ArchiveActions {
+        ArchiveActions(
+            catalog: catalog,
+            engineSelector: engineSelector,
+            progressCenter: .shared,
+            passwordProvider: { @MainActor request in await PasswordWindow.ask(request) },
+            folderAccessProvider: { await FolderAccessStore.shared.ensureAccess(forFileIn: $0) }
         )
     }
 }

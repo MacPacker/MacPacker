@@ -35,6 +35,64 @@ void sz_close(SZArchiveRef archive);
 /// Number of entries in the archive, or -1 on error.
 int32_t sz_entry_count(SZArchiveRef archive);
 
+/// Index of the entry an AppleDouble sidecar describes, or -1 when `index` is
+/// not a sidecar for another entry of this archive. Sidecars carry a file's
+/// extended attributes and resource fork, so they are that file's metadata: a
+/// rewrite that drops the file has to drop them with it, or the archive keeps
+/// metadata for something it no longer holds.
+int32_t sz_sidecar_target(SZArchiveRef archive, uint32_t index);
+
+/// The path `index` is stored under, UTF-8, for every entry -- including the
+/// AppleDouble sidecars and `__MACOSX/` mirror entries that `sz_get_entry`
+/// leaves out of the listing. NULL when there is none. Lives as long as the
+/// archive handle.
+const char *sz_entry_path(SZArchiveRef archive, uint32_t index);
+
+/// Whether any path holds bytes that are not UTF-8. A format that does not say
+/// what its names are in leaves them in the code page of the machine that wrote
+/// them. On this platform 7-Zip reads them as UTF-8 whatever code page it is
+/// given (g_ForceToUTF8), and keeps each byte that does not fit as U+EF00 plus
+/// that byte (UTF_ESCAPE in UTFConvert.cpp), so `sz_entry_path` shows it as such
+/// a character and nothing is lost.
+bool sz_has_undecoded_paths(SZArchiveRef archive);
+
+/// Whether any path holds more than ASCII.
+bool sz_has_non_ascii_paths(SZArchiveRef archive);
+
+/// Whether the entry `index` declares its name as UTF-8, which settles what it
+/// is, however else its bytes could read: a zip through general purpose bit 11 or
+/// an Info-ZIP Unicode path field, a tar through a pax `path` record. The "UTF8"
+/// 7-Zip reports for a tar entry is only its own look at the bytes, and RAR 4's
+/// flag does not come through at all.
+bool sz_entry_declares_utf8(SZArchiveRef archive, uint32_t index);
+
+/// Gives `index` the path `path`, UTF-8, in place of the one it is stored under:
+/// the listing, `sz_entry_path` and every extraction use it from here on, and
+/// extraction sanitizes it as it does any path out of an archive. An update
+/// leaves what is stored as it is. For a name read in the right code page.
+void sz_set_entry_path(SZArchiveRef archive, uint32_t index, const char *path);
+
+/// How `index` is compressed, as 7-Zip names it -- "Deflate", "LZMA2:22",
+/// "PPMD:o6:mem24", "Copy", "Store" -- with the cipher added for an encrypted
+/// entry. NULL when the archive does not say. Lives as long as the handle.
+const char *sz_entry_method(SZArchiveRef archive, uint32_t index);
+
+/// The format 7-Zip opened the archive as, by the name of the handler that did
+/// -- "7z", "zip", "tar", "Rar5" -- which is the name `sz_update_archive` takes
+/// a format by. Where one archive sits inside another -- the volumes of a split
+/// set, the filesystem of a disk image -- it is the innermost one, whose entries
+/// the handle lists. NULL when the handler has no name. Lives as long as the
+/// handle.
+const char *sz_format_name(SZArchiveRef archive);
+
+/// Every archive-level property 7-Zip reports, for each level the handle
+/// opened, the outermost first: what `7zz l -slt` prints above the entries,
+/// plus the error and warning flags of a damaged one. One line per property,
+/// `level<TAB>propID<TAB>name<TAB>value`, UTF-8. A comment, a stored name or a
+/// path comes as its length only, so the result can be shown and sent as it
+/// is. NULL on failure; otherwise the caller frees it.
+char *sz_archive_properties(SZArchiveRef archive);
+
 typedef struct {
     uint32_t index;
     const char *path;        // UTF-8; pointer valid until sz_close()
@@ -102,6 +160,44 @@ int sz_extract_all(SZArchiveRef archive, const char *dest_dir,
                    sz_progress_callback progress, void *progress_context,
                    char **error_out);
 
+// --- Testing ---
+
+/// The test found damage: see sz_test_all.
+#define SZ_TEST_DAMAGED 4
+
+/// Decodes every entry and checks it against its checksum, writing nothing:
+/// 7-Zip's extraction in test mode. The sidecars and alternate streams the
+/// listing leaves out are checked too.
+///
+/// @param damaged_out  Receives a malloc'd array of the entries that did not
+///                     decode or did not match their checksum, by index, or NULL
+///                     when there are none -- caller must free() it.
+/// @param damaged_results_out  Receives a malloc'd array, as long, of what each of
+///                     them ended with: 7-Zip's operation result
+///                     (NArchive::NExtract::NOperationResult, IArchive.h), 1 for
+///                     a method it can't decode -- caller must free() it.
+/// @param damaged_count_out  How many there are.
+/// @param archive_damaged_out  Set when the archive reports damage of its own,
+///                     on any level it is read through: cut short, its headers
+///                     broken. Then every entry can read and the archive is
+///                     still not whole.
+/// @param archive_flags_out  What it reports, as 7-Zip's kpv_ErrorFlags_* bits
+///                     (PropID.h): kpv_ErrorFlags_UnexpectedEnd when it is cut
+///                     short, kpv_ErrorFlags_CrcError when a checksum of its own
+///                     doesn't match. None with archive_damaged_out set: damage
+///                     7-Zip has no flag for.
+/// @param archive_message_out  Receives a malloc'd message the archive gives of
+///                     its own, in 7-Zip's English, or NULL -- caller must free() it.
+/// Returns SZ_EXTRACT_OK when nothing is damaged, SZ_TEST_DAMAGED when something
+/// is, SZ_EXTRACT_WRONG_PASSWORD, SZ_EXTRACT_ABORTED (when the progress callback
+/// returned false), or SZ_EXTRACT_FAILED when the test could not run.
+int sz_test_all(SZArchiveRef archive,
+                sz_progress_callback progress, void *progress_context,
+                uint32_t **damaged_out, int32_t **damaged_results_out,
+                uint32_t *damaged_count_out,
+                bool *archive_damaged_out, uint32_t *archive_flags_out,
+                char **archive_message_out, char **error_out);
+
 // --- Tree support ---
 
 /// Returns true if the archive natively provides parent-child relationships
@@ -112,7 +208,7 @@ bool sz_is_tree(SZArchiveRef archive);
 
 // --- Utilities ---
 
-/// Version of the vendored 7-Zip sources, e.g. "26.02".
+/// Version of the vendored 7-Zip sources, e.g. "26.06".
 /// Statically allocated -- do not free.
 const char* sz_version(void);
 
@@ -164,12 +260,35 @@ typedef struct {
     const char *method;
     /// Solid mode: 1=on, 0=off, -1=format default.
     int8_t solid_mode;
+    /// Password to encrypt with, UTF-8. NULL or empty writes no encryption.
+    const char *password;
+    /// Zip only: "AES256", "AES192", "AES128" or "ZipCrypto". NULL for AES-256.
+    const char *encryption_method;
+    /// 7z only: encrypt the file list too, so even the names need the password.
+    bool encrypt_names;
+    /// Dictionary in bytes -- the model's memory for PPMd, the block size for
+    /// BZip2. 0 leaves it to the level.
+    uint64_t dictionary_size;
+    /// Word size: fast bytes for LZMA and Deflate, the model order for PPMd.
+    /// 0 leaves it to the level.
+    uint32_t word_size;
+    /// 7z only: bytes per solid block, UINT64_MAX for a single block. 0 leaves
+    /// it to the level; solid_mode 0 still turns solid blocks off.
+    uint64_t solid_block_size;
+    /// Split the output into volumes of this many bytes, written as
+    /// `dest_path.001`, `dest_path.002`, ... instead of `dest_path`. 0 writes
+    /// one file.
+    uint64_t volume_size;
 } SZCompressionOptions;
 
 /// Create or update an archive from a list of update items.
 ///
 /// @param source_path  Path to the source archive (NULL to create a new archive).
-/// @param dest_path    Path for the output archive file.
+/// @param source_password  The source's password, UTF-8, or NULL. A 7z whose
+///                     names are encrypted cannot be read without it; 7-Zip then
+///                     also encrypts what is added, and the names, with it.
+/// @param dest_path    Path for the output archive file -- the base name of the
+///                     volumes when `options->volume_size` is set.
 /// @param items        Array of update item descriptors.
 /// @param item_count   Number of items in the array.
 /// @param options      Compression options.
@@ -180,6 +299,7 @@ typedef struct {
 /// @return 0 on success, non-zero on failure.
 int sz_update_archive(
     const char *source_path,
+    const char *source_password,
     const char *dest_path,
     const SZUpdateItem *items,
     uint32_t item_count,

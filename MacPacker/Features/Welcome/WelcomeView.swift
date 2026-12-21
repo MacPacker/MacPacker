@@ -10,91 +10,60 @@ import Foundation
 import SwiftUI
 
 struct WelcomeView: View {
-    @Environment(\.openURL) private var openURL
-    
-    var styledString: AttributedString {
-        var string = AttributedString(
-            localized: "Welcome to \(Bundle.main.displayName)",
-            comment: "'Welcome to <app name>'. The order of the greeting might be different in different languages. For example: English: Welcome to MacPacker, Japanese: MacPackerへようこそ. This is up to the translator to decide."
-        )
-        string.foregroundColor = .secondary
-        string.font = .system(size: 24, weight: .medium)
-        
-        if let range = string.range(of: Bundle.main.displayName) {
-            string[range].foregroundColor = .primary
-        }
-        
-        return string
-    }
-    
+    /// The app's own icon at the size shown. It carries the standard macOS
+    /// margin (the body is 824 of 1024), so 60pt draws a 48pt body, with the
+    /// margin padded away.
+    private var appIcon: NSImage { .appIcon(size: 60) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack  {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        Image("AppIcon_MacPacker")
-                            .resizable()
-                            .frame(width: 40, height: 40, alignment: .center)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(styledString)
-                        }
-                        
-                        Spacer()
+            HStack(spacing: 16) {
+                Image(nsImage: appIcon)
+                    .padding(-6)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(.welcomeTitle(Bundle.main.displayName))
+                            .font(.largeTitle.bold())
+                        // the build's own version, so a beta shows its suffix
+                        Text(verbatim: Bundle.main.appVersionLong)
+                            .font(.title)
+                            .foregroundStyle(.secondary)
                     }
-                    
-                    WelcomeChangelogView()
+                    Text(.commonWhatsNew)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity)
-                
-                Divider()
-                
-                VStack(alignment: .leading) {
-                    WelcomeMoreFromLeanBytesView()
-                    
-                    Divider()
-                        .padding(.top, 22)
-                        .padding(.bottom, 22)
-                    
-                    Text("❤️ Many thanks to all the PR contributors, translators and sponsors of this project!", comment: "Thanks shown to contributors, translators, and project sponsors on the welcome screen")
-                        .padding(.horizontal, 16)
-                    
-                    #if !STORE
-                    HStack {
-                        Image("BuyMeCoffee")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: 32)
-                            .onTapGesture {
-                                openURL(URL(string: "https://www.buymeacoffee.com/sarensw")!)
-                            }
-                        Image("Paypal")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: 32)
-                            .onTapGesture {
-                                openURL(URL(string: "https://www.paypal.com/donate/?hosted_button_id=KM8GA7MJMYNQN")!)
-                            }
-                    }
-                    .padding(16)
-                    #else
-                    Spacer()
-                    #endif
-                }
-                .frame(maxWidth: .infinity)
             }
-            
+            .padding(.top, 4)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 16)
+
             Divider()
-                .padding(.top, 22)
-                .padding(.bottom, 0)
-            
+                .padding(.horizontal, 24)
+
+            HStack(spacing: 0) {
+                WelcomeChangelogView()
+                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                Divider()
+                    .padding(.vertical, 24)
+
+                WelcomeMoreFromLeanBytesView()
+                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            // as tall as the taller column, which the divider spans
+            .fixedSize(horizontal: false, vertical: true)
+
+            Divider()
+
             WelcomeFooterView()
         }
-        .padding(0)
     }
 }
 
 #Preview(traits: .sizeThatFitsLayout) {
     WelcomeView()
-        .frame(width: 900)
+        .frame(width: 800)
 }

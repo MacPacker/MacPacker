@@ -5,6 +5,7 @@
 //  Created by Stephan Arenswald on 16.07.26.
 //
 
+import Combine
 import Core
 import SwiftUI
 
@@ -16,6 +17,8 @@ import SwiftUI
 /// front window's state is resolved through its window controller instead,
 /// and the actions validate themselves (no-op when nothing applies).
 struct ArchiveCommands: Commands {
+    /// Read so "Edit with …" names the editor anew once Settings change it.
+    @AppStorage(Keys.textEditor) private var textEditor: String = ""
 
     @MainActor
     private static func frontArchiveState() -> ArchiveState? {
@@ -29,6 +32,21 @@ struct ArchiveCommands: Commands {
             Divider()
 
             Button {
+                guard let state = Self.frontArchiveState(), state.selectedItems.count == 1,
+                      let item = state.selectedItems.first, state.canEdit(item) else { return }
+                state.edit(item: item)
+            } label: {
+                Text(.archiveBrowseEditWith(TextEditorApps.name(of: TextEditorApps.current(chosen: textEditor))))
+            }
+            .keyboardShortcut("e", modifiers: [.command])
+
+            Divider()
+
+            FilenameEncodingMenu()
+
+            Divider()
+
+            Button {
                 guard let state = Self.frontArchiveState(),
                       state.canBeEdited, state.hasPendingChanges, !state.isSaving else { return }
                 if state.url == nil {
@@ -38,7 +56,7 @@ struct ArchiveCommands: Commands {
                     state.save()
                 }
             } label: {
-                Text("Save", comment: "File menu entry that saves the pending changes of the front archive window")
+                Text(.commonSave)
             }
             .keyboardShortcut("s", modifiers: [.command])
 
@@ -50,12 +68,12 @@ struct ArchiveCommands: Commands {
                       state.canBeEdited, !state.isSaving else { return }
                 ArchiveSavePanel.runAndSave(state: state, window: NSApp.keyWindow)
             } label: {
-                Text("Save As…", comment: "File menu entry that saves the front archive to a new location")
+                Text(.commonSaveAs)
             }
             .keyboardShortcut("s", modifiers: [.command, .shift])
 
             // Deletion is the standard Edit ▸ Delete menu item, handled by the
-            // archive table (ArchiveTableView.delete(_:)) — not a File command.
+            // archive list (ArchiveOutlineView.delete(_:)) — not a File command.
         }
 
         // Edit ▸ Find, right after Select All, as in Finder and Mail.
@@ -73,11 +91,86 @@ struct ArchiveCommands: Commands {
                     .beginSearchInteraction()
             } label: {
                 Label(
-                    String(localized: "Find", comment: "Edit menu entry that moves the focus to the search field of the archive window"),
+                    String(localized: .commonFind),
                     systemImage: "magnifyingglass"
                 )
             }
             .keyboardShortcut("f", modifiers: [.command])
+        }
+    }
+}
+
+/// File ▸ Filename Encoding: what to read the names of the archive in front in,
+/// for when they come out garbled. It sits here and not in the window because
+/// hardly anyone needs it, and only for an archive that does not say what its
+/// names are in. A menu stays where it is; a control in the window would come and go.
+private struct FilenameEncodingMenu: View {
+    @StateObject private var front = FrontArchiveNames()
+
+    private static let encodings = ArchiveNameEncoding.allCases.sorted {
+        $0.localizedName.localizedStandardCompare($1.localizedName) == .orderedAscending
+    }
+
+    var body: some View {
+        Menu {
+            Picker(selection: Binding(
+                get: { front.chosen },
+                set: { front.read(as: $0) }
+            )) {
+                Text(.archiveFilenameEncodingDetectAutomatically).tag(ArchiveNameEncoding?.none)
+                Divider()
+                ForEach(Self.encodings) { encoding in
+                    Text(verbatim: encoding.localizedName).tag(ArchiveNameEncoding?.some(encoding))
+                }
+            } label: {
+                EmptyView()
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Text(.archiveFilenameEncoding)
+        }
+        .disabled(!front.canChoose)
+    }
+}
+
+/// What the menu needs of the archive in front, and no more: following all of
+/// `ArchiveState` would rebuild the menu with every tick of a progress.
+///
+/// A window that is not an archive window leaves nothing to choose.
+@MainActor
+private final class FrontArchiveNames: ObservableObject {
+    @Published private(set) var chosen: ArchiveNameEncoding?
+    @Published private(set) var canChoose = false
+
+    private var state: ArchiveState?
+    private var windows: AnyCancellable?
+    private var names: AnyCancellable?
+
+    init() {
+        let center = NotificationCenter.default
+        windows = center.publisher(for: NSWindow.didBecomeMainNotification)
+            .map { ($0.object as? NSWindow)?.windowController as? ArchiveWindowController }
+            .merge(with: center.publisher(for: NSWindow.didResignMainNotification).map { _ in nil })
+            .sink { [weak self] controller in self?.follow(controller?.archiveState) }
+        // The first window can be up before the menu is.
+        follow((NSApp?.mainWindow?.windowController as? ArchiveWindowController)?.archiveState)
+    }
+
+    func read(as encoding: ArchiveNameEncoding?) {
+        state?.readNames(as: encoding)
+    }
+
+    private func follow(_ state: ArchiveState?) {
+        self.state = state
+        chosen = nil
+        canChoose = false
+        names = state.map { state in
+            state.$nameEncoding
+                .combineLatest(state.$chosenNameEncoding, state.pendingChangesPublisher, state.$isBusy)
+                .sink { [weak self] encoding, chosen, pending, isBusy in
+                    self?.chosen = chosen
+                    self?.canChoose = encoding != nil && !pending && !isBusy
+                }
         }
     }
 }

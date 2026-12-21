@@ -51,11 +51,43 @@ public enum ArchiveUpdateItem: Sendable {
     /// Add an empty directory entry.
     /// - Parameters:
     ///   - archivePath: Directory path within the output archive.
+    ///   - diskPath: URL of the folder on disk this entry stands for, when there
+    ///     is one. Nothing is read from it — the entry is empty either way — but
+    ///     a folder carries macOS metadata of its own, and a custom folder icon
+    ///     lives there rather than on the `Icon\r` file inside it. Without this
+    ///     the icon cannot come back. `nil` for a directory that exists only in
+    ///     the archive.
     ///   - modificationDate: Optional modification date.
     ///   - posixPermissions: Optional POSIX permission bits.
     case addDirectory(
         archivePath: String,
+        diskPath: URL? = nil,
         modificationDate: Date? = nil,
         posixPermissions: UInt16? = nil
     )
+}
+
+extension Array where Element == ArchiveUpdateItem {
+    /// Without the Mac-specific files these changes would add: the `.DS_Store`
+    /// Finder writes into every folder it shows, the `Icon\r` behind a custom
+    /// folder icon, and AppleDouble sidecars — `._` files, as macOS leaves them
+    /// on drives that cannot hold extended attributes, and `__MACOSX` folders, as
+    /// other tools unpack them. Only additions go — entries the archive already
+    /// holds stay — and only exact names: a `.DS_Store.bak`, or a folder named
+    /// `.DS_Store`, is somebody's own.
+    public func excludingMacData() -> [ArchiveUpdateItem] {
+        filter { item in
+            switch item {
+            case .addFile(let path, _, _, _), .addData(let path, _, _, _):
+                let components = path.split(separator: "/")
+                guard let name = components.last else { return true }
+                return !(name == ".DS_Store" || name == "Icon\r" || name.hasPrefix("._")
+                         || components.contains("__MACOSX"))
+            case .addDirectory(let path, _, _, _):
+                return !path.split(separator: "/").contains("__MACOSX")
+            case .remove, .move:
+                return true
+            }
+        }
+    }
 }

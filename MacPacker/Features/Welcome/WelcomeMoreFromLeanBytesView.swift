@@ -7,66 +7,52 @@
 
 import SwiftUI
 
-struct MoreFromLeanBytesProductView: View {
-    @Environment(\.openURL) private var openURL
-    
-    let logo: String
-    let title: String
-    let description: String
-    let openSource: Bool
+/// One of the other apps the welcome window can present.
+struct OtherApp {
+    let name: String
+    let icon: String
+    let summary: LocalizedStringResource
     let url: URL
-    
-    @State private var isHovered: Bool = false
-    
-    var body: some View {
-        HStack {
-            Button {
-                openURL(url)
-            } label: {
-                HStack {
-                    Image(logo)
-                        .resizable()
-                        .frame(width: 24, height: 24, alignment: .center)
-                    
-                    VStack(alignment: .leading) {
-                        Text(verbatim: title)
-                        Text(verbatim: description)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            //        .padding(.bottom, 16)
-            .buttonStyle(.plain)
-            
-            Spacer()
-        }
-        .padding(8)
-        .onHover { _ in
-            isHovered.toggle()
-        }
-        .background {
-            if isHovered {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(.quaternary)
-            }
-        }
-    }
+
+    static let all = [
+        OtherApp(name: Constants.otherAppFlowMoose, icon: "AppIcon_FlowMoose", summary: .LeanBytes.flowMoose, url: Constants.otherAppFlowMooseURL),
+        OtherApp(name: Constants.otherAppFileFillet, icon: "AppIcon_FileFillet", summary: .LeanBytes.fileFillet, url: Constants.otherAppFileFilletURL),
+        OtherApp(name: Constants.otherAppFrameBeast, icon: "AppIcon_FrameBeast", summary: .LeanBytes.frameBeastShort, url: Constants.otherAppFrameBeastURL),
+    ]
 }
 
 struct WelcomeMoreFromLeanBytesView: View {
+    /// A different app each time the window opens; "See all my apps" has the rest.
+    @State private var app = OtherApp.all.randomElement()!
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("MacPacker is sponsored by my own work at LeanBytes. Supporting the apps below directly supports this open-source tool.", comment: "Explains that supporting the listed LeanBytes apps supports MacPacker")
-                .foregroundStyle(.secondary)
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-            
-            MoreFromLeanBytesProductView(logo: "AppIcon_FlowMoose", title: Constants.otherAppFlowMoose, description: String(localized: "Voice-2-Text to reduce stress on wrists and arms in the age of AI chats. Offline, local only.", comment: "Description of the FlowMoose app"), openSource: false, url: Constants.otherAppFlowMooseURL)
-            
-            MoreFromLeanBytesProductView(logo: "AppIcon_FileFillet", title: Constants.otherAppFileFillet, description: String(localized: "Copy or move files to your favorite folders and their sub-folders. No need to open new Finder windows.", comment: "Description of the FileFillet app"), openSource: true, url: Constants.otherAppMacPackerURL)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(.LeanBytes.welcomeFromTheMaker(Constants.appName))
+                .font(.title2.bold())
+
+            HStack(alignment: .top, spacing: 14) {
+                Image(app.icon)
+                    .resizable()
+                    .frame(width: 48, height: 48)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: app.name)
+                        .font(.title3.weight(.semibold))
+                    Text(app.summary)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Link(destination: app.url) {
+                        WelcomeArrowLabel(.LeanBytes.welcomeExploreApp(app.name))
+                    }
+                    .padding(.top, 3)
+                }
+            }
+            .padding(.top, 14)
+
+            Link(destination: Constants.otherAppsURL) {
+                WelcomeArrowLabel(.LeanBytes.welcomeSeeAllApps)
+            }
+            .padding(.top, 16)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
     }
 }

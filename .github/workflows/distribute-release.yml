@@ -1,9 +1,14 @@
-# ── Per-app release shell (workflows-macos v0.4.6, product-file model) ────────
+# ── Per-app release shell (workflows-apple v0.6.15, product-file model) ───────
 # Fires on a version tag. The orchestrator parses the tag → the target product,
-# validates the version against that product's inline changelog, then builds and
-# publishes just it. The GH Release is created last (fail-safe ordering).
+# validates the version against that product's inline changelog, then builds its
+# Direct and App Store legs from that commit with one build number. Direct goes
+# to the stable Sparkle feed and the GH Release, the App Store build to TestFlight:
+# that's the build to submit.
 #
-# Cross-account (sarensw/MacPacker → LeanBytes/workflows-macos): `secrets: inherit`
+# The GH Release comes before the appcast, because new Sparkle items download
+# from it. If a run fails after the release exists, re-run the failed job.
+#
+# Cross-account (MacPacker/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
 # forwards nothing across accounts, so the map stays explicit. No JIRA_API_TOKEN
 # here — the release orchestrator does not declare it (passing an undeclared
 # secret is a hard workflow error) and release runs no tests.
@@ -24,34 +29,68 @@ permissions:
 
 jobs:
   release:
-    uses: LeanBytes/workflows-macos/.github/workflows/distribute-release.yml@v0.4.6
+    # Make sure the release job only runs in our own repo, not any fork repo.
+    if: github.repository == 'MacPacker/MacPacker'
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute-release.yml@v0.6.15
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
       DEVELOPER_ID_PASSWORD:          ${{ secrets.DEVELOPER_ID_PASSWORD }}
       KEYCHAIN_PASSWORD:              ${{ secrets.KEYCHAIN_PASSWORD }}
-      PROV_PROF_DEVID_BASE64:         ${{ secrets.PROV_PROF_DEVID_BASE64 }}
-      PROV_PROF_DEVID_FINDER_BASE64:  ${{ secrets.PROV_PROF_DEVID_FINDER_BASE64 }}
-      PROV_PROF_DEVID_QL_BASE64:      ${{ secrets.PROV_PROF_DEVID_QL_BASE64 }}
       APPLE_DISTR_P12_BASE64:         ${{ secrets.APPLE_DISTR_P12_BASE64 }}
       APPLE_DISTR_PASSWORD:           ${{ secrets.APPLE_DISTR_PASSWORD }}
       MAC_DISTR_P12_BASE64:           ${{ secrets.MAC_DISTR_P12_BASE64 }}
       MAC_DISTR_PASSWORD:             ${{ secrets.MAC_DISTR_PASSWORD }}
-      PROV_PROF_STORE_BASE64:         ${{ secrets.PROV_PROF_STORE_BASE64 }}
-      PROV_PROF_STORE_FINDER_BASE64:  ${{ secrets.PROV_PROF_STORE_FINDER_BASE64 }}
-      PROV_PROF_STORE_QL_BASE64:      ${{ secrets.PROV_PROF_STORE_QL_BASE64 }}
       ASC_KEY_ID:                     ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID:                  ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_BASE64:                 ${{ secrets.ASC_KEY_BASE64 }}
       AWS_ACCESS_KEY_ID:              ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY:          ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       SPARKLE_ED_PRIVATE_KEY:         ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-      SHARED_WORKFLOWS_TOKEN:         ${{ secrets.SHARED_WORKFLOWS_TOKEN }}
+      # The private test archives (`update = none` in .gitmodules).
+      SUBMODULES_TOKEN:               ${{ secrets.SUBMODULES_TOKEN }}
     with:
-      artifact-retention-days: 90   # CI artifacts kept 90 days
-      # The store leg MUST archive "Release Store" — the orchestrator default is
-      # "Release", which would build the wrong flavor.
-      configuration-app-store: Release Store
+      # The build and publish jobs run in the `release` environment, which holds
+      # the signing secrets and serves only main and the release tags. The
+      # secrets above stay listed: GitHub hands an environment secret on only by name.
+      environment: release
+
+      runs-on-prepare:          '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-direct: '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-store:  '["self-hosted","lb_27_xcode"]'
+      runs-on-publish:          '["self-hosted","lb_27_xcode"]'
+
+      # New Sparkle items download from the GitHub Release, not S3, which charges
+      # for data out (#387). The appcast stays on S3: SUFeedURL is built into
+      # installed apps.
+      appcast-downloads-from-github: true
 
       # ── Discussion configuration ──
       create-discussion: true
       discussion-category: Announcements
+
+  # The command-line tool on the release: Settings ▸ CLI installs the one
+  # of the app's own tag. Built, signed and notarized by
+  # scripts/build-command-line-tool.sh; workflows-apple knows nothing of it.
+  command-line-tool:
+    needs: release
+    if: github.repository == 'MacPacker/MacPacker' && startsWith(github.ref_name, 'v')
+    runs-on: [self-hosted, lb_27_xcode]
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive   # 7-Zip and XADMaster; the test archives stay out (`update = none`)
+      - name: Build, sign and notarize
+        run: scripts/build-command-line-tool.sh
+        env:
+          MACPACKER_VERSION:       ${{ github.ref_name }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_PASSWORD:   ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          KEYCHAIN_PASSWORD:       ${{ secrets.KEYCHAIN_PASSWORD }}
+          ASC_KEY_ID:              ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID:           ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_BASE64:          ${{ secrets.ASC_KEY_BASE64 }}
+      - name: Attach to the release
+        run: gh release upload "$GITHUB_REF_NAME" build/command-line-tool/macpacker-command-line-tool.zip build/command-line-tool/macpacker-command-line-tool.zip.sha256 --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

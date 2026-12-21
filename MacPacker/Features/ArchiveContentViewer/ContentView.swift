@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import SwiftUI
 
@@ -15,6 +16,7 @@ struct ContentView: View {
     
     // environment
     @Environment(\.openWindow) var openWindow
+    @Environment(\.fileDragOverWindow) private var fileDragOverWindow
     @EnvironmentObject var archiveState: ArchiveState
     
     @State private var showPasswordSheet: Bool = false
@@ -53,6 +55,10 @@ struct ContentView: View {
             
             StatusBarView()
         }
+        // The breadcrumb and the status bar take no file, but a drag over them
+        // is still over the window: told when it leaves, the window takes its
+        // card over the toolbar down (#251 G2).
+        .onDrop(of: [.fileURL], delegate: WindowDragTracker(fileDrag: fileDragOverWindow))
         .toolbar {
             ArchiveContentToolbarView(
                 archiveState: archiveState
@@ -62,7 +68,6 @@ struct ContentView: View {
             get: { archiveState.searchText },
             set: { archiveState.search($0) }
         ))
-        .modifier(FocusSearchWhenLaunchedIntoOne())
         .onAppear {
             if self.archiveState.passwordProvider == nil {
                 let passwordProvider: ArchivePasswordUserProvider = { request in
@@ -84,7 +89,7 @@ struct ContentView: View {
         // nothing. Extraction failures are deliberately not shown here — the
         // progress window already reports those.
         .alert(
-            "Could not open archive",
+            .errorOpenArchive,
             isPresented: Binding(
                 get: { archiveState.openError != nil },
                 set: { presented in
@@ -93,7 +98,23 @@ struct ContentView: View {
             ),
             presenting: archiveState.openError
         ) { _ in
-            Button("OK", role: .cancel) { }
+            Button(.commonOk, role: .cancel) { }
+        } message: { reason in
+            Text(verbatim: reason)
+        }
+        // A failed or refused save has no other surface either: the status bar
+        // just stops, and the window looks saved.
+        .alert(
+            Text(.errorSaveFailed),
+            isPresented: Binding(
+                get: { archiveState.saveError != nil },
+                set: { presented in
+                    if !presented { archiveState.clearSaveError() }
+                }
+            ),
+            presenting: archiveState.saveError
+        ) { _ in
+            Button(.commonOk, role: .cancel) { }
         } message: { reason in
             Text(verbatim: reason)
         }
@@ -113,33 +134,19 @@ struct ContentView: View {
             )
             .frame(width: 366)
         }
-        .navigationTitle(archiveState.hasArchive == false ? Bundle.main.displayName : archiveState.name!)
-        .navigationSubtitle(Text(verbatim: "\(archiveState.diff.count > 0 ? String(localized: "Edited", comment: "Window subtitle marker shown when the archive has unsaved changes") + " • " : "")\(archiveState.url == nil ? "" : archiveState.url!.deletingLastPathComponent().path + "/")"))
+        .navigationTitle(archiveState.hasArchive == false ? Constants.appName : archiveState.name!)
+        .navigationSubtitle(Text(verbatim: "\(archiveState.hasPendingChanges ? String(localized: .archiveBrowseEdited) + " • " : "")\(archiveState.url == nil ? "" : archiveState.url!.deletingLastPathComponent().path + "/")"))
         .environmentObject(archiveState)
     }
 }
 
-/// Puts the cursor in the search field when the window was launched straight
-/// into a search (`-SearchQuery`). An unfocused search field draws its text in
-/// the placeholder's grey, which is all but unreadable in the light appearance —
-/// and a window that opens showing filtered results should have the field live
-/// anyway. `searchFocused` is macOS 15+; below that the field simply stays as it
-/// is.
-private struct FocusSearchWhenLaunchedIntoOne: ViewModifier {
-    @FocusState private var focused: Bool
+/// Follows a file dragged over the parts of the window that take none.
+private struct WindowDragTracker: DropDelegate {
+    let fileDrag: @MainActor (ArchiveFileDrag) -> Void
 
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(macOS 15, *) {
-            content
-                .searchFocused($focused)
-                .task {
-                    if LaunchParameters.value(LaunchParameters.searchQueryKey) != nil {
-                        focused = true
-                    }
-                }
-        } else {
-            content
-        }
-    }
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }
+    func dropEntered(info: DropInfo) { fileDrag(.entered) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .forbidden) }
+    func dropExited(info: DropInfo) { fileDrag(.exited) }
+    func performDrop(info: DropInfo) -> Bool { false }
 }

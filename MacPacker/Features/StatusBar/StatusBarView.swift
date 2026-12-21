@@ -6,11 +6,18 @@
 //
 
 import Core
+#if STORE
+import StoreKit
+#endif
 import SwiftUI
 
 struct StatusBarView: View {
     @Environment(\.openURL) var openURL
     @EnvironmentObject var archiveState: ArchiveState
+    #if STORE
+    @AppStorage(Donation.badgeKey) private var showsSupportBadge = true
+    @State private var isSupporting = false
+    #endif
     
     var typeName: String? {
         if let comp = archiveState.compositionType {
@@ -34,7 +41,7 @@ struct StatusBarView: View {
                         openURL(gitHubURL)
                     } label: {
                         Image("github.fill")
-                        Text("Star")
+                        Text(.feedbackStar)
                     }
                     .controlSize(.small)
                     
@@ -47,7 +54,7 @@ struct StatusBarView: View {
                         openURL(writeReviewURL)
                     } label: {
                         Image(systemName: "star")
-                        Text("Review")
+                        Text(.feedbackReview)
                     }
                     .controlSize(.small)
                     #endif
@@ -60,7 +67,15 @@ struct StatusBarView: View {
                         openURL(twitterURL)
                     } label: {
                         Image("x-twitter")
-                        Text("Follow")
+                        Text(.feedbackFollow)
+                    }
+                    .controlSize(.small)
+                    
+                    Button {
+                        openURL(Constants.discordURL)
+                    } label: {
+                        Image("discord")
+                        Text(.feedbackJoin)
                     }
                     .controlSize(.small)
                     
@@ -72,15 +87,21 @@ struct StatusBarView: View {
                         openURL(translateURL)
                     } label: {
                         Image(systemName: "flag")
-                        Text("Translate")
+                        Text(.feedbackTranslate)
                     }
                     .controlSize(.small)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    if archiveState.isBusy {
-                        CancelEngineActionButtonView() {
-                            archiveState.cancelCurrentOperation()
+                    if let dropHint = archiveState.dropHint {
+                        Text(verbatim: text(for: dropHint))
+                        Spacer()
+                    } else if archiveState.isBusy {
+                        // a save can't be stopped halfway (#251 G6)
+                        if !archiveState.isSaving {
+                            CancelEngineActionButtonView() {
+                                archiveState.cancelCurrentOperation()
+                            }
                         }
                         
                         ProgressView()
@@ -97,11 +118,11 @@ struct StatusBarView: View {
                         
                         Spacer()
                     } else {
-                        Text("\(archiveState.itemCount) items")
+                        Text(.commonItemCount(archiveState.itemCount))
                         if let uncompressedSize = archiveState.uncompressedSize {
-                            Text(verbatim: " • \(SystemHelper.shared.format(bytes: uncompressedSize))")
+                            Text(verbatim: " • \(EntryText.size(uncompressedSize))")
                         }
-                        
+
                         Spacer()
                         
                         if archiveState.selectedItems.count == 0 {
@@ -111,9 +132,9 @@ struct StatusBarView: View {
                                 Image(systemName: "lock.fill")
                             }
                         } else {
-                            Text("\(archiveState.selectedItems.count) selected")
+                            Text(.commonSelectedCount(archiveState.selectedItems.count))
                             Text(verbatim: " • ")
-                            Text(verbatim: "\(SystemHelper.shared.format(bytes: archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
+                            Text(verbatim: "\(EntryText.size(archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
                         }
                     }
                 }
@@ -121,8 +142,35 @@ struct StatusBarView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             }
+
+            #if STORE
+            // the yearly support's thank-you, see Settings › Support
+            if isSupporting && showsSupportBadge {
+                Image(systemName: "mug.fill")
+                    .foregroundStyle(.secondary)
+                    .help(Text(.supportThanks))
+                    .accessibilityLabel(Text(.supportThanks))
+            }
+            #endif
         }
         .padding(.windowSafeHorizontal)
         .frame(height: 27)
+        #if STORE
+        .currentEntitlementTask(for: Donation.yearly) { isSupporting = Donation.isSupporting($0) }
+        #endif
+    }
+
+    /// Where a file dragged over the window goes, or why it can't (#251 G2).
+    private func text(for hint: ArchiveDropHint) -> String {
+        switch hint {
+        case .addInto(let names):
+            String(localized: .commonAddToNamed(names.isEmpty ? archiveState.name ?? "" : names.joined(separator: " › ")))
+        case .cantChange(let name):
+            String(localized: .archiveDropCantChange(name))
+        case .needsPassword(let name):
+            String(localized: .archiveDropNeedsPassword(name))
+        case .opening(let name):
+            String(localized: .commonOpening)
+        }
     }
 }

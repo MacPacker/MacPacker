@@ -7,20 +7,27 @@
 
 import Foundation
 import System
+import tb
+
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "archive")
 
 final class ArchiveSupportUtilities {
     func createTempDirectory() -> (id: String, url: URL)? {
         do {
-            let applicationSupport = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
             let id = UUID().uuidString
-            let appSupportSubDirectory = applicationSupport
-                .appendingPathComponent("ta", isDirectory: true)
+            // in this launch's folder, which `CacheCleaner.removeLeftovers` keeps
+            let appSupportSubDirectory = CacheCleaner.launchFolder
                 .appendingPathComponent(id, isDirectory: true)
             try FileManager.default.createDirectory(at: appSupportSubDirectory, withIntermediateDirectories: true, attributes: nil)
-            print(appSupportSubDirectory.path) // /Users/.../Library/Application Support/YourBundleIdentifier
+            // Application Support goes into backups, temporary files do not
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var folder = CacheCleaner.folder
+            try? folder.setResourceValues(values)
             return (id, appSupportSubDirectory)
         } catch {
-            print(error)
+            // not print: a command-line tool's standard output is its result
+            log.error("Could not create a temporary folder", context: ["error": error.localizedDescription])
         }
         return nil
     }
@@ -38,6 +45,21 @@ final class ArchiveSupportUtilities {
         )
     }
     
+    /// The archive an item is stored *in*, for extracting that item.
+    ///
+    /// Not the same question as `findHandlerAndUrl`: once a nested archive has
+    /// been opened it carries its own url and type, so starting the search at
+    /// the item itself answers "which archive is this" — and extracting it then
+    /// means reading the file out of itself, which writes nothing. An entry is
+    /// always stored in the archive around it, so the search starts one level up.
+    /// An item without a parent is the archive, and answers for itself.
+    func findContainingHandlerAndUrl(for item: ArchiveItem, in entries: [UUID: ArchiveItem]) -> (String, URL)? {
+        guard let parent = item.parent.flatMap({ entries[$0] }) else {
+            return findHandlerAndUrl(for: item, in: entries)
+        }
+        return findHandlerAndUrl(for: parent, in: entries)
+    }
+
     func findHandlerAndUrl(for archiveItem: ArchiveItem, in entries: [UUID: ArchiveItem]) -> (String, URL)? {
         var item: ArchiveItem? = archiveItem
         var url: URL?

@@ -13,6 +13,9 @@ struct ArchiveFormatSettings: Identifiable {
     let name: String
     let extensions: String
     let engines: [ArchiveEngineType]
+    /// The engines that can also edit archives of this format, as the catalog
+    /// says: one that only reads opens them read-only.
+    let editors: Set<ArchiveEngineType>
     var selectedEngine: ArchiveEngineType
     var defaultOpen: Bool = false
 }
@@ -56,6 +59,7 @@ struct FormatSettingsView: View {
                     appState.archiveEngineConfigStore.selectedEngine(for: formatId) else { continue }
 
             let engines = engineOptions.compactMap { ArchiveEngineType(configId: $0.id) }
+            let editors = Set(engineOptions.filter(\.canEdit).compactMap { ArchiveEngineType(configId: $0.id) })
             let extString = type.extensions.joined(separator: ", ")
 
             // Default app detection: keep false for now (toggle is disabled anyway)
@@ -69,6 +73,7 @@ struct FormatSettingsView: View {
                 name: type.name,
                 extensions: extString,
                 engines: engines,
+                editors: editors,
                 selectedEngine: selectedEngine,
                 defaultOpen: isDefaultApp
             )
@@ -83,9 +88,9 @@ struct FormatSettingsView: View {
     
     func showInfoToSetAsDefault() {
         let alert = NSAlert()
-        alert.icon = NSImage(named: "AppIcon")
-        alert.messageText = String(localized: "Set MacPacker as the default app", comment: "Title of the alert that explains how to set MacPacker as the default app for archive files.")
-        alert.informativeText = String(localized: "To make MacPacker the default for a file type: Right-click a file → 'Get Info' → choose MacPacker under 'Open with:' → click 'Change All…' to apply it to all similar archives.", comment: "Instructions in the alert explaining how to set MacPacker as the default app for archive files in Finder.")
+        alert.icon = .appIcon(size: 64)
+        alert.messageText = String(localized: .settingsMacpackerAsDefault)
+        alert.informativeText = String(localized: .settingsDefaultAppHint)
         alert.alertStyle = .informational
         alert.runModal()
     }
@@ -111,8 +116,8 @@ struct FormatSettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: automaticBinding) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Automatic engine selection")
-                    Text("MacPacker chooses the engine for each archive, and tries another one if the first can't read it. Turn this off to choose engines yourself.", comment: "Explains the automatic engine selection toggle in the archive format settings")
+                    Text(.settingsAutomaticEngineSelection)
+                    Text(.settingsAutomaticEngineSelectionHint)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -122,17 +127,18 @@ struct FormatSettingsView: View {
 
             Divider()
 
-            Text("Default status & engine settings:")
+            Text(.settingsDefaultStatusEngineSettings)
 
             Table(rows, selection: $selection) {
                 TableColumn(String("")) {
                     defaultToggle(identifier: $0.id, defaultOpen: $0.defaultOpen)
                 }
                 .width(20)
-                TableColumn("File Format", value: \.name)
-                TableColumn("Extensions", value: \.extensions)
-                TableColumn("Engine") {
-                    supportedPicker(identifier: $0.id, selectedEngine: $0.selectedEngine, supportedEngines: $0.engines)
+                TableColumn(.settingsFileFormat, value: \.name)
+                TableColumn(.settingsExtensions, value: \.extensions)
+                TableColumn(.settingsEngine) {
+                    supportedPicker(identifier: $0.id, selectedEngine: $0.selectedEngine,
+                                    supportedEngines: $0.engines, editors: $0.editors)
                 }
             }
             .tableStyle(.bordered)
@@ -141,14 +147,14 @@ struct FormatSettingsView: View {
                 Button {
                     refreshFormatConfig()
                 } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                    Label(.commonRefresh, systemImage: "arrow.clockwise")
                 }
                 
                 Button {
                     showInfoToSetAsDefault()
                 } label: {
                     Label {
-                        Text("How to set \(Bundle.main.displayName) as default?")
+                        Text(.settingsHowToSetAsDefault(Bundle.main.displayName))
                     } icon: {
                         Image(systemName: "info.circle")
                     }
@@ -160,7 +166,7 @@ struct FormatSettingsView: View {
                     showEngineInfo.toggle()
                 } label: {
                     Label {
-                        Text("Info on Engines")
+                        Text(.settingsInfoOnEngines)
                     } icon: {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.orange)
@@ -170,7 +176,7 @@ struct FormatSettingsView: View {
                 .buttonStyle(.borderless)
                 .popover(isPresented: $showEngineInfo) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("MacPacker includes several archive engines. The default is recommended; alternative engines can help with format-specific problems. Keep in mind that engine support varies by format.", comment: "Help text to let users understand what the engine selection for each archive format is about")
+                        Text(.settingsEngineChoiceHint)
 
                         Divider()
 
@@ -182,6 +188,15 @@ struct FormatSettingsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                             }
+                        }
+                        .font(.footnote)
+
+                        Divider()
+
+                        Label {
+                            Text(.settingsEditsArchivesHint)
+                        } icon: {
+                            Image(systemName: "pencil")
                         }
                         .font(.footnote)
                     }
@@ -228,11 +243,23 @@ struct FormatSettingsView: View {
             .disabled(true)
     }
     
+    /// A menu takes the width of its widest engine. Every row's menu is as wide
+    /// as the longest engine name at the table's small size, with room for the
+    /// pencil, so they all line up.
+    private static let engineMenuWidth: CGFloat = {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .small))
+        let widest = ArchiveEngineType.allCases
+            .map { ($0.rawValue as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? 0
+        return ceil(widest) + 17   // the pencil and its spacing
+    }()
+
     @ViewBuilder
     func supportedPicker(
         identifier: String,
         selectedEngine: ArchiveEngineType,
-        supportedEngines: [ArchiveEngineType]
+        supportedEngines: [ArchiveEngineType],
+        editors: Set<ArchiveEngineType>
     ) -> some View {
         let binding = Binding<ArchiveEngineType>(
             get: { selectedEngine },
@@ -246,7 +273,15 @@ struct FormatSettingsView: View {
 
         Picker(String(""), selection: binding) {
             ForEach(supportedEngines, id: \.self) { engine in
-                Text(engine.rawValue).tag(engine)
+                Group {
+                    if editors.contains(engine) {
+                        Label(engine.rawValue, systemImage: "pencil")
+                    } else {
+                        Text(engine.rawValue)
+                    }
+                }
+                .frame(width: Self.engineMenuWidth, alignment: .leading)
+                .tag(engine)
             }
         }
         .labelsHidden()
@@ -257,4 +292,3 @@ struct FormatSettingsView: View {
         .disabled(isAutomatic)
     }
 }
-

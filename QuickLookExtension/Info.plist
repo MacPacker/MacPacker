@@ -6,6 +6,8 @@
     <string>0.0</string>
     <key>CFBundleVersion</key>
     <string>0.0</string>
+    <key>MPAppGroupIdentifier</key>
+    <string>$(APP_GROUP_ID)</string>
     <key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>
@@ -15,15 +17,18 @@
 			<key>QLSupportedContentTypes</key>
 			<array>
 				<string>cx.c3.lzx-archive</string>
+                <string>cx.c3.cbr-archive</string>
+                <string>cx.c3.cbz-archive</string>
                 <string>com.apple.self-extracting-archive</string>
                 <string>com.apple.xar-archive</string>
+                <string>com.facebook.tar-zst-archive</string>
+                <string>com.facebook.zst-archive</string>
 				<string>com.microsoft.cab</string>
                 <string>com.microsoft.lzx-archive</string>
                 <string>com.pkware.zip-archive</string>
                 <string>com.rarlab.rar-archive</string>
                 <string>com.redhat.rpm-archive</string>
                 <string>com.stuffit.archive.sit</string>
-                <string>com.stuffit.archive.sitx</string>
                 <string>com.winzip.zipx-archive</string>
                 <string>org.7-zip.7-zip-archive</string>
                 <string>org.7-zip.lha-archive</string>
@@ -31,6 +36,7 @@
                 <string>org.gnu.gnu-zip-archive</string>
                 <string>org.gnu.gnu-zip-tar-archive</string>
                 <string>org.tukaani.lzma-archive</string>
+                <string>org.tukaani.tar-lzma-archive</string>
                 <string>org.tukaani.tar-xz-archive</string>
                 <string>org.tukaani.xz-archive</string>
                 <string>public.archive</string>

@@ -33,6 +33,12 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
     public let uncompressedSize: Int
     public let modificationDate: Date?
     public let posixPermissions: Int?
+    /// Where it is on disk, added but not saved yet: it isn't in the archive to
+    /// be read from there. Nil for an entry of the archive.
+    public let diskURL: URL?
+    /// A link added but not saved yet: an entry of its own, whatever it points
+    /// at, so nothing opens below it. Not told of an entry of the archive.
+    public let isUnsavedLink: Bool
     
     // hierarchy
     public var parent: UUID?
@@ -45,34 +51,16 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
     /// synthesize because the archive carries no entry for it.
     public var isFolder: Bool { type == .directory || type == .virtual }
 
+    /// Whether Finder hides it: a name that starts with a dot, like
+    /// `.DS_Store`, or `Icon\r`, the invisible file that holds a folder's
+    /// custom icon. The sidecars of `__MACOSX/` and `._name` never get this
+    /// far: the engines fold them onto the files they describe.
+    public var isHidden: Bool { name.hasPrefix(".") || name == "Icon\r" }
+
     // The following are only relevant if this is a nested archive
     // that can be opened
     public private(set) var url: URL? = nil
     public private(set) var archiveTypeId: String? = nil
-    
-    /// Creates an archive item from an existing real file (used for create/edit mode)
-    /// - Parameters:
-    ///   - url: real file / folder
-    ///   - archivePath: path this item will have inside the archive — kept so a
-    ///     pending (unsaved) addition can be matched to its diff entry again
-    public init(url: URL, archivePath: String? = nil) {
-        self.name = url.lastPathComponent
-        self.type = url.isDirectory ? .directory : .file
-        self.virtualPath = archivePath
-        self.compressedSize = -1
-        self.uncompressedSize = url.fileSize ?? -1
-        self.modificationDate = url.modificationDate
-        self.posixPermissions = url.permissions
-        self.index = nil
-        self.ext = ""
-        
-        if type != .directory {
-            self.ext = getExtension(name: name)
-        }
-        if type == .directory {
-            self.children = []
-        }
-    }
     
     public init(
         index: UInt32? = nil,
@@ -83,7 +71,9 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
         compressedSize: Int? = nil,
         uncompressedSize: Int? = nil,
         modificationDate: Date? = nil,
-        posixPermissions: Int? = nil
+        posixPermissions: Int? = nil,
+        diskURL: URL? = nil,
+        isUnsavedLink: Bool = false
     ) {
         self.name = name
         self.type = type
@@ -93,6 +83,8 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
         self.uncompressedSize = uncompressedSize ?? -1
         self.modificationDate = modificationDate
         self.posixPermissions = posixPermissions
+        self.diskURL = diskURL
+        self.isUnsavedLink = isUnsavedLink
         self.index = index
         self.ext = ""
         
@@ -126,6 +118,13 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
 
     func removeChild(_ id: UUID) {
         children?.removeAll { $0 == id }
+    }
+
+    /// An archive inside, back to not opened: what it holds is unknown again.
+    func close() {
+        children = nil
+        url = nil
+        archiveTypeId = nil
     }
     
     public static func == (lhs: ArchiveItem, rhs: ArchiveItem) -> Bool {

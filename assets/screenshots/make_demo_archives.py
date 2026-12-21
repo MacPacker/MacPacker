@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Regenerates the demo archives the screenshot plan (../../sandboxpilot.json) opens.
+"""Stages the demo archives the screenshot plan (../../sandboxpilot.json) opens.
 
 They live in ~/Downloads/MacPacker-Demo because that is the one place a sandboxed
 MacPacker can read without the user picking a file (the downloads entitlement).
-The archives are ~200 MB of incompressible filler, so they are generated rather
-than committed — the entries only have to *look* like a real handoff bundle in a
-screenshot, nothing ever opens their content.
+
+Most of them are generated here: ~200 MB of incompressible filler, too big to
+commit, and the entries only have to *look* like a real handoff bundle in a
+screenshot — nothing ever opens their content. The exception is markdown-kit.zip,
+a genuinely working repository that is committed to the MacPacker-TestArchives
+submodule; this script only copies it into place.
+
+Nothing runs this for you. Run it by hand before a screenshot session:
 
     python3 assets/screenshots/make_demo_archives.py [--force]
 
@@ -16,11 +21,22 @@ assets that a recording is using.
 import datetime
 import hashlib
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import zipfile
 
 MB = 1024 * 1024
 DEST = os.path.expanduser("~/Downloads/MacPacker-Demo")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# The one archive that is committed rather than generated. It is a real,
+# buildable repository — `npm install` and `npm run build` in it produce the
+# node_modules/ and dist/ its .gitignore names — so it belongs with the other
+# test fixtures, not in a generator. Copied here only because the sandbox cannot
+# read it where it lives. Rebuild it with that repo's zip/make_markdown_kit.sh.
+FIXTURE = "Modules/Tests/CoreTests/TestArchives/zip/markdown-kit.zip"
 
 # How much of each entry survives compression, by extension. The point is the
 # Packed Size column: filler that is pure random data packs to 100% and every row
@@ -53,6 +69,14 @@ PHOTO_DELIVERY = [
     ("Selects/", 0), ("Selects/Frame-014.jpg", 6), ("Selects/Frame-027.jpg", 7),
 ]
 RAW_FILES = [("DSC_0142.dng", 12), ("DSC_0143.dng", 13), ("Contact Sheet.pdf", 3)]
+
+# The password shot: a delivery holding one protected archive. MacPacker asks for
+# the password as soon as an archive with encrypted entries opens, so opening the
+# nested one asks with the delivery still listed behind the prompt; a protected
+# archive opened directly would show an empty list there.
+CLIENT_DOCUMENTS = [("Project Brief.pdf", 3), ("Invoice 2026-031.pdf", 1), ("Meeting Notes.md", 1)]
+CONFIDENTIAL = [("Contract Signed.pdf", 4), ("Passport Scan.pdf", 3), ("Tax Return 2025.pdf", 2)]
+PASSWORD = "macpacker"
 
 # Loose files for the -AddFiles shots: filling a new archive, and adding to an
 # existing one. Names deliberately absent from HANDOFF, so an added entry reads
@@ -103,7 +127,8 @@ def keep(path: str) -> bool:
     return False
 
 
-def build(filename: str, entries, nested=None) -> None:
+def build(filename: str, entries, nested=None, password=None) -> None:
+    """`password` encrypts the entries of the nested archive."""
     path = os.path.join(DEST, filename)
     if keep(path):
         return
@@ -113,9 +138,12 @@ def build(filename: str, entries, nested=None) -> None:
         if nested:
             inner_name, inner_entries = nested
             inner_path = os.path.join(DEST, ".inner.zip")
-            with zipfile.ZipFile(inner_path, "w") as inner:
-                for index, (name, size) in enumerate(inner_entries):
-                    write(inner, name, size, index)
+            if password:
+                build_encrypted(inner_path, inner_entries, password)
+            else:
+                with zipfile.ZipFile(inner_path, "w") as inner:
+                    for index, (name, size) in enumerate(inner_entries):
+                        write(inner, name, size, index)
             # stored: a zip inside a zip is already compressed, and deflating it
             # again would only make the entry bigger
             nested_info = info(inner_name, len(entries))
@@ -126,10 +154,45 @@ def build(filename: str, entries, nested=None) -> None:
     print(f"wrote  {filename} ({os.path.getsize(path) // MB} MB)")
 
 
+def build_encrypted(path: str, entries, password: str) -> None:
+    """A zip of `entries`, each encrypted with `password`. Python's zipfile cannot
+    encrypt, so the files go to disk and /usr/bin/zip packs them — the one
+    encrypting zip writer on every Mac. Its encryption header is random, so unlike
+    the rest a rebuild is not byte-identical; names, sizes and dates are."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for index, (name, size) in enumerate(entries):
+            file = os.path.join(tmp, name)
+            with open(file, "wb") as f:
+                f.write(filler(size * MB, name))
+            # the same staggered date info() gives every other entry
+            stamp = datetime.datetime(*BASE_DATE).timestamp() - index % 8 * 3600
+            os.utime(file, (stamp, stamp))
+        if os.path.exists(path):
+            os.remove(path)   # zip adds to an existing archive rather than replacing it
+        subprocess.run(["/usr/bin/zip", "-q", "-X", "-P", password, path, *(name for name, _ in entries)],
+                       cwd=tmp, check=True)
+
+
+def stage(relative_path: str) -> None:
+    """Copies a committed fixture in, rather than generating one."""
+    source = os.path.join(REPO, relative_path)
+    name = os.path.basename(relative_path)
+    path = os.path.join(DEST, name)
+    if keep(path):
+        return
+    if not os.path.exists(source):
+        print(f"skip   {name} (no {relative_path} — run `git submodule update --init --checkout Modules/Tests/CoreTests/TestArchives`)")
+        return
+    shutil.copy2(source, path)
+    print(f"copied {name} ({os.path.getsize(path) // 1024} KB)")
+
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(DEST, "extra"), exist_ok=True)
     build("Handoff.zip", HANDOFF)
     build("Photo Delivery.zip", PHOTO_DELIVERY, nested=("Raw Files.zip", RAW_FILES))
+    build("Client Documents.zip", CLIENT_DOCUMENTS, nested=("Confidential.zip", CONFIDENTIAL), password=PASSWORD)
+    stage(FIXTURE)
     stamp = datetime.datetime(*BASE_DATE).timestamp()
     for name, size in EXTRAS:
         path = os.path.join(DEST, "extra", name)

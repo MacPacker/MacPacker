@@ -18,6 +18,7 @@ import Foundation
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveNamingTests {
 
         private let catalog = ArchiveTypeCatalog()
@@ -30,7 +31,7 @@ extension AllCoreTests {
         }
 
         private func zipDir() -> URL {
-            Bundle.module.url(forResource: "zip", withExtension: nil)!
+            Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
         }
 
         // MARK: - Plain format extensions
@@ -39,7 +40,7 @@ extension AllCoreTests {
             let cases = [
                 "MyArchive.zip", "MyArchive.7z", "MyArchive.rar", "MyArchive.tar",
                 "MyArchive.xz", "MyArchive.gz", "MyArchive.bz2", "MyArchive.z",
-                "MyArchive.sit", "MyArchive.sitx", "MyArchive.zipx", "MyArchive.lzh",
+                "MyArchive.sit", "MyArchive.zipx", "MyArchive.lzh",
                 "MyArchive.iso", "MyArchive.dmg", "MyArchive.deb", "MyArchive.msi",
                 // zip aliases — same format, so the same branch has to strip them
                 "MyArchive.jar", "MyArchive.aar", "MyArchive.apk",
@@ -187,12 +188,71 @@ extension AllCoreTests {
             #expect(detector.getNameWithoutExtension(for: url) == "split_pk")
         }
 
+        // MARK: - 7z volumes
+
+        /// 7-Zip names 7z volumes like split zips: `.7z.001` onwards, three digits
+        /// at least. MacPacker writes them that way too.
+        @Test func sevenZipVolumeSuffixStripped() {
+            for file in ["MyArchive.7z.001", "MyArchive.7z.002", "MyArchive.7z.0001", "MyArchive.7Z.013"] {
+                #expect(folderName(file) == "MyArchive", "\(file)")
+            }
+            for part in ["set.7z.001", "set.7z.002", "set.7z.003"] {
+                #expect(folderName(part) == "set", "\(part)")
+            }
+            // two digits are not a volume, and neither is a bare `.7z`
+            #expect(folderName("photo.7z.99") == "photo.7z.99")
+            #expect(folderName("photo.7z") == "photo")
+        }
+
         // MARK: - Tripwire
 
         /// Naming samples above are hand-written per scheme (a regex gives no
         /// sample name). A new split entry must arrive with its own cases.
         @Test func everySplitSchemeHasNamingSamples() {
-            #expect(Set(catalog.allSplits().map(\.id)) == ["zip-spanned", "zip-numeric"])
+            #expect(Set(catalog.allSplits().map(\.id)) == ["zip-spanned", "zip-numeric", "7z-numeric"])
+        }
+
+        // MARK: - The folder Extract to "name" creates
+
+        /// #317: Finder compresses `Artists Full.csv` to `Artists Full.csv.zip`,
+        /// whose folder would take the file's name. The file stays as it was,
+        /// the folder is "name 2".
+        @Test func aFileWithTheFolderNameStays() throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let csv = dir.appending(path: "Artists Full.csv")
+            try "a,b".write(to: csv, atomically: true, encoding: .utf8)
+            let center = ExtractionProgressCenter()
+
+            let folder = try #require(ExtractToFolder.makeFolder(
+                for: dir.appending(path: "Artists Full.csv.zip"), in: dir, catalog: catalog, progressCenter: center))
+
+            #expect(folder.lastPathComponent == "Artists Full.csv 2")
+            #expect(try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true)
+            #expect(try String(contentsOf: csv, encoding: .utf8) == "a,b")
+            #expect(center.jobs.isEmpty)
+        }
+
+        /// A folder that cannot be created — a read-only volume, a folder the
+        /// user may not write to — is a failed job, which the progress window
+        /// shows. The action used to end without a word.
+        @Test func aFolderThatCannotBeCreatedIsAFailedJob() throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
+                try? FileManager.default.removeItem(at: dir)
+            }
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+            let center = ExtractionProgressCenter()
+
+            let folder = ExtractToFolder.makeFolder(
+                for: dir.appending(path: "photos.zip"), in: dir, catalog: catalog, progressCenter: center)
+
+            #expect(folder == nil)
+            #expect(center.jobs.map(\.archiveName) == ["photos.zip"])
+            #expect(center.hasOutcomesToShow)
         }
     }
 }

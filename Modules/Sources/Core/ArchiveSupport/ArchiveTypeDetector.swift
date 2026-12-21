@@ -11,14 +11,14 @@ import tb
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "archive")
 
-public enum DetectionSource: String {
+public enum DetectionSource: String, Sendable {
     case fileExtension
     case systemUTI
     case magic
     case combined
 }
 
-public struct DetectionResult: CustomStringConvertible {
+public struct DetectionResult: CustomStringConvertible, Sendable {
     public let type: ArchiveTypeDto
     public let composition: CompositionTypeDto?
     /// Non-nil when the file is a *volume part* of a split / multi-volume archive
@@ -50,6 +50,11 @@ final public class ArchiveTypeDetector: Sendable {
 
     public init(catalog: ArchiveTypeCatalog) {
         self.catalog = catalog
+    }
+
+    /// The format the catalog lists under `id`: one of a compound's components.
+    public func type(for id: String) -> ArchiveTypeDto? {
+        catalog.getType(for: id)
     }
 
     public func getNameWithoutExtension(for url: URL) -> String {
@@ -156,14 +161,20 @@ final public class ArchiveTypeDetector: Sendable {
     // MARK: - Phase 3: content split probe (the ambiguous bare `.zip`)
 
     /// For a plain-format match with no split yet, test that format's split types'
-    /// content `marker`s — e.g. the zip EOCD disk field — so a bare `.zip` that is
-    /// really a spanned terminal volume is recognized.
+    /// content `markers` at the file's end record — e.g. the zip EOCD disk field,
+    /// or Zip64's locator before it — so a bare `.zip` that is really a spanned
+    /// terminal volume is recognized.
     private func attachSplitMarker(_ result: DetectionResult, url: URL) -> DetectionResult {
         guard result.split == nil else { return result }
-        let splits = catalog.allSplits().filter { $0.format == result.type.id && $0.marker != nil }
+        let splits = catalog.allSplits().filter {
+            $0.format == result.type.id && $0.endRecord != nil && $0.markers != nil
+        }
         guard !splits.isEmpty, let tail = readTail(of: url) else { return result }
 
-        for split in splits where matchesMarker(split.marker!, in: tail) {
+        for split in splits {
+            guard let end = endRecordStart(split.endRecord!, in: tail),
+                  split.markers!.contains(where: { matchesMarker($0, at: end, in: tail) })
+            else { continue }
             return DetectionResult(
                 type: result.type,
                 composition: result.composition,
@@ -174,26 +185,30 @@ final public class ArchiveTypeDetector: Sendable {
         return result
     }
 
-    /// Find the last occurrence of `marker.bytes` in the tail, then test the field
-    /// at `field.offset`/`field.length` from it (e.g. EOCD disk number ≠ 0).
-    private func matchesMarker(_ marker: SplitMarkerDto, in bytes: [UInt8]) -> Bool {
-        let sig = marker.bytes
-        guard !sig.isEmpty, bytes.count >= sig.count else { return false }
+    /// The last occurrence of the end record's signature with room for the whole
+    /// record after it — where 7-Zip looks too. One further back is another
+    /// archive's, stored inside this one.
+    private func endRecordStart(_ end: SplitEndRecordDto, in bytes: [UInt8]) -> Int? {
+        stride(from: bytes.count - end.length, through: 0, by: -1).first { has(end.bytes, at: $0, in: bytes) }
+    }
 
-        var sigStart: Int? = nil
-        var i = bytes.count - sig.count
-        while i >= 0 {
-            if Array(bytes[i..<i + sig.count]) == sig { sigStart = i; break }
-            i -= 1
-        }
-        guard let s = sigStart else { return false }
+    /// Test the field at `field.offset`/`field.length` from the end record at
+    /// `end` (e.g. EOCD disk number ≠ 0), if `marker.with` sits where it says.
+    private func matchesMarker(_ marker: SplitMarkerDto, at end: Int, in bytes: [UInt8]) -> Bool {
+        if let with = marker.with, !has(with.bytes, at: end + with.offset, in: bytes) { return false }
 
-        let fStart = s + marker.field.offset, fEnd = fStart + marker.field.length
+        let fStart = end + marker.field.offset, fEnd = fStart + marker.field.length
         guard fStart >= 0, fEnd <= bytes.count else { return false }
+        let field = bytes[fStart..<fEnd]
         switch marker.field.match {
-        case "nonzero": return bytes[fStart..<fEnd].contains { $0 != 0 }
+        case "nonzeroBelowMax": return field.contains { $0 != 0 } && field.contains { $0 != 0xFF }
+        case "aboveOne": return field.dropFirst().contains { $0 != 0 } || (field.first ?? 0) > 1
         default: return false
         }
+    }
+
+    private func has(_ sig: [UInt8], at index: Int, in bytes: [UInt8]) -> Bool {
+        index >= 0 && index + sig.count <= bytes.count && bytes[index..<index + sig.count].elementsEqual(sig)
     }
 
     // MARK: - Phase 2: magic-number format identity
@@ -216,26 +231,42 @@ final public class ArchiveTypeDetector: Sendable {
     }
 
     private func detectByMagicNumberInScope(for url: URL) -> DetectionResult? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { handle.closeFile() }
-
-        // read the first 65.536 bytes (iso files are detected at 0x8000..0x9000)
-        guard let headerData = try? handle.read(upToCount: 65536), !headerData.isEmpty else { return nil }
-        let headerBytes = [UInt8](headerData)
-
-        // read the last 512 bytes (big enough for e.g. a dmg's koly trailer)
-        guard let fileSize = getFileSize(for: url) else { return nil }
-        let trailerSize = min(fileSize, 512)
-        do { try handle.seek(toOffset: fileSize - trailerSize) } catch { return nil }
-        guard let trailerData = try? handle.read(upToCount: Int(trailerSize)), !trailerData.isEmpty else { return nil }
-        let trailerBytes = [UInt8](trailerData)
-
+        guard let bytes = headerAndTrailer(of: url) else { return nil }
         for type in catalog.getAllTypes() {
-            for group in type.rules where matches(group, header: headerBytes, trailer: trailerBytes) {
+            for group in type.rules where matches(group, header: bytes.header, trailer: bytes.trailer) {
                 return DetectionResult(type: type, source: .magic)
             }
         }
         return nil
+    }
+
+    /// Every catalog signature the file has and where, like "tar at 257", in
+    /// the order `detectByMagicNumber` tries them: it goes by the first.
+    func signatures(in url: URL) -> [String] {
+        Sandbox.accessSync(url: url) {
+            guard let bytes = headerAndTrailer(of: url) else { return [] }
+            return catalog.getAllTypes().compactMap { type in
+                let offsets = type.rules
+                    .filter { matches($0, header: bytes.header, trailer: bytes.trailer) }
+                    .flatMap(\.tests)
+                    .filter { matches($0, header: bytes.header, trailer: bytes.trailer) }
+                    .map { $0.type == "end_signature" ? "end − \($0.offset)" : "\($0.offset)" }
+                return offsets.isEmpty ? nil : "\(type.id) at \(offsets.joined(separator: ", "))"
+            }
+        }
+    }
+
+    /// The first 65,536 bytes (iso files are detected at 0x8000..0x9000) and the
+    /// last 512 (big enough for e.g. a dmg's koly trailer).
+    private func headerAndTrailer(of url: URL) -> (header: [UInt8], trailer: [UInt8])? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { handle.closeFile() }
+        guard let headerData = try? handle.read(upToCount: 65536), !headerData.isEmpty else { return nil }
+        guard let fileSize = getFileSize(for: url) else { return nil }
+        let trailerSize = min(fileSize, 512)
+        do { try handle.seek(toOffset: fileSize - trailerSize) } catch { return nil }
+        guard let trailerData = try? handle.read(upToCount: Int(trailerSize)), !trailerData.isEmpty else { return nil }
+        return ([UInt8](headerData), [UInt8](trailerData))
     }
 
     private func matches(_ group: RuleGroupDto, header: [UInt8], trailer: [UInt8]) -> Bool {
@@ -258,11 +289,12 @@ final public class ArchiveTypeDetector: Sendable {
         }
     }
 
-    /// Reads up to `maxBytes` from the end of the file, for a split `marker`
-    /// (the zip EOCD can sit anywhere in the last 64 KiB + comment).
+    /// Reads up to `maxBytes` from the end of the file, for the split `markers`:
+    /// a zip comment of up to 65,535 bytes, the 22-byte EOCD before it, and
+    /// before that Zip64's 20-byte locator.
     /// Same bookmark caveat as `detectByMagicNumber` — a tail read that silently
     /// fails costs the split marker, so a spanned set would load as a lone volume.
-    private func readTail(of url: URL, maxBytes: Int = 65557) -> [UInt8]? {
+    private func readTail(of url: URL, maxBytes: Int = 65535 + 22 + 20) -> [UInt8]? {
         Sandbox.accessSync(url: url) { readTailInScope(of: url, maxBytes: maxBytes) }
     }
 

@@ -7,6 +7,7 @@
 
 import AppKit
 import Cocoa
+import FinderMenu
 import FinderSync
 import Foundation
 import tb
@@ -45,25 +46,27 @@ class FinderSync: FIFinderSync {
     
     var baseFolderUrl = FileManager.default.homeDirectoryForCurrentUser
     var documentsUrl = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-    
+
+    /// Keeps Finder's roots in step with the mounted volumes while the extension lives.
+    private var observedDirectories: FinderObservedDirectories.Watcher?
+
     override init() {
         super.init()
         
         tb.start()
         log.debug("FinderSync() launched from \(Bundle.main.bundlePath as NSString)")
         
-        // Set up the directory we are syncing.
-        let syncUrls: Set<URL> = [
-            self.baseFolderUrl,
-            URL(fileURLWithPath: "/Users/\(ProcessInfo.processInfo.userName)")
-        ]
-        FIFinderSyncController.default().directoryURLs = syncUrls
-        log.debug("Initializing on...")
-        for syncUrl in syncUrls {
-            log.debug("\t\(syncUrl.path)")
+        observedDirectories = FinderObservedDirectories.Watcher(
+            homeDirectory: baseFolderUrl,
+            userName: ProcessInfo.processInfo.userName
+        ) { roots in
+            // This only controls menu availability; file access still goes through
+            // the main app's existing folder permission flow.
+            FIFinderSyncController.default().directoryURLs = roots
+            log.info("Observing Finder directories: \(roots.map(\.path).sorted())")
         }
     }
-    
+
     // MARK: - Primary Finder Sync protocol methods
     
     override func beginObservingDirectory(at url: URL) {
@@ -93,11 +96,46 @@ class FinderSync: FIFinderSync {
     }
     
     override var toolbarItemImage: NSImage {
-        // Finder renders this at the asset's own logical size and ignores anything
-        // assigned to `size`, so the toolbar metrics are baked into the imageset:
-        // a 24 pt canvas with the artwork inset to 20 pt, matching what Finder's
-        // built-in items and other archivers ship.
-        NSImage(named: "FinderToolbarIcon") ?? NSImage()
+        let icon = FinderMenuSettings.toolbarIcon()
+        log.info("Toolbar icon: \(icon.rawValue)")
+        return switch icon {
+        case .colored:
+            // Finder renders this at the asset's own logical size and ignores anything
+            // assigned to `size`, so the toolbar metrics are baked into the imageset:
+            // a 24 pt canvas with the artwork inset to 20 pt, matching what Finder's
+            // built-in items and other archivers ship.
+            NSImage(named: "FinderToolbarIcon") ?? NSImage()
+        case .subtle:
+            // The menu bar glyph on the same canvas, 18 pt rather than the
+            // colored icon's 20 pt, picked by eye. Its own artwork, as scaling
+            // the menu bar one up would thicken its lines past Finder's
+            // buttons. A template, which Finder tints.
+            NSImage(named: "FinderToolbarSubtleIcon") ?? NSImage()
+        }
+    }
+
+    /// The image of the "MacPacker" context menu entry: the menu bar glyph,
+    /// 13 pt tall in the 16 pt Finder sizes it to. Finder takes it as plain
+    /// image data, so a template would stay black in a dark menu; the glyph is
+    /// painted in the menu's text color instead. Finder asks on a thread that
+    /// can keep the appearance of an earlier request, so light or dark comes
+    /// from the system setting itself.
+    private var menuItemImage: NSImage {
+        let isDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+        let appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        let artwork = NSImage(named: "MenuBarIcon")
+        return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
+            guard let artwork, let appearance else { return false }
+            let height: CGFloat = 13
+            let width = height * artwork.size.width / artwork.size.height
+            let rect = NSRect(x: (16 - width) / 2, y: (16 - height) / 2, width: width, height: height)
+            artwork.draw(in: rect)
+            appearance.performAsCurrentDrawingAppearance {
+                NSColor.labelColor.set()
+                rect.fill(using: .sourceAtop)
+            }
+            return true
+        }
     }
     
     /// Whether the URL points at a directory. Uses the file system's
@@ -107,7 +145,17 @@ class FinderSync: FIFinderSync {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
     }
 
+    /// When the menu was last built. The dated entry shows a name with this
+    /// moment and sends it along, so the archive gets exactly that name.
+    /// Finder builds menus and calls actions on the main thread.
+    nonisolated(unsafe) private static var menuShownAt = Date()
+
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
+        guard FinderMenuSettings.showsMenu(for: menuKind) else {
+            return NSMenu()
+        }
+
+        Self.menuShownAt = Date()
         let allItems = FIFinderSyncController.default().selectedItemURLs() ?? []
         // archive actions only make sense for files; compression takes everything
         let fileItems = allItems.filter { !isDirectory($0) }
@@ -116,7 +164,11 @@ class FinderSync: FIFinderSync {
         guard !allItems.isEmpty else {
             if menuKind == .toolbarItemMenu {
                 let menu = NSMenu(title: "??")
-                let item = NSMenuItem(title: "..nothing selected..", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(
+                    title: String(localized: .commonNothingSelected),
+                    action: nil,
+                    keyEquivalent: ""
+                )
                 item.isEnabled = false
                 menu.addItem(item)
                 return menu
@@ -124,77 +176,119 @@ class FinderSync: FIFinderSync {
             return NSMenu()
         }
 
-        let menu = NSMenu(title: "")
-
-        // Submenu for MacPacker
 #if DEBUG
         let title: String = "MacPacker Debug"
 #else
         let title: String = "MacPacker"
 #endif
-        let macPackerItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+
+        // The user picks the entries in Settings ▸ Extensions; the extension only
+        // drops the ones the current selection cannot serve.
+        let entries = FinderMenuSettings.visibleItems(
+            files: fileItems.count,
+            folders: allItems.count - fileItems.count
+        )
+        log.debug("showing \(entries.count) of \(FinderMenuItem.allCases.count) menu item(s)")
+        guard !entries.isEmpty else { return NSMenu() }
+
         let macPackerSubmenu = NSMenu(title: title)
-        
-        // Archive section (files only)
-        if !fileItems.isEmpty {
-            let count = fileItems.count
-
-            macPackerSubmenu.addItem(withTitle: String(localized: "Open \(count) Archive", comment: "Opens the archive in an archive window"),
-                                     action: #selector(openArchive(_:)),
-                                     keyEquivalent: "")
-
-            macPackerSubmenu.addItem(withTitle: NSLocalizedString("Extract Here", comment: "Tell the user in the Finder context menu to extract the archive in the current directory as is"),
-                                     action: #selector(extractHere(_:)),
-                                     keyEquivalent: "")
-
-            // "Extract to "*\"" > if multiple archives files are selected
-            // "Extract to defaultArchive\"" > if one archive is selected
-            var folderName: String = ""
-            if fileItems.count == 1 {
-                // We're deleting the path extension here twice by purpose because compound archives
-                // will be extracted twice. First decompressed, then extracted. And we need to show
-                // the correct folder name
-                //
-                // Examples:
-                // - archive.zip > archive
-                // - archive.tar.gz > archive
-                folderName = fileItems[0].deletingPathExtension().deletingPathExtension().lastPathComponent
-            } else if fileItems.count > 1 {
-                folderName = "*/"
-            }
-            macPackerSubmenu.addItem(withTitle: String(localized: "Extract to \"\(folderName)\"", comment: "Tell the user in the Finder context menu to extract the archive in the current directory. But there is a folder created based on the name of the archive where the archive is extracted to."),
-                                     action: #selector(extractToFolder(_:)),
-                                     keyEquivalent: "")
+        for entry in entries {
+            macPackerSubmenu.addItem(
+                withTitle: menuTitle(for: entry, allItems: allItems, fileItems: fileItems),
+                action: selector(for: entry),
+                keyEquivalent: ""
+            )
         }
 
-        // Compression section (7-Zip/NanaZip style, works for files and folders)
-        macPackerSubmenu.addItem(withTitle: String(localized: "Add to Archive…", comment: "Finder context menu: open a new-archive window pre-filled with the selection so name, format and compression can be picked"),
-                                 action: #selector(addToArchive(_:)),
-                                 keyEquivalent: "")
-
-        macPackerSubmenu.addItem(withTitle: String(localized: "Compress to \"\(compressedZipName(for: allItems))\"", comment: "Finder context menu: compress the selection directly to the named zip in the current directory"),
-                                 action: #selector(compressToZip(_:)),
-                                 keyEquivalent: "")
-
-        // Attach submenu
-        if menuKind == .toolbarItemMenu {
+        // The toolbar button is already labelled "MacPacker", and a flat menu
+        // (7-Zip's "cascaded context menu" turned off) splices the entries
+        // straight into Finder's own menu. Both want the bare list.
+        if menuKind == .toolbarItemMenu || !FinderMenuSettings.isCascaded() {
             return macPackerSubmenu
         }
 
+        let menu = NSMenu(title: "")
+        let macPackerItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        macPackerItem.image = menuItemImage
         menu.setSubmenu(macPackerSubmenu, for: macPackerItem)
         menu.addItem(macPackerItem)
 
         return menu
     }
 
-    /// Same naming rule as the main app's compress handler: one item → its
-    /// stem, several → the surrounding folder's name.
-    private func compressedZipName(for items: [URL]) -> String {
-        if items.count == 1, let only = items.first {
-            return only.deletingPathExtension().lastPathComponent + ".zip"
+    private func selector(for item: FinderMenuItem) -> Selector {
+        switch item {
+        case .open: #selector(openArchive(_:))
+        case .extractHere: #selector(extractHere(_:))
+        case .extractToFolder: #selector(extractToFolder(_:))
+        case .extractToChosenFolder: #selector(extractToChosenFolder(_:))
+        case .testArchive: #selector(testArchive(_:))
+        case .addToArchive: #selector(addToArchive(_:))
+        case .compressToZip: #selector(compressToZip(_:))
+        case .compressToDatedZip: #selector(compressToDatedZip(_:))
+        case .compressForWindows: #selector(compressForWindows(_:))
+        case .compressTo7z: #selector(compressTo7z(_:))
+        case .compressToChosenFile: #selector(compressToChosenFile(_:))
+        case .compressEachSeparately: #selector(compressEachSeparately(_:))
+        case .compressFolderContents: #selector(compressFolderContents(_:))
         }
-        let target = FIFinderSyncController.default().targetedURL()
-        return (target?.lastPathComponent ?? "Archive") + ".zip"
+    }
+
+    private func menuTitle(for item: FinderMenuItem, allItems: [URL], fileItems: [URL]) -> String {
+        switch item {
+        case .open:
+            let count = fileItems.count
+            return String(localized: .commonOpenArchives(count))
+
+        case .extractHere:
+            return String(localized: .commonExtractHere)
+
+        case .extractToFolder:
+            return String(localized: .commonExtractTo(FinderMenuItem.extractFolderName(for: fileItems)))
+
+        case .addToArchive:
+            return String(localized: .commonAddToArchive)
+
+        case .extractToChosenFolder:
+            return String(localized: .settingsExtractToChosenFolder)
+
+        case .testArchive:
+            return String(localized: .commonTestArchive)
+
+        case .compressToZip, .compressToDatedZip, .compressTo7z:
+            let ext = item.archiveExtension ?? "zip"
+            var name = compressedArchiveName(for: allItems, pathExtension: ext)
+            if item.isDated {
+                name = FinderMenuItem.datedName(name, extension: ext, at: Self.menuShownAt)
+            }
+            return String(localized: .commonCompressTo(name))
+
+        case .compressForWindows:
+            let name = compressedArchiveName(for: allItems, pathExtension: item.archiveExtension ?? "zip")
+            return String(localized: .commonCompressToForWindows(name))
+
+        case .compressToChosenFile:
+            return String(localized: .settingsCompressToChosenFile)
+
+        case .compressEachSeparately:
+            return String(localized: .settingsCompressEachItemSeparately)
+
+        case .compressFolderContents:
+            let folder = allItems.first?.lastPathComponent ?? ""
+            return String(localized: .commonCompressContentsTo(folder))
+        }
+    }
+
+    /// Same naming rule as `CompressDestination.name` in the app: one item →
+    /// its stem (a folder's whole name), several → the surrounding folder's name.
+    private func compressedArchiveName(for items: [URL], pathExtension: String) -> String {
+        if items.count == 1, let only = items.first {
+            let name = only.lastPathComponent
+            let values = try? only.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            let isFolder = values?.isDirectory == true && values?.isPackage != true
+            return (isFolder ? name : (name as NSString).deletingPathExtension) + "." + pathExtension
+        }
+        return (AppUrl.folder(containing: items)?.lastPathComponent ?? "Archive") + "." + pathExtension
     }
 
     
@@ -211,78 +305,116 @@ class FinderSync: FIFinderSync {
     
     // MARK: - Actions
     
-    private func communicateWithMainApp(action: String) {
+    private func communicateWithMainApp(item: FinderMenuItem) {
+        let action = item.action.rawValue
         log.notice("Finder action '\(action)' requested", context: ["scheme": appScheme])
         if appScheme.isEmpty {
             log.error("MacPackerURLScheme missing from the extension's Info.plist — cannot reach the main app")
         }
 
-        guard let items = FIFinderSyncController.default().selectedItemURLs() else {
+        guard let selection = FIFinderSyncController.default().selectedItemURLs() else {
             log.error("No items selected for action '\(action)'")
+            return
+        }
+        let items = item.items(from: selection, isDirectory: isDirectory)
+        guard let target = AppUrl.folder(containing: items) else {
+            log.error("Nothing in the selection for action '\(action)'")
             return
         }
 
         log.notice("Encoding \(items.count) item(s) for '\(action)'",
                    context: ["first": items.first?.lastPathComponent ?? "-"])
-        let paths = items.map { $0.path }.joined(separator: ",")
-        guard let encodedPaths = paths.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-            log.error("Failed to percent-encode the file paths")
-            return
-        }
-        guard let encodedTarget = FIFinderSyncController.default().targetedURL()?.path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-            log.error("Failed to encode the target url (no targetedURL?)")
-            return
-        }
-
-        var urlComponents = URLComponents(string: "\(appScheme)://\(action)")
-        let queryItems: [URLQueryItem] = [
-            URLQueryItem(name: "files", value: encodedPaths),
-            URLQueryItem(name: "target", value: encodedTarget)
-        ]
-        urlComponents?.queryItems = queryItems
-
-        guard let url = urlComponents?.url else {
+        let request = AppUrl(
+            action: item.action,
+            files: items,
+            target: target,
+            format: item.archiveExtension,
+            datedAt: item.isDated ? Self.menuShownAt : nil
+        )
+        guard let url = request.url(scheme: appScheme) else {
             log.error("Failed to build the app URL for action '\(action)'")
             return
         }
 
         log.notice("Opening main app for '\(action)'", context: ["url": url.absoluteString])
-        let opened = NSWorkspace.shared.open(url)
-        if opened {
-            log.notice("Handed '\(action)' off to the main app")
-        } else {
-            log.error("NSWorkspace could not open \(url.absoluteString) — is the '\(appScheme)' scheme registered to MacPacker?")
+        // An action that extracts or compresses leaves the user in Finder: the
+        // app starts and works behind it, and takes the focus only for what
+        // has to be answered.
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = item.action.bringsAppToFront
+        let scheme = appScheme
+        NSWorkspace.shared.open(url, configuration: configuration) { _, error in
+            if let error {
+                log.error("NSWorkspace could not open \(url.absoluteString) — is the '\(scheme)' scheme registered to MacPacker?", context: ["error": error.localizedDescription])
+            } else {
+                log.notice("Handed '\(action)' off to the main app")
+            }
         }
     }
 
     @objc func openArchive(_ sender: Any?) {
         log.notice("Finder menu: Open archive")
-        communicateWithMainApp(action: "open")
-    }
-
-    @objc func extractFiles(_ sender: Any?) {
-        communicateWithMainApp(action: "extractFiles")
-        log.debug("Extract Files…")
+        communicateWithMainApp(item: .open)
     }
 
     @objc func extractHere(_ sender: Any?) {
-        communicateWithMainApp(action: "extractHere")
         log.debug("Extract Here")
+        communicateWithMainApp(item: .extractHere)
     }
 
     @objc func extractToFolder(_ sender: Any?) {
-        communicateWithMainApp(action: "extractToFolder")
         log.debug("Extract to “%FOLDER%/”")
+        communicateWithMainApp(item: .extractToFolder)
     }
 
     @objc func addToArchive(_ sender: Any?) {
         log.notice("Finder menu: Add to Archive…")
-        communicateWithMainApp(action: "addToArchive")
+        communicateWithMainApp(item: .addToArchive)
     }
 
     @objc func compressToZip(_ sender: Any?) {
         log.notice("Finder menu: Compress to zip")
-        communicateWithMainApp(action: "compress")
+        communicateWithMainApp(item: .compressToZip)
+    }
+
+    @objc func compressTo7z(_ sender: Any?) {
+        log.notice("Finder menu: Compress to 7z")
+        communicateWithMainApp(item: .compressTo7z)
+    }
+
+    @objc func compressToChosenFile(_ sender: Any?) {
+        log.notice("Finder menu: Compress To…")
+        communicateWithMainApp(item: .compressToChosenFile)
+    }
+
+    @objc func extractToChosenFolder(_ sender: Any?) {
+        log.notice("Finder menu: Extract to…")
+        communicateWithMainApp(item: .extractToChosenFolder)
+    }
+
+    @objc func testArchive(_ sender: Any?) {
+        log.notice("Finder menu: Test Archive")
+        communicateWithMainApp(item: .testArchive)
+    }
+
+    @objc func compressToDatedZip(_ sender: Any?) {
+        log.notice("Finder menu: Compress to dated zip")
+        communicateWithMainApp(item: .compressToDatedZip)
+    }
+
+    @objc func compressForWindows(_ sender: Any?) {
+        log.notice("Finder menu: Compress for Windows")
+        communicateWithMainApp(item: .compressForWindows)
+    }
+
+    @objc func compressEachSeparately(_ sender: Any?) {
+        log.notice("Finder menu: Compress each item separately")
+        communicateWithMainApp(item: .compressEachSeparately)
+    }
+
+    @objc func compressFolderContents(_ sender: Any?) {
+        log.notice("Finder menu: Compress folder contents")
+        communicateWithMainApp(item: .compressFolderContents)
     }
 
 }

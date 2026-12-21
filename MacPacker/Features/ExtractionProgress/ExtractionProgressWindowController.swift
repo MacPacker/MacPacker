@@ -13,12 +13,13 @@ import tb
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "extraction")
 
-/// Owns the extraction progress window. It observes the shared
+/// Owns the progress window. It observes the shared
 /// `ExtractionProgressCenter` and
 /// - shows itself as soon as a job is running (also for window-less flows
-///   like the Finder extension's "Extract here"),
+///   like the Finder extension's "Extract here" and "Compress to …"),
 /// - closes itself shortly after all jobs finished successfully,
-/// - stays open when a job failed so the error remains visible.
+/// - stays open when a job failed so the error remains visible, and after a
+///   test, whose verdict is what it was run for.
 @MainActor
 final class ExtractionProgressWindowController: NSWindowController, NSWindowDelegate {
     private let center: ExtractionProgressCenter
@@ -48,8 +49,9 @@ final class ExtractionProgressWindowController: NSWindowController, NSWindowDele
         let window = NSWindow(contentViewController: hosting)
         // accessibility/Mission-Control name only — the visible title bar is
         // compact: traffic lights, no text
-        window.title = String(localized: "Extracting", comment: "Title of the extraction progress window.")
+        window.title = String(localized: .commonExtracting)
         window.titleVisibility = .hidden
+        window.setAccessibilityIdentifier(AccessibilityIdentifier.progressWindow)
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         // provisional size until the first measurement lands (before the
@@ -103,6 +105,16 @@ final class ExtractionProgressWindowController: NSWindowController, NSWindowDele
 
 
         if hasActive {
+            // Named after what is running. The title bar shows no text; VoiceOver
+            // and Mission Control read it.
+            let title = switch center.runningKind {
+            case .compression: String(localized: .commonCompressing)
+            case .test: String(localized: .commonTesting)
+            case .extraction, nil: String(localized: .commonExtracting)
+            }
+            if window?.title != title {
+                window?.title = title
+            }
             scheduledClose?.cancel()
             scheduledClose = nil
             scheduleShowIfNeeded()
@@ -115,15 +127,11 @@ final class ExtractionProgressWindowController: NSWindowController, NSWindowDele
         // list may also be empty after clearFinished
         guard !jobs.isEmpty else { return }
 
-        let anyFailed = jobs.contains {
-            if case .failed = $0.state { return true }
-            return false
-        }
-        if anyFailed {
-            // an error must be seen — show even if the job died before the
-            // show delay, and never auto-close
+        if jobs.contains(where: \.hasOutcomeToShow) {
+            // an error must be seen, and so must a test's verdict — show even
+            // if the job ended before the show delay, and never auto-close
             if window?.isVisible != true {
-                presentWindow(reason: "failure")
+                presentWindow(reason: "outcome")
             }
             return
         }
@@ -163,8 +171,13 @@ final class ExtractionProgressWindowController: NSWindowController, NSWindowDele
 
     private func presentWindow(reason: String) {
         log.notice("Extraction progress window shown", context: ["reason": reason, "jobs": "\(center.jobs.count)"])
-        showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // In front, where it is seen, but the focus stays where the user is:
+        // a Finder action runs while they go on working in Finder.
+        if NSApp.isActive {
+            showWindow(nil)
+        } else {
+            window?.orderFrontRegardless()
+        }
     }
 
     func windowWillClose(_ notification: Notification) {

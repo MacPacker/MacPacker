@@ -8,10 +8,8 @@
 import Foundation
 import tb
 
-/// The loader only ever reported through `yield(.processing(...))`, which lands
-/// in the UI status text and nowhere else — so a failed open left no trace of
-/// which type was detected or which engine ran. That is the first thing anyone
-/// needs from a bug report, hence a real logger.
+/// Loader diagnostics are logged independently of the semantic processing
+/// activities forwarded to the UI.
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "loader")
 
 struct ArchiveLoaderLoadResult: Sendable {
@@ -25,6 +23,8 @@ struct ArchiveLoaderLoadResult: Sendable {
     let hasTree: Bool
     /// True when at least one entry in the archive is encrypted.
     let isEncrypted: Bool
+    /// What the names were read in, for an archive that does not say itself.
+    let nameEncoding: ArchiveNameEncoding?
     /// The engine that actually read the archive. Differs from the configured
     /// one when the loader had to fall back; the caller pins it so extraction
     /// uses the same engine.
@@ -50,7 +50,9 @@ final actor ArchiveLoader {
 
     private var entries: [UUID: ArchiveItem] = [:]
     private var engine: (any ArchiveEngine)?
-    
+    /// Where a compound is decompressed to, from the moment it is made.
+    private var compoundTempUrl: URL?
+
     // status passthrough from the engine to the UI
     private var statusContinuation: AsyncStream<EngineStatus>.Continuation?
     private lazy var status: AsyncStream<EngineStatus> = {
@@ -112,27 +114,25 @@ final actor ArchiveLoader {
     /// archive type, select the proper engine and then load all info like type info, entries,  ... . The hiarchy is built in a separate step.
     /// - Parameter url: The url to open
     public func loadEntries(url: URL) async throws -> ArchiveLoaderLoadResult {
+        do {
+            return try await load(url: url)
+        } catch {
+            // The state learns of the tar's folder from a finished load only,
+            // so one that failed or was stopped would leave it behind.
+            if let compoundTempUrl { await CacheCleaner().remove([compoundTempUrl]) }
+            throw error
+        }
+    }
+
+    private func load(url: URL) async throws -> ArchiveLoaderLoadResult {
         // in case this is a compount `archiveUrl` will hold the extracted url
         var archiveUrl: URL? = url
         // for a split, the resolved first volume (adopted as the window identity)
         var firstVolumeURL: URL? = nil
-        var compoundTempUrl: URL? = nil
-        
-        guard let detectorResult = archiveTypeDetector.detect(for: url, considerComposition: true) else {
-            log.notice("No archive type detected", context: [
-                "file": url.lastPathComponent,
-                "ext": url.pathExtension
-            ])
-            throw ArchiveError.invalidArchive(
-                "\(url.lastPathComponent) is not a recognised archive type.")
-        }
-        log.info("Archive type detected", context: [
-            "file": url.lastPathComponent,
-            "type": detectorResult.type.id,
-            "composition": detectorResult.composition?.id ?? "none",
-            "split": detectorResult.split == nil ? "no" : "yes"
-        ])
-        
+        compoundTempUrl = nil
+
+        let detectorResult = try detect(url)
+
         if let compound = detectorResult.composition {
             // this is a compound, in which case we decompress first,
             // then check the actual archive later
@@ -141,7 +141,10 @@ final actor ArchiveLoader {
                 throw ArchiveError.extractionFailed("Could not find engine for detected archive type")
             }
             self.engine = engine
-            yield(.processing(progress: nil, message: "engine loaded: \(String(describing: type(of: engine)))"))
+            yield(.processing(
+                progress: nil,
+                activity: .engineLoaded(name: String(describing: type(of: engine)), typeID: nil)
+            ))
             
             // build the status stream to forward the engine status to the UI
             let forwardTaskCompound = forwardStatus(from: engine)
@@ -152,7 +155,7 @@ final actor ArchiveLoader {
                 throw ArchiveError.extractionFailed("Could not create temporary directory")
             }
             compoundTempUrl = temp.url
-            yield(.processing(progress: nil, message: "temp dir created: \(temp.url)"))
+            yield(.processing(progress: nil, activity: .temporaryDirectoryCreated(temp.url)))
             
             let loaderResult = try await Sandbox.access(url: url) {
                 try await engine.loadArchive(
@@ -161,13 +164,13 @@ final actor ArchiveLoader {
                 )
             }
             let entries = loaderResult.items
-            yield(.processing(progress: nil, message: "entries found: \(entries.count)"))
+            yield(.processing(progress: nil, activity: .entriesFound(entries.count)))
             
             guard entries.count > 0 else {
                 throw ArchiveError.extractionFailed("Extraction of \(url.lastPathComponent) resulted in no files")
             }
             
-            archiveUrl = try await Sandbox.access(url: url) {
+            let extractedArchiveURL = try await Sandbox.access(url: url) {
                 try await engine.extract(
                     item: entries.first!.value,
                     from: url,
@@ -175,35 +178,39 @@ final actor ArchiveLoader {
                     passwordResolver: passwordResolver
                 )
             }
-            yield(.processing(progress: nil, message: "entry extracted: \(String(describing: archiveUrl))"))
+            archiveUrl = extractedArchiveURL
+            log.notice("Compound unpacked", context: [
+                "file": url.lastPathComponent,
+                "inner": extractedArchiveURL.lastPathComponent
+            ])
+            yield(.processing(progress: nil, activity: .entryExtracted(extractedArchiveURL)))
         } else if let split = detectorResult.split {
             // A split archive — same shape as the compound step: reduce any volume to
-            // the real archive (its first segment). First the selected engine must be
-            // able to read split volumes, and we must hold folder access for the
-            // siblings — requested through the app via the resolver, exactly like a
-            // password. The read itself is wrapped in `Sandbox.access`.
+            // the real archive (its first segment). The read itself is wrapped in
+            // `Sandbox.access`.
             guard engineDeclares("splitVolumes", for: detectorResult.type) else {
                 throw ArchiveError.invalidArchive("The engine selected for \(detectorResult.type.name) can't read split archives. Switch to 7-Zip in Settings.")
             }
-            let firstVolume = SplitVolumeResolver.firstVolume(for: url, split: split)
-            guard await folderAccessResolver(firstVolume) else {
-                throw ArchiveError.invalidArchive("Access to the folder of \(firstVolume.lastPathComponent) was declined; the other volumes can't be read.")
-            }
+            let firstVolume = try await firstVolume(of: url, split: split)
             archiveUrl = firstVolume
             firstVolumeURL = firstVolume
-            yield(.processing(progress: nil, message: "split first volume: \(firstVolume.lastPathComponent)"))
+            log.notice("Split read from its first volume", context: [
+                "file": url.lastPathComponent,
+                "firstVolume": firstVolume.lastPathComponent
+            ])
+            yield(.processing(progress: nil, activity: .splitFirstVolume(firstVolume.lastPathComponent)))
         }
 
         guard let archiveUrl else {
-            yield(.processing(progress: nil, message: "archiveUrl lost: \(detectorResult.type.id)"))
+            yield(.processing(progress: nil, activity: .archiveURLLost(typeID: detectorResult.type.id)))
             throw ArchiveError.invalidArchive("Somehow we lost the archiveUrl while decompressing")
         }
         
         // This is either the original archive, or the extracted archive from the
         // compound
-        yield(.processing(progress: nil, message: "loading engine for: \(detectorResult.type.id)"))
+        yield(.processing(progress: nil, activity: .loadingEngine(typeID: detectorResult.type.id)))
         guard let engine = archiveEngineSelector.engine(for: detectorResult.type.id) else {
-            yield(.processing(progress: nil, message: "invalid archive type: \(detectorResult.type.id)"))
+            yield(.processing(progress: nil, activity: .invalidArchiveType(typeID: detectorResult.type.id)))
             log.error("No engine for archive type", context: ["type": detectorResult.type.id])
             throw ArchiveError.invalidArchive(
                 "No engine is configured for \(detectorResult.type.name).")
@@ -211,26 +218,43 @@ final actor ArchiveLoader {
         self.engine = engine
         // Which engine actually ran is the single most useful fact when an open
         // fails — the same archive behaves differently on 7-Zip and XAD.
-        log.info("Engine selected", context: [
+        log.notice("Engine selected", context: [
             "file": url.lastPathComponent,
             "type": detectorResult.type.id,
             "engine": archiveEngineSelector.engineType(for: detectorResult.type.id)?.configId ?? "unknown"
         ])
-        yield(.processing(progress: nil, message: "engine loaded: \(String(describing: type(of: engine))), for: \(detectorResult.type.id)"))
+        yield(.processing(
+            progress: nil,
+            activity: .engineLoaded(name: String(describing: type(of: engine)), typeID: detectorResult.type.id)
+        ))
         
         // build the status stream to forward the engine status to the UI
         let forwardTask = forwardStatus(from: engine)
         defer { forwardTask.cancel() }
         
         // set the entries
+        let listingStart = Date()
         let (engineLoadResult, usedEngine) = try await loadArchiveWithFallback(
             url: archiveUrl,
             type: detectorResult.type,
             selected: engine
         )
+        log.notice("Entries listed", context: [
+            "file": url.lastPathComponent,
+            "engine": usedEngine?.configId ?? "unknown",
+            "entries": "\(engineLoadResult.items.count)",
+            "encrypted": "\(engineLoadResult.isEncrypted)",
+            "seconds": String(format: "%.3f", Date().timeIntervalSince(listingStart))
+        ])
         self.entries = engineLoadResult.items
-        yield(.processing(progress: nil, message: "entries found: \(self.entries.count)"))
-        
+        yield(.processing(progress: nil, activity: .entriesFound(self.entries.count)))
+        if let nameEncoding = engineLoadResult.nameEncoding {
+            log.info("Names read in an encoding the archive does not declare", context: [
+                "file": url.lastPathComponent,
+                "encoding": nameEncoding.rawValue
+            ])
+        }
+
         // build the hierarchy
         let root = ArchiveItem(name: url.lastPathComponent, type: .root)
         root.set(url: archiveUrl, typeId: detectorResult.type.id)
@@ -255,12 +279,78 @@ final actor ArchiveLoader {
             uncompressedSize: engineLoadResult.uncompressedSize,
             hasTree: engineLoadResult.hasTree,
             isEncrypted: engineLoadResult.isEncrypted,
+            nameEncoding: engineLoadResult.nameEncoding,
             engineType: usedEngine,
             firstVolumeURL: firstVolumeURL
         )
         return result
     }
     
+    /// Tests the archive at `url` without listing it: every entry is decoded and
+    /// checked against its checksum, and nothing is written. It runs on the
+    /// engine the catalog says can test the format, whichever engine opens it,
+    /// and gets the file as it is, a split as its first volume, and a compound
+    /// as the compressed file around the archive, which holds all of it.
+    public func test(url: URL, onProgress: ArchiveExtractionProgress?) async throws -> ArchiveTestResult {
+        let detected = try detect(url)
+        let type = detected.composition?.components.last.flatMap { archiveTypeDetector.type(for: $0) } ?? detected.type
+        guard let testing = type.engines.first(where: \.canTest),
+              let tester = ArchiveEngineType(configId: testing.id),
+              // the volumes are read by the engine that tests, not the one picked to open the format
+              detected.split == nil || testing.capabilities.contains("splitVolumes") else {
+            log.notice("No engine can test the format", context: ["file": url.lastPathComponent, "type": type.id])
+            throw ArchiveError.testUnsupported
+        }
+        var file = url
+        if let split = detected.split {
+            file = try await firstVolume(of: url, split: split)
+        }
+        let engine = archiveEngineSelector.engine(for: tester)
+        log.info("Testing archive", context: [
+            "file": url.lastPathComponent,
+            "type": type.id,
+            "engine": tester.configId
+        ])
+        return try await Sandbox.access(url: file) {
+            try await engine.test(file, passwordResolver: passwordResolver, onProgress: onProgress)
+        }
+    }
+
+    /// What the archive at `url` is.
+    private func detect(_ url: URL) throws -> DetectionResult {
+        // Before detection or any engine: gone is the same answer for all of
+        // them, and a recent archive outlives its file.
+        guard Sandbox.accessSync(url: url, perform: { FileManager.default.fileExists(atPath: url.path) }) else {
+            throw ArchiveError.loadFailed("\(url.lastPathComponent) no longer exists.")
+        }
+        guard let detectorResult = archiveTypeDetector.detect(for: url, considerComposition: true) else {
+            log.notice("No archive type detected", context: [
+                "file": url.lastPathComponent,
+                "ext": url.pathExtension
+            ])
+            throw ArchiveError.invalidArchive(
+                "\(url.lastPathComponent) is not a recognised archive type.")
+        }
+        log.notice("Archive type detected", context: [
+            "file": url.lastPathComponent,
+            "type": detectorResult.type.id,
+            "composition": detectorResult.composition?.id ?? "none",
+            "split": detectorResult.split == nil ? "no" : "yes"
+        ])
+        return detectorResult
+    }
+
+    /// The first volume of the split archive `url` is a part of. The folder
+    /// holding the volumes has to be readable: access to it is asked for through
+    /// the app, exactly like a password.
+    private func firstVolume(of url: URL, split: SplitTypeDto) async throws -> URL {
+        let firstVolume = SplitVolumeResolver.firstVolume(for: url, split: split)
+        guard await folderAccessResolver(firstVolume) else {
+            throw ArchiveError.invalidArchive("Access to the folder of \(firstVolume.lastPathComponent) was declined; the other volumes can't be read.")
+        }
+        return firstVolume
+    }
+
     /// Reads the archive with the configured engine, falling back to the other
     /// engines the catalog lists for the format if that one simply cannot open
     /// it.
@@ -335,12 +425,12 @@ final actor ArchiveLoader {
     /// - Returns: tree of items
     func buildTree(at root: ArchiveItem) -> ArchiveLoaderBuildTreeResult {
 
+        // "./a" is "a", as it is to the bridge when extracting: a tar of "."
+        // (`tar -C dir .`, the data.tar of every deb) stores every entry so. And
+        // "../a" is "a" too: the bridge drops the way up, so that is where it
+        // lands, and shown as a folder ".." is a hidden row with all of it inside.
         func normalizePath(_ vp: String) -> String {
-            var p = vp
-            if p.hasSuffix("/") { p = String(p.dropLast()) }
-            if p.isEmpty { return "/" }
-            if !p.hasPrefix("/") { p = "/" + p }
-            return p
+            "/" + vp.split(separator: "/").filter { $0 != "." && $0 != ".." }.joined(separator: "/")
         }
 
         func parentPath(of vp: String) -> String {
@@ -350,6 +440,15 @@ final actor ArchiveLoader {
                 return String(normalized[..<lastSlash])
             }
             return "/"
+        }
+
+        // The "./" such a tar starts with is the archive itself, not a folder in it.
+        // A "sub/../" is no folder either: taken for `sub`, it would be that folder
+        // with ".." for a name, a hidden row with all of it inside.
+        entries = entries.filter { entry in
+            guard entry.value.type == .directory, let path = entry.value.virtualPath else { return true }
+            let last = path.split(separator: "/").last
+            return normalizePath(path) != "/" && last != "." && last != ".."
         }
 
         var dirByPath: [String: ArchiveItem] = ["/": root]
@@ -382,9 +481,11 @@ final actor ArchiveLoader {
                     }
                     parent = cached
                 } else {
-                    // Create virtual intermediate
+                    // Create virtual intermediate. It has no entry, but it has a
+                    // path: what is added inside it is saved under that path,
+                    // not at the top level (#251 G8).
                     let n = ArchiveItem(
-                        name: name, virtualPath: nil,
+                        name: name, virtualPath: String(nextPath.dropFirst()),
                         type: .virtual, parent: parent.id
                     )
                     parent.addChild(n.id)
@@ -398,7 +499,7 @@ final actor ArchiveLoader {
         }
 
         // ── Pass 2: link every entry to its parent ──
-        yield(.processing(progress: nil, message: "building tree..."))
+        yield(.processing(progress: nil, activity: .buildingTree))
 
         var i = 0
         let total = entries.count
@@ -419,7 +520,7 @@ final actor ArchiveLoader {
             if i % 1000 == 0 {
                 yield(.processing(
                     progress: Double(i) / Double(total) * 100,
-                    message: "building tree..."
+                    activity: .buildingTree
                 ))
             }
             i += 1

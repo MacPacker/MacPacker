@@ -11,41 +11,62 @@ import SwiftUI
 
 struct GeneralSettingsView: View {
     @AppStorage(Keys.settingBreadcrumbPosition) var breadcrumbPosition: BreadcrumbPosition = .bottom
-    @AppStorage(Keys.showColumnCompressedSize) var showCompressedSize: Bool = true
-    @AppStorage(Keys.showColumnUncompressedSize) var showUncompressedSize: Bool = true
-    @AppStorage(Keys.showColumnModificationDate) var showModificationDate: Bool = true
-    @AppStorage(Keys.showColumnPosixPermissions) var showPermissions: Bool = false
+    @AppStorage(Keys.showColumnCompressedSize, store: .macPackerShared) var showCompressedSize: Bool = true
+    @AppStorage(Keys.showColumnUncompressedSize, store: .macPackerShared) var showUncompressedSize: Bool = true
+    @AppStorage(Keys.showColumnModificationDate, store: .macPackerShared) var showModificationDate: Bool = true
+    @AppStorage(Keys.showColumnPosixPermissions, store: .macPackerShared) var showPermissions: Bool = false
+    @AppStorage(Keys.showHiddenFiles, store: .macPackerShared) var showHiddenFiles: Bool = false
     @AppStorage(Keys.quitOnLastWindowClosed) var quitOnLastWindowClosed: Bool = false
-    
+    @AppStorage(Keys.showMenuBarItem) var showMenuBarItem: Bool = false
+    @AppStorage(Keys.rememberRecentArchives) var rememberRecentArchives: Bool = true
+    @AppStorage(Keys.smartExtraction, store: .macPackerShared) var smartExtraction: Bool = true
+    @AppStorage(Keys.extractOnOpen) var extractOnOpen: Bool = false
+    @AppStorage(Keys.excludeMacData) var excludeMacData: Bool = false
+
     var body: some View {
         VStack(spacing: 8) {
             HStack(alignment: .top) {
-                Text("Columns:", comment: "Let's the user choose to show or hide columns in the archive window")
+                Text(.settingsColumns)
                     .frame(width: 200, alignment: .trailing)
                 
                 VStack(alignment: .leading) {
                     Toggle(isOn: $showCompressedSize) {
-                        Text("Packed Size", comment: "Column that shows the packed size of the archive files")
+                        Text(.columnPackedSize)
                     }
                     Toggle(isOn: $showUncompressedSize) {
-                        Text("Size", comment: "Column that shows the unpacked size of the archive files")
+                        Text(.columnSize)
                     }
                     Toggle(isOn: $showModificationDate) {
-                        Text("Date Modified", comment: "Column that shows the date the file was modified")
+                        Text(.columnDateModified)
                     }
                     Toggle(isOn: $showPermissions) {
-                        Text("Permissions", comment: "Column that shows the file permissions")
+                        Text(.columnPermissions)
                     }
                 }
                 .padding(.leading, 8)
                 .toggleStyle(.checkbox)
                 .frame(width: 240, alignment: .leading)
             }
-            
+
+            HStack(alignment: .top) {
+                Text(.settingsShowHiddenFiles)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack {
+                    Toggle(isOn: $showHiddenFiles) {
+                        Text(.settingsShowHiddenFiles)
+                    }
+                    .labelsHidden()
+                    .accessibilityIdentifier(AccessibilityIdentifier.showHiddenFilesSetting)
+                }
+                .padding(.leading, 8)
+                .frame(width: 240, alignment: .leading)
+            }
+
             Divider()
             
             HStack(alignment: .top) {
-                Text("Breadcrumb position:", comment: "Allows the user to change the breadcrumb position to either top or bottom of the archive window")
+                Text(.settingsBreadcrumbPosition)
                     .frame(width: 200, alignment: .trailing)
                 
                 HStack {
@@ -60,7 +81,7 @@ struct GeneralSettingsView: View {
             }
             
             HStack(alignment: .top) {
-                Text("Quit on last window closed:", comment: "Quit the app when the last archive window is closed")
+                Text(.settingsQuitOnLastWindowClosed)
                     .frame(width: 200, alignment: .trailing)
                 
                 HStack {
@@ -69,8 +90,86 @@ struct GeneralSettingsView: View {
                 .padding(.leading, 8)
                 .frame(width: 240, alignment: .leading)
             }
+
+            HStack(alignment: .top) {
+                Text(.settingsShowInMenuBar)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack {
+                    Toggle(isOn: $showMenuBarItem) {}
+                }
+                .padding(.leading, 8)
+                .frame(width: 240, alignment: .leading)
+            }
+
+            HStack(alignment: .top) {
+                Text(.settingsRememberRecentArchives)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack {
+                    Toggle(isOn: $rememberRecentArchives) {}
+                }
+                .padding(.leading, 8)
+                .frame(width: 240, alignment: .leading)
+            }
+
+            Divider()
+
+            HStack(alignment: .top) {
+                Text(.settingsSmartExtraction)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack {
+                    Toggle(isOn: $smartExtraction) {}
+                }
+                .padding(.leading, 8)
+                .frame(width: 240, alignment: .leading)
+            }
+
+            HStack(alignment: .top) {
+                Text(.settingsExtractOnOpen)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack {
+                    Toggle(isOn: $extractOnOpen) {}
+                }
+                .padding(.leading, 8)
+                .frame(width: 240, alignment: .leading)
+            }
+
+            Divider()
+
+            HStack(alignment: .top) {
+                Text(.archiveSaveExcludeMacData)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack(spacing: 6) {
+                    Toggle(isOn: $excludeMacData) {}
+                        .accessibilityIdentifier("settings.excludeMacData")
+                    MacDataInfoButton()
+                }
+                .padding(.leading, 8)
+                .frame(width: 240, alignment: .leading)
+            }
+
+            Divider()
+
+            HStack(alignment: .top) {
+                Text(.settingsEditFilesWith)
+                    .frame(width: 200, alignment: .trailing)
+
+                HStack {
+                    TextEditorPicker()
+                }
+                .frame(width: 240, alignment: .leading)
+            }
         }
         .padding()
+        // Turning it off is a privacy switch, so what was collected goes with it —
+        // the start page's "Clear" is out of reach once the section is hidden.
+        .onChange(of: rememberRecentArchives) { _, isOn in
+            if !isOn { RecentArchives.clear() }
+        }
     }
     
     /// Returns the localized label for a breadcrumb position in the settings picker.
@@ -78,11 +177,11 @@ struct GeneralSettingsView: View {
     private func breadcrumbPositionLabel(_ position: BreadcrumbPosition) -> some View {
         switch position {
         case .top:
-            Text("Top", comment: "Breadcrumb position at the top of the archive window")
+            Text(.commonTop)
         case .bottom:
-            Text("Bottom", comment: "Breadcrumb position at the bottom of the archive window")
+            Text(.commonBottom)
         case .none:
-            Text("None", comment: "Hide the breadcrumb in the archive window")
+            Text(.commonNone)
         }
     }
 }

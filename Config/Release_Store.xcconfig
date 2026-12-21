@@ -1,5 +1,11 @@
 #include "Version.xcconfig"
 
+// The App Store build keeps the file name MacPackerStore.app: a renamed bundle
+// would stay installed beside the new one on update (#258). The name macOS
+// shows comes from MacPacker/en.lproj/InfoPlist.strings, which it uses only
+// while this name matches the file name.
+INFOPLIST_KEY_CFBundleDisplayName = $(PRODUCT_NAME)
+
 // Custom app URL scheme, injected into the Info.plists via $(APP_URL_SCHEME).
 APP_URL_SCHEME = app.macpacker
 
@@ -15,3 +21,8 @@ PROVISIONING_PROFILE_SPECIFIER = $(STORE_PROFILE_FOR_$(PRODUCT_BUNDLE_IDENTIFIER
 STORE_PROFILE_FOR_com_sarensx_MacPacker                    = MacPackerStore
 STORE_PROFILE_FOR_com_sarensx_MacPacker_FinderExtension    = MacPackerStoreFinder
 STORE_PROFILE_FOR_com_sarensx_MacPacker_QuickLookExtension = MacPackerStoreQuickLook
+
+// App group that holds the engine settings, so the QuickLook extension reads
+// the picks the app writes (each has its own sandbox container otherwise).
+// Injected into the entitlements and into Info.plist as MPAppGroupIdentifier.
+APP_GROUP_ID = group.app.macpacker

@@ -17,9 +17,7 @@ struct AboutSettingsView: View {
     var body: some View {
         VStack(alignment: .leading) {
             HStack(alignment: .top) {
-                if let nsImage = NSImage(named: "AppIcon") {
-                    Image(nsImage: nsImage)
-                }
+                Image(nsImage: .appIcon(size: 128))
                 
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading) {
@@ -42,7 +40,7 @@ struct AboutSettingsView: View {
                         Button {
                             openURL(Constants.changelogURL)
                         } label: {
-                            Text("What's New")
+                            Text(.commonWhatsNew)
                         }
                     }
                     
@@ -58,11 +56,11 @@ struct AboutSettingsView: View {
                                 }
                             }
                         )) {
-                            Text("Automatically check for updates", comment: "Toggle to enable or disable the automatic check for updates")
+                            Text(.settingsAutomaticallyCheckForUpdates)
                         }
                         .toggleStyle(.checkbox)
                         
-                        Toggle("Include Beta updates", isOn: $updateBetaChannelOn)
+                        Toggle(.settingsIncludeBetaUpdates, isOn: $updateBetaChannelOn)
                         .toggleStyle(.checkbox)
                         .padding(.leading, 20)
                         .disabled(checkForUpdates == .manually)
@@ -72,35 +70,13 @@ struct AboutSettingsView: View {
                     Text(verbatim: "© 2023-2026 Stephan Arenswald")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("Licensed under the GNU General Public License v3.0 (GPL-3.0-or-later). This is free software: you can redistribute it and/or modify it under the terms of the GPL.", comment: "License notice shown in the About settings.")
+                    Text(verbatim: "Licensed under the GNU General Public License v3.0 (GPL-3.0-or-later). This is free software: you can redistribute it and/or modify it under the terms of the GPL.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("No warranty. See LICENSE for details.", comment: "Warranty disclaimer shown in the About settings.")
+                    Text(verbatim: "No warranty. See LICENSE for details.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    
-                    #if !STORE
-                    Text("Support the development...", comment: "Hint to the user to support the app's development via some donation")
-                        .fontWeight(.semibold)
-                        .padding(.top, 14)
-                    HStack {
-                        Image("BuyMeCoffee")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: 32)
-                            .onTapGesture {
-                                openURL(URL(string: "https://www.buymeacoffee.com/sarensw")!)
-                            }
-                        Image("Paypal")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: 32)
-                            .onTapGesture {
-                                openURL(URL(string: "https://www.paypal.com/donate/?hosted_button_id=KM8GA7MJMYNQN")!)
-                            }
-                    }
-                    #endif
                 }
                 .padding(.leading, 24)
             }
@@ -115,7 +91,7 @@ struct AboutSettingsView: View {
                 Button {
                     AckWindowController().show()
                 } label: {
-                    Text("Acknowledgements")
+                    Text(.commonAcknowledgements)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -125,7 +101,7 @@ struct AboutSettingsView: View {
                 Button {
                     openURL(Constants.privacyURL)
                 } label: {
-                    Text("Privacy", comment: "Button that opens the privacy policy")
+                    Text(.commonPrivacy)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -135,7 +111,7 @@ struct AboutSettingsView: View {
                 Button {
                     openURL(Constants.termsURL)
                 } label: {
-                    Text("Terms", comment: "Button that opens the terms of service")
+                    Text(.commonTerms)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -145,7 +121,7 @@ struct AboutSettingsView: View {
                 Button {
                     openURL(Constants.imprintURL)
                 } label: {
-                    Text("Imprint", comment: "Button that opens the imprint")
+                    Text(.commonImprint)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -156,13 +132,13 @@ struct AboutSettingsView: View {
                 Button {
                     openURL(Constants.homepageURL)
                 } label: {
-                    Text("Visit Website")
+                    Text(.commonWebsite)
                 }
                 
                 Button {
                     openURL(URL(string: "mailto:\(Constants.supportMail)")!)
                 } label: {
-                    Text("Contact Us")
+                    Text(.contact)
                 }
             }
             .padding(.horizontal, 16)

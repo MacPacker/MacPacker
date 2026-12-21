@@ -7,6 +7,7 @@
 
 import Testing
 import Foundation
+import Combine
 @testable import Core
 
 extension AllCoreTests {
@@ -201,6 +202,74 @@ extension AllCoreTests {
             #expect(center.jobs[1].estimatedSecondsRemaining == nil)
         }
 
+        /// Finder's "Extract Here" on several archives opens each one before
+        /// its job starts. No job is running then, and the action is not done:
+        /// with the progress window as its last window, the app quit when that
+        /// closed between two archives and left the rest unextracted (#279).
+        @Test func anActionIsUnderWayBetweenItsJobs() async {
+            let center = ExtractionProgressCenter()
+            var underWayBetweenJobs = false
+
+            await center.run {
+                let first = center.begin(archiveName: "a.zip", destination: nil, itemCount: 1, totalBytes: nil)
+                center.finish(first, .done)
+                // the second archive is being opened: no job yet
+                #expect(!center.hasActiveJobs)
+                underWayBetweenJobs = center.isRunningAction
+            }
+
+            #expect(underWayBetweenJobs)
+            #expect(!center.isRunningAction)
+        }
+
+        /// Two actions at once, each from its own Finder menu click: the first
+        /// to end does not end the other.
+        @Test func anActionStaysUnderWayWhenAnotherEnds() async {
+            let center = ExtractionProgressCenter()
+            var underWayAfterTheInnerOneEnded = false
+
+            await center.run {
+                await center.run {}
+                underWayAfterTheInnerOneEnded = center.isRunningAction
+            }
+
+            #expect(underWayAfterTheInnerOneEnded)
+            #expect(!center.isRunningAction)
+        }
+
+        /// A failed job stays listed until the window that shows it closes, and
+        /// so does a test that ran to the end, whatever it found: its verdict is
+        /// what it was run for. The app must not quit under either: nobody would
+        /// learn how it ended.
+        @Test func anOutcomeCountsUntilItIsCleared() {
+            let center = ExtractionProgressCenter()
+            let done = center.begin(archiveName: "a.zip", destination: nil, itemCount: 1, totalBytes: nil)
+            center.finish(done, .done)
+            let cancelled = center.begin(archiveName: "b.zip", destination: nil, itemCount: 1, totalBytes: nil)
+            center.finish(cancelled, .cancelled)
+            let cancelledTest = center.begin(kind: .test, archiveName: "c.zip", destination: nil, itemCount: 0, totalBytes: nil)
+            center.finish(cancelledTest, .cancelled)
+            #expect(!center.hasOutcomesToShow)
+
+            let failed = center.begin(archiveName: "d.zip", destination: nil, itemCount: 1, totalBytes: nil)
+            center.finish(failed, .failed("disk full"))
+            #expect(center.hasOutcomesToShow)
+
+            center.clearFinished()
+            #expect(!center.hasOutcomesToShow)
+
+            let tested = center.begin(kind: .test, archiveName: "e.zip", destination: nil, itemCount: 0, totalBytes: nil)
+            center.finish(tested, testedAs: ArchiveTestResult(damagedEntries: []))
+            #expect(center.jobs.first?.state == .done)
+            #expect(center.hasOutcomesToShow)
+
+            center.clearFinished()
+            let damaged = center.begin(kind: .test, archiveName: "f.zip", destination: nil, itemCount: 0, totalBytes: nil)
+            center.finish(damaged, testedAs: ArchiveTestResult(damagedEntries: ["a.txt"]))
+            #expect(center.jobs.first?.state == .failed("Damaged: a.txt"))
+            #expect(center.hasOutcomesToShow)
+        }
+
         @Test func clearFinishedKeepsRunningJobs() {
             let center = ExtractionProgressCenter()
             let done = center.begin(archiveName: "a.zip", destination: nil, itemCount: 1, totalBytes: nil)
@@ -216,6 +285,7 @@ extension AllCoreTests {
 
     // MARK: - Engine progress (7zip bridge callback)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     struct EngineProgressTests {
 
         private final class ProgressCollector: @unchecked Sendable {
@@ -240,7 +310,7 @@ extension AllCoreTests {
 
         @Test func sevenZipExtractReportsByteProgress() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file }
@@ -272,7 +342,7 @@ extension AllCoreTests {
 
         @Test func xadExtractReportsByteProgress() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file && $0.uncompressedSize > 0 }
@@ -302,7 +372,7 @@ extension AllCoreTests {
 
         @Test func xadAbortFromProgressCancelsExtraction() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file && $0.uncompressedSize > 0 }
@@ -323,7 +393,7 @@ extension AllCoreTests {
 
         @Test func abortFromProgressCancelsExtraction() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file }
@@ -345,11 +415,12 @@ extension AllCoreTests {
 
     // MARK: - ArchiveState extraction reports jobs
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateExtractProgressTests {
 
         private func openedState() async throws -> ArchiveState {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             state.open(url: url)
             try await state.openTask?.value
@@ -377,7 +448,7 @@ extension AllCoreTests {
                 state.onStatusChange = { status in
                     if status == .done { continuation.resume() }
                 }
-                state.extract(items: [fileItem], to: dest)
+                state.extract(items: [fileItem], to: dest, smart: false)
             }
 
             #expect(center.jobs.count == 1)
@@ -412,6 +483,40 @@ extension AllCoreTests {
             #expect(job.totalBytes == Int64(fileItem.uncompressedSize))
         }
 
+        // #300: the drag-out moved the extracted file into place on the main
+        // thread. Into another volume a move is a copy, and the app stood still
+        // for as long as the copy took. The engine sends its first progress
+        // report while it extracts, so the report reaches the main thread before
+        // anything the drag does after the extraction. The main thread is held
+        // from there: the file has to arrive all the same.
+        @Test func dragOutDeliversTheFileWhileTheMainThreadIsHeld() async throws {
+            let state = try await openedState()
+            let center = ExtractionProgressCenter()
+            state.progressCenter = center
+
+            let dest = try makeDest()
+            defer { try? FileManager.default.removeItem(at: dest) }
+
+            let fileItem = state.entries.values.first(where: { $0.type == .file && $0.uncompressedSize > 0 })!
+            let target = dest.appendingPathComponent(fileItem.name)
+
+            var arrivedWhileHeld: Bool?
+            let hold = center.$jobs.sink { jobs in
+                guard arrivedWhileHeld == nil, jobs.contains(where: \.hasEngineProgress) else { return }
+                let deadline = Date().addingTimeInterval(5)
+                while !FileManager.default.fileExists(atPath: target.path), Date() < deadline {
+                    usleep(1_000)
+                }
+                arrivedWhileHeld = FileManager.default.fileExists(atPath: target.path)
+            }
+            defer { hold.cancel() }
+
+            try await state.fulfillDrag(item: fileItem, to: target)
+
+            #expect(arrivedWhileHeld != nil, "the engine never reported progress, so nothing was held")
+            #expect(arrivedWhileHeld == true, "the file arrived only once the main thread was free")
+        }
+
         @Test func extractFullArchiveTracksJobAndProducesFiles() async throws {
             let state = try await openedState()
             let center = ExtractionProgressCenter()
@@ -424,7 +529,7 @@ extension AllCoreTests {
                 state.onStatusChange = { status in
                     if status == .done { continuation.resume() }
                 }
-                state.extract(to: dest)
+                state.extract(to: dest, smart: false)
             }
 
             // the full-archive extraction must actually produce files

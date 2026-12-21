@@ -21,7 +21,8 @@ public struct ExtractionSpeedSample: Equatable, Sendable {
     public let bytesPerSecond: Double
 }
 
-/// One user-visible extraction run (e.g. "extract selected items to folder X").
+/// One user-visible run: an extraction (e.g. "extract selected items to folder
+/// X"), or a compress that has no window of its own to show its progress in.
 public struct ExtractionJob: Identifiable, Equatable, Sendable {
     public enum State: Equatable, Sendable {
         case running
@@ -30,7 +31,25 @@ public struct ExtractionJob: Identifiable, Equatable, Sendable {
         case cancelled
     }
 
+    /// What the job does. The window shows all alike; what is said around it
+    /// differs — the quit warning, the name of the window.
+    public enum Kind: Equatable, Sendable {
+        case extraction
+        case compression
+        /// Decodes the archive and writes nothing: its outcome is the verdict.
+        case test
+
+        fileprivate var label: String {
+            switch self {
+            case .extraction: "Extraction"
+            case .compression: "Compression"
+            case .test: "Test"
+            }
+        }
+    }
+
     public let id: UUID
+    public let kind: Kind
     public let archiveName: String
     public let destination: URL?
     public let itemCount: Int
@@ -49,6 +68,8 @@ public struct ExtractionJob: Identifiable, Equatable, Sendable {
     public let startedAt: Date
     public internal(set) var finishedAt: Date?
     public internal(set) var state: State = .running
+    /// What a test found, once it has run to the end.
+    public internal(set) var testResult: ArchiveTestResult?
 
     /// Speed points for the details graph: the transfer is divided into
     /// `maxSpeedSamples` uniform slots, and crossing a slot boundary records
@@ -68,6 +89,16 @@ public struct ExtractionJob: Identifiable, Equatable, Sendable {
     var lastReportBytes: Int64 = 0
 
     public var isFinished: Bool { state != .running }
+
+    /// Whether the window goes on showing the job once it is over: a failure has
+    /// to be seen, and so does a test's verdict, which is what it was run for.
+    public var hasOutcomeToShow: Bool {
+        switch state {
+        case .failed: true
+        case .done: kind == .test
+        case .running, .cancelled: false
+        }
+    }
 
     /// The total used for fractions and display: the engine's own total
     /// when it reports progress, the listing total otherwise.
@@ -148,9 +179,9 @@ public struct ExtractionJob: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Global registry of running extractions. All archive windows (and the
-/// window-less Finder-extension flows) report here so one progress window
-/// can show everything that is being extracted right now.
+/// Global registry of running jobs. All archive windows (and the window-less
+/// Finder-extension flows) report here so one progress window can show
+/// everything that is being extracted, or compressed from Finder, right now.
 @MainActor
 public final class ExtractionProgressCenter: ObservableObject {
     public static let shared = ExtractionProgressCenter()
@@ -158,6 +189,7 @@ public final class ExtractionProgressCenter: ObservableObject {
     @Published public private(set) var jobs: [ExtractionJob] = []
 
     private var cancelHandlers: [UUID: () -> Void] = [:]
+    private var actionsUnderWay = 0
 
     public init() {}
 
@@ -165,9 +197,41 @@ public final class ExtractionProgressCenter: ObservableObject {
         jobs.contains { !$0.isFinished }
     }
 
+    /// What the running jobs are doing, for the wording around the window:
+    /// extraction while one is running, then compression, then a test, `nil`
+    /// when nothing is.
+    public var runningKind: ExtractionJob.Kind? {
+        [.extraction, .compression, .test].first { kind in
+            jobs.contains { !$0.isFinished && $0.kind == kind }
+        }
+    }
+
+    /// Whether a job that is over still has something to show — a failure, a
+    /// test's verdict: the progress window shows it, or is about to, and keeps
+    /// it until it is closed.
+    public var hasOutcomesToShow: Bool {
+        jobs.contains(where: \.hasOutcomeToShow)
+    }
+
+    /// Whether an action is under way: work that is several jobs, like
+    /// Finder's "Extract Here" on a selection of archives. Each archive is
+    /// opened before its job starts, so between two of them `hasActiveJobs`
+    /// is false and the action is not done.
+    public var isRunningAction: Bool {
+        actionsUnderWay > 0
+    }
+
+    /// Runs `action`, which counts as under way until it returns.
+    public func run(_ action: () async -> Void) async {
+        actionsUnderWay += 1
+        defer { actionsUnderWay -= 1 }
+        await action()
+    }
+
     /// Registers a new running job and returns its id.
     @discardableResult
     public func begin(
+        kind: ExtractionJob.Kind = .extraction,
         archiveName: String,
         destination: URL?,
         itemCount: Int,
@@ -175,6 +239,7 @@ public final class ExtractionProgressCenter: ObservableObject {
     ) -> UUID {
         let job = ExtractionJob(
             id: UUID(),
+            kind: kind,
             archiveName: archiveName,
             destination: destination,
             itemCount: itemCount,
@@ -182,7 +247,7 @@ public final class ExtractionProgressCenter: ObservableObject {
             startedAt: Date()
         )
         jobs.append(job)
-        log.notice("Extraction job started", context: [
+        log.notice("\(kind.label) job started", context: [
             "job": job.id.uuidString,
             "archive": archiveName,
             "destination": destination?.path ?? "(temp)",
@@ -203,8 +268,26 @@ public final class ExtractionProgressCenter: ObservableObject {
     /// running until the extraction task acknowledges with `finish(_, .cancelled)`.
     public func requestCancel(_ id: UUID) {
         guard let handler = cancelHandlers.removeValue(forKey: id) else { return }
-        log.notice("Extraction cancel requested", context: ["job": id.uuidString])
+        let label = jobs.first { $0.id == id }?.kind.label ?? ExtractionJob.Kind.extraction.label
+        log.notice("\(label) cancel requested", context: ["job": id.uuidString])
         handler()
+    }
+
+    /// Asks every running job of `kind` to stop, and comes back once they
+    /// have — for the app about to quit. After `limit` it comes back whatever
+    /// they did: a quit is not held up for ever by a job that will not stop.
+    public func cancelAll(_ kind: ExtractionJob.Kind, waitingUpTo limit: Duration) async {
+        func running() -> [UUID] {
+            jobs.filter { !$0.isFinished && $0.kind == kind }.map(\.id)
+        }
+        running().forEach(requestCancel)
+
+        // ponytail: looked at every few milliseconds rather than woken by the
+        // job ending. It runs once, when the app quits.
+        let deadline = ContinuousClock.now + limit
+        while !running().isEmpty, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     /// Byte progress reported by the extraction engine itself.
@@ -245,27 +328,41 @@ public final class ExtractionProgressCenter: ObservableObject {
         cancelHandlers[id] = nil
 
         let duration = Date().timeIntervalSince(jobs[index].startedAt)
+        let label = jobs[index].kind.label
         switch state {
         case .done:
-            log.notice("Extraction job done", context: [
+            log.notice("\(label) job done", context: [
                 "job": id.uuidString,
                 "archive": jobs[index].archiveName,
                 "seconds": String(format: "%.2f", duration)
             ])
         case .failed(let message):
-            log.error("Extraction job failed", context: [
+            log.error("\(label) job failed", context: [
                 "job": id.uuidString,
                 "archive": jobs[index].archiveName,
                 "error": message
             ])
         case .cancelled:
-            log.notice("Extraction job cancelled", context: [
+            log.notice("\(label) job cancelled", context: [
                 "job": id.uuidString,
                 "archive": jobs[index].archiveName
             ])
         case .running:
             break
         }
+    }
+
+    /// Ends a test with what it found: done when the archive is intact, failed
+    /// when it is not, or when not every entry could be checked. The window
+    /// words the verdict from `testResult`; the failure's message is for the log.
+    public func finish(_ id: UUID, testedAs result: ArchiveTestResult) {
+        if let index = jobs.firstIndex(where: { $0.id == id }), !jobs[index].isFinished {
+            jobs[index].testResult = result
+        }
+        let found = !result.damagedEntries.isEmpty ? "Damaged: \(result.damagedEntries.joined(separator: ", "))"
+            : result.isDamaged ? "Damaged: the archive itself"
+            : "Can't check: \(result.uncheckedEntries.joined(separator: ", "))"
+        finish(id, result.isIntact ? .done : .failed(found))
     }
 
     /// Drops all finished jobs (the progress window calls this when it closes).

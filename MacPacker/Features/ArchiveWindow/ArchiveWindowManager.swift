@@ -16,12 +16,32 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "lifecycle")
 @MainActor
 class ArchiveWindowManager {
     private var windowControllers: [ArchiveWindowController] = []
+    /// Whether an archive window has been open since the launch: the app is
+    /// then in use as an app, not only there for Finder.
+    private(set) var hasOpenedWindow = false
+    /// Called when the first archive window opens.
+    var onFirstWindowOpened: (() -> Void)?
     private let appState: AppState
-    
+    private let dropCompressor: DropCompressor
+    private let quickCompressOptions: ArchiveSaveOptions
+    private let openQuickCompressWindow: @MainActor () -> Void
+
     /// Default constructor
-    /// - Parameter appState: The apps global state to not use AppStorage for every little global state setting that is not persisted
-    init(appState: AppState) {
+    /// - Parameters:
+    ///   - appState: The apps global state to not use AppStorage for every little global state setting that is not persisted
+    ///   - dropCompressor: The shared compressor every window's compress column renders
+    ///   - quickCompressOptions: Quick Compress's settings, whose format the start page shows
+    ///   - openQuickCompressWindow: Opens the floating quick-compress window
+    init(
+        appState: AppState,
+        dropCompressor: DropCompressor,
+        quickCompressOptions: ArchiveSaveOptions,
+        openQuickCompressWindow: @escaping @MainActor () -> Void
+    ) {
         self.appState = appState
+        self.dropCompressor = dropCompressor
+        self.quickCompressOptions = quickCompressOptions
+        self.openQuickCompressWindow = openQuickCompressWindow
         log.notice("ArchiveWindowManager initialised")
     }
     
@@ -32,6 +52,10 @@ class ArchiveWindowManager {
     @discardableResult
     fileprivate func createAndShowArchiveWindow(_ url: URL?) -> ArchiveState {
         log.notice("Creating window", context: ["url": url?.lastPathComponent ?? "(empty)"])
+        if !hasOpenedWindow {
+            hasOpenedWindow = true
+            onFirstWindowOpened?()
+        }
         // every window has an archive state which defines both empty
         // (not yet loaded archives) or loaded archives
         let archiveState = ArchiveState(
@@ -43,6 +67,11 @@ class ArchiveWindowManager {
         archiveState.folderAccessProvider = { await FolderAccessStore.shared.ensureAccess(forFileIn: $0) }
         // Opening a plain (non-archive) entry hands it to the system editor.
         archiveState.openFileExternally = { NSWorkspace.shared.open($0) }
+        // "Edit with …" hands a copy to the editor chosen in Settings.
+        archiveState.openInEditor = { TextEditorApps.open($0) }
+        // One window per archive, for what the window opens itself too: the start
+        // page and a drop on an empty window.
+        archiveState.focusWindowHolding = { [weak self] in self?.focusWindow(holding: $0) != nil }
         if let url {
             archiveState.open(url: url)
         }
@@ -53,9 +82,13 @@ class ArchiveWindowManager {
         let archiveWindowController = ArchiveWindowController(
             archiveState: archiveState,
             appState: appState,
+            dropCompressor: dropCompressor,
+            quickCompressOptions: quickCompressOptions,
+            openQuickCompressWindow: openQuickCompressWindow,
             openArchiveInNewWindow: { [weak self] url in
                 self?.openDroppedInNewWindow(url)
-            }
+            },
+            cascadeFrom: modelWindow
         )
         windowControllers.append(archiveWindowController)
         archiveWindowController.willCloseHandler = { [weak self] in
@@ -63,6 +96,14 @@ class ArchiveWindowManager {
         }
         archiveWindowController.showWindow(nil)
         return archiveState
+    }
+
+    /// The window a new one models itself on. Falls back to the newest when no
+    /// window is main (Finder's "Add to Archive…" keeps focus). Nil when none are
+    /// open — the new window then uses the remembered frame.
+    private var modelWindow: NSWindow? {
+        windowControllers.first { $0.window?.isMainWindow == true }?.window
+            ?? windowControllers.last?.window
     }
 
     /// During launch two things might happen. Either the app is launched with a url (e.g. via the Open With... menu
@@ -107,9 +148,9 @@ class ArchiveWindowManager {
     @discardableResult
     func openCreateArchiveWindow(with files: [URL] = []) -> ArchiveState {
         let state = createAndShowArchiveWindow(nil)
-        state.create(named: String(localized: "New Archive", comment: "File menu entry that opens a window with a new, empty archive ready to be filled and saved"))
-        for file in files {
-            state.add(url: file)
+        state.create(named: String(localized: .commonNewArchive))
+        if !files.isEmpty {
+            state.add(urls: files)
         }
         return state
     }
@@ -137,14 +178,7 @@ class ArchiveWindowManager {
     }
 
     private func showWindow(for url: URL) -> ArchiveState {
-        let key = windowKey(for: url)
-        if let wc = windowControllers.first(where: {
-            guard let existing = $0.archiveState.url else { return false }
-            // case-insensitive: matches the (default) case-insensitive filesystem.
-            return windowKey(for: existing).path.caseInsensitiveCompare(key.path) == .orderedSame
-        }) {
-            log.notice("Archive already open, focusing existing window for \(url.lastPathComponent)")
-            wc.showWindow(nil)
+        if let wc = focusWindow(holding: url) {
             return wc.archiveState
         } else if let ewc = windowControllers.first(where: { $0.archiveState.hasArchive == false }) {
             log.notice("Reusing empty window to open \(url.lastPathComponent)")
@@ -155,6 +189,19 @@ class ArchiveWindowManager {
             log.notice("Opening a new window for \(url.lastPathComponent)")
             return createAndShowArchiveWindow(url)
         }
+    }
+
+    /// Brings forward the window that has `url` open, if one has.
+    private func focusWindow(holding url: URL) -> ArchiveWindowController? {
+        let key = windowKey(for: url)
+        guard let wc = windowControllers.first(where: {
+            guard let existing = $0.archiveState.url else { return false }
+            // case-insensitive: matches the (default) case-insensitive filesystem.
+            return windowKey(for: existing).path.caseInsensitiveCompare(key.path) == .orderedSame
+        }) else { return nil }
+        log.notice("Archive already open, focusing existing window for \(url.lastPathComponent)")
+        wc.showWindow(nil)
+        return wc
     }
 
     /// The window's dedup identity: every volume of a split set reduces to one
