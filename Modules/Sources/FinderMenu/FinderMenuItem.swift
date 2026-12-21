@@ -50,7 +50,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
     case compressEachSeparately
     /// A zip of what is inside a folder, without the folder itself.
     case compressFolderContents
-    /// A window with each file's CRC-32, MD5, SHA-1 and SHA-256 (#233).
+    /// A window with each file's CRC-32, MD5, SHA-1, SHA-256 and SHA-512 (#233).
     case checksums
     /// Whether one of each file's checksums is on the clipboard, copied from
     /// the page the file was downloaded from (#233).

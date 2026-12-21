@@ -9,9 +9,9 @@ import AppKit
 import Core
 import SwiftUI
 
-/// The Checksums window (#233): each file's CRC-32, MD5, SHA-1 and SHA-256,
-/// each with a button that copies it. For Verify Checksum from Clipboard it
-/// also says whether the clipboard holds one of them.
+/// The Checksums window (#233): each file's CRC-32, MD5, SHA-1, SHA-256 and
+/// SHA-512, each with a button that copies it. For Verify Checksum from
+/// Clipboard it also says whether the clipboard holds one of them.
 @MainActor
 final class ChecksumsWindowController: NSWindowController, NSWindowDelegate {
     /// A window shown is kept until it closes.
