@@ -97,6 +97,8 @@ extension AllCoreTests {
             #expect(visible.contains(.compressEachSeparately))
             #expect(!visible.contains(.compressFolderContents))
             #expect(visible.contains(.extractHere))
+            #expect(visible.contains(.checksums))
+            #expect(visible.contains(.verifyChecksum))
         }
 
         @Test("A single file never gets Compress Each")
@@ -139,7 +141,7 @@ extension AllCoreTests {
             }
         }
 
-        @Test("Archive entries send only the files of a mixed selection; compress entries send all of it")
+        @Test("Entries for files send only the files of a mixed selection; compress entries send all of it")
         func mixedSelection() {
             let archive = URL(fileURLWithPath: "/Users/me/a.zip")
             let folder = URL(fileURLWithPath: "/Users/me/photos")
@@ -147,7 +149,8 @@ extension AllCoreTests {
             let selection = [archive, folder, other]
             let isDirectory: (URL) -> Bool = { $0 == folder }
 
-            for item in [FinderMenuItem.open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive] {
+            for item in [FinderMenuItem.open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive,
+                         .checksums, .verifyChecksum] {
                 #expect(item.items(from: selection, isDirectory: isDirectory) == [archive, other])
             }
             for item in [FinderMenuItem.addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows,

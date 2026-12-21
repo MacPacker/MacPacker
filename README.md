@@ -74,6 +74,7 @@ MacPacker is a free and open source archive manager for macOS. It opens 40+ arch
 - **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like.
 - **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, nested ones included, then save in place.
 - **Test archives** — Check an archive for damage without extracting it.
+- **Checksums** — See a file's CRC-32, MD5, SHA-1, SHA-256 and SHA-512 from Finder, and check a download against the checksum you copied.
 - **Split archives** — Open multi-volume ZIP and 7z archives, and split new ones into volumes.
 - **Quick Look** — Preview archive contents straight from Finder with the spacebar, comic book archives (cbz, cbr) included.
 - **Finder integration** — Right-click to extract or compress without leaving Finder. Choose which menu entries appear in Settings. In iCloud Drive and other cloud folders, use the Services menu.
@@ -194,7 +195,7 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 
 - [x] Tree view of an archive's contents ([#251](https://github.com/sarensw/MacPacker/issues/251))
 - [ ] Edit a file in an archive with any app and save it back ([#157](https://github.com/sarensw/MacPacker/issues/157))
-- [ ] Checksums for files ([#233](https://github.com/sarensw/MacPacker/issues/233))
+- [x] Checksums for files ([#233](https://github.com/sarensw/MacPacker/issues/233))
 - [ ] Choose what happens when an extracted file already exists ([#140](https://github.com/sarensw/MacPacker/issues/140))
 - [ ] Open more formats: DAR, ESD, Mach-O ([#276](https://github.com/sarensw/MacPacker/issues/276), [#379](https://github.com/sarensw/MacPacker/issues/379), [#369](https://github.com/sarensw/MacPacker/issues/369))
 - [ ] Create more formats: tar.gz, tar, xz, zstd, bzip2 ([#227](https://github.com/sarensw/MacPacker/issues/227), [#228](https://github.com/sarensw/MacPacker/issues/228))
