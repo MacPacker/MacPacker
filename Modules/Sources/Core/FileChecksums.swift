@@ -123,9 +123,16 @@ public struct FileChecksums: Equatable, Sendable {
         progress: @Sendable (Double) async -> Void = { _ in }
     ) async throws -> FileChecksums {
         try await Sandbox.access(url: url) {
-            let handle = try FileHandle(forReadingFrom: url)
+            // without blocking: a named pipe would wait in `open` for a writer,
+            // where no cancellation reaches it, and hold up the files after it
+            let fd = open(url.path, O_RDONLY | O_NONBLOCK)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             defer { try? handle.close() }
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw POSIXError(.EFTYPE) }
+            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK)
+            let size = Int(info.st_size)
 
             var crc = crc32(0, nil, 0)
             var md5 = Insecure.MD5()

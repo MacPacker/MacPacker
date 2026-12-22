@@ -170,6 +170,29 @@ extension AllCoreTests {
             #expect(state.verdict(for: state.rows[2]) == .noMatch)
         }
 
+        @Test("A file that isn't a regular one, a named pipe for one, fails at once and holds up nothing")
+        func namedPipe() async throws {
+            let fox = try file("fox.txt", Self.fox)
+            let pipe = fox.deletingLastPathComponent().appending(component: "pipe")
+            #expect(mkfifo(pipe.path, 0o600) == 0)
+            // a read stuck on the pipe waits for a writer: one comes after 5 s,
+            // so the test ends either way
+            let writer = Task {
+                try await Task.sleep(for: .seconds(5))
+                let end = open(pipe.path, O_WRONLY | O_NONBLOCK)
+                if end >= 0 { close(end) }
+            }
+            defer { writer.cancel() }
+            let state = ChecksumsState(files: [pipe, fox])
+            let started = ContinuousClock.now
+
+            await state.start().value
+
+            #expect(ContinuousClock.now - started < .seconds(5))
+            #expect(state.rows[0].status == .failed)
+            #expect(state.rows[1].status == .done(Self.foxChecksums))
+        }
+
         @Test("The clipboard's text is read once, not again each time the window shows the verdicts")
         func verdictIsKept() async throws {
             // a SHA256SUMS of 2,000 files
