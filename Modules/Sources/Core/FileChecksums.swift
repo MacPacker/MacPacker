@@ -115,9 +115,8 @@ public struct FileChecksums: Equatable, Sendable {
     /// - Parameter progress: the part read so far, 0…1, in whole percent;
     ///   awaited, so nothing reported arrives after this returns
     ///
-    /// ponytail: one core does all five, 0.42 GB/s on an M4 Pro, where MD5
-    /// alone does 0.84. Hash each kind in a task of its own if big files feel
-    /// slow.
+    /// ponytail: one core does all five, at about half the speed of MD5 alone.
+    /// Hash each kind in a task of its own if big files feel slow.
     public static func of(
         _ url: URL,
         progress: @Sendable (Double) async -> Void = { _ in }
