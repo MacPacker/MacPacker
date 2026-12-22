@@ -170,6 +170,20 @@ extension AllCoreTests {
             #expect(state.verdict(for: state.rows[2]) == .noMatch)
         }
 
+        @Test("The clipboard's text is read once, not again each time the window shows the verdicts")
+        func verdictIsKept() async throws {
+            // a SHA256SUMS of 2,000 files
+            let list = (0..<2_000).map { String(format: "%064lx  file%ld.iso", $0, $0) }.joined(separator: "\n")
+            let state = ChecksumsState(files: [try file("fox.txt", Self.fox)], expected: list)
+            await state.start().value
+            // the window asks on each progress update of the files still read
+            let asked = ContinuousClock().measure {
+                for _ in 0..<1_000 { _ = state.verdict(for: state.rows[0]) }
+            }
+            #expect(state.verdict(for: state.rows[0]) == .noMatch)
+            #expect(asked < .milliseconds(100))
+        }
+
         @Test("Without a text to check against, a read file has no verdict")
         func noVerdictWithoutText() async throws {
             let state = ChecksumsState(files: [try file("fox.txt", Self.fox)])

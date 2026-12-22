@@ -97,13 +97,14 @@ public struct FileChecksums: Equatable, Sendable {
             let file = name.map { (String($0).trimmingCharacters(in: .whitespaces) as NSString).lastPathComponent }
             return Entry(kind: kind, digest: digest.lowercased(), name: file)
         }
+        // built once: a literal in the loop would be compiled for every line
+        let gnu = #/\s*\\?([0-9A-Fa-f]+) [ *](.+)/#
+        let bsd = #/\s*[\w-]+ ?\((.+)\) ?= ?([0-9A-Fa-f]+)\s*/#
         return text.split(whereSeparator: \.isNewline).flatMap { line -> [Entry?] in
-            if let sum = line.wholeMatch(of: #/\s*\\?([0-9A-Fa-f]+) [ *](.+)/#),
-               let found = entry(sum.1, name: sum.2) {
+            if let sum = line.wholeMatch(of: gnu), let found = entry(sum.1, name: sum.2) {
                 return [found]
             }
-            if let sum = line.wholeMatch(of: #/\s*[\w-]+ ?\((.+)\) ?= ?([0-9A-Fa-f]+)\s*/#),
-               let found = entry(sum.2, name: sum.1) {
+            if let sum = line.wholeMatch(of: bsd), let found = entry(sum.2, name: sum.1) {
                 return [found]
             }
             return line.split { $0.isWhitespace || $0 == ":" || $0 == "=" }.map { entry($0) }
@@ -184,18 +185,21 @@ public final class ChecksumsState: ObservableObject {
     public struct Row: Identifiable, Equatable, Sendable {
         public let url: URL
         public fileprivate(set) var status: Status
+        /// Worked out once the file is read: the window asks on every update.
+        fileprivate var verdict: FileChecksums.Verdict?
         public var id: URL { url }
     }
 
     @Published public private(set) var rows: [Row]
-    /// What the files are checked against: the clipboard's text, for Verify
-    /// Checksum from Clipboard; `nil` for Checksums.
-    public let expected: String?
+    /// What the files are checked against: the checksums in the clipboard's
+    /// text, read once for all of them, for Verify Checksum from Clipboard;
+    /// `nil` for Checksums.
+    private let expected: [FileChecksums.Entry]?
     private var work: Task<Void, Never>?
 
     public init(files: [URL], expected: String? = nil) {
         rows = files.map { Row(url: $0, status: .reading(0)) }
-        self.expected = expected
+        self.expected = expected.map(FileChecksums.entries(in:))
     }
 
     /// Reads the files one after the other: a disk serves one reader faster
@@ -203,20 +207,22 @@ public final class ChecksumsState: ObservableObject {
     @discardableResult
     public func start() -> Task<Void, Never> {
         let urls = rows.map(\.url)
+        let expected = expected
         let work = Task { [weak self] in
             for (index, url) in urls.enumerated() {
-                let status: Status
+                var row = Row(url: url, status: .failed)
                 do {
-                    status = .done(try await FileChecksums.of(url) { @MainActor part in
+                    let checksums = try await FileChecksums.of(url) { @MainActor part in
                         self?.rows[index].status = .reading(part)
-                    })
+                    }
+                    row.status = .done(checksums)
+                    row.verdict = expected.map { checksums.verdict(on: $0, name: url.lastPathComponent) }
                 } catch is CancellationError {
                     return
                 } catch {
                     log.error("Could not read a file's checksums", context: ["error": "\(error)"])
-                    status = .failed
                 }
-                self?.rows[index].status = status
+                self?.rows[index] = row
             }
         }
         self.work = work
@@ -230,7 +236,6 @@ public final class ChecksumsState: ObservableObject {
 
     /// `nil` while the row is read, and when nothing is to be checked.
     public func verdict(for row: Row) -> FileChecksums.Verdict? {
-        guard let expected, case .done(let checksums) = row.status else { return nil }
-        return checksums.verdict(on: expected, name: row.url.lastPathComponent)
+        row.verdict
     }
 }
