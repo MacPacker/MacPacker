@@ -70,11 +70,7 @@ final class ContentViewController: NSViewController, ButtonBarDelegate {
         guard !selectedItems.isEmpty else { return }
         guard let window = view.window ?? NSApp.keyWindow ?? NSApp.mainWindow else { return }
         
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = true
+        let panel = NSOpenPanel.extractionFolder()
         
         let completion: (NSApplication.ModalResponse) -> Void = { response in
             if response == .OK, let url = panel.url {
@@ -89,11 +85,7 @@ final class ContentViewController: NSViewController, ButtonBarDelegate {
         guard let state else { return }
         guard let window = view.window ?? NSApp.keyWindow ?? NSApp.mainWindow else { return }
         
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = true
+        let panel = NSOpenPanel.extractionFolder()
         
         let completion: (NSApplication.ModalResponse) -> Void = { response in
             if response == .OK, let url = panel.url {

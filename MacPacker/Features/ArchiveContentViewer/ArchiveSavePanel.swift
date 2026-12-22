@@ -514,7 +514,10 @@ enum ArchiveSavePanel {
             name: state.name ?? String(localized: .commonNewArchive),
             in: state.url?.deletingLastPathComponent(),
             window: window) { picked in
-            onSave?(picked.flatMap { state.save(to: $0.url, options: $0.options) })
+            // saved first: `onSave?(…)` would skip its argument, the save
+            // included, for a caller without one
+            let save = picked.flatMap { state.save(to: $0.url, options: $0.options) }
+            onSave?(save)
         }
     }
 
