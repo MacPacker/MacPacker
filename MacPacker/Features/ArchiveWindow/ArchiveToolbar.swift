@@ -73,11 +73,17 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
             return button(id, .commonPreview, image: "custom.document.badge.eye",
                           help: .archiveBrowseQuickLook, action: #selector(preview(_:)))
         case .archiveExtractSelected:
-            return button(id, .commonExtractSelected, image: "custom.document.badge.arrow.down",
-                          help: .commonExtractSelected, action: #selector(extractSelected(_:)))
+            let item = button(id, .commonExtractSelected, image: "custom.document.badge.arrow.down",
+                              help: .commonExtractSelected, action: #selector(extractSelected(_:)))
+            // short of room, as while a search is open, the other buttons go to
+            // the overflow menu first: what a search finds is extracted next
+            item.visibilityPriority = .high
+            return item
         case .archiveExtractArchive:
-            return button(id, .commonExtractArchive, image: "custom.shippingbox.badge.arrow.down",
-                          help: .commonExtractArchive, action: #selector(extractArchive(_:)))
+            let item = button(id, .commonExtractArchive, image: "custom.shippingbox.badge.arrow.down",
+                              help: .commonExtractArchive, action: #selector(extractArchive(_:)))
+            item.visibilityPriority = .high
+            return item
         case .archiveTest:
             return button(id, .commonTestArchive, symbol: "checkmark.seal",
                           help: .commonTestArchive, action: #selector(testArchive(_:)))
