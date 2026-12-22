@@ -64,8 +64,6 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         window.setAccessibilityIdentifier(AccessibilityIdentifier.archiveWindow)
         super.init(window: window)
 
-        window.delegate = self
-
         // the list, and on its right Apple's own full-height inspector (#478)
         let content = NSHostingController(rootView: ContentView(keepOpenSettings: { [weak self] in self?.openSettings = $0 })
             .environmentObject(appState)
@@ -104,6 +102,9 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         } else {
             log.info("window placed restored frame=\(NSStringFromRect(window.frame))")
         }
+        // only now: told of the resizes of setting it up, it would remember
+        // those as the frame to open the next window with
+        window.delegate = self
 
         // native unsaved-changes affordance: the close button shows a dot while
         // there are pending edits (mirrors NSDocument's isDocumentEdited)
