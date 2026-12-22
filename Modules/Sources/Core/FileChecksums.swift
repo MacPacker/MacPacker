@@ -57,18 +57,57 @@ public struct FileChecksums: Equatable, Sendable {
         case nothingToCompare
     }
 
-    /// Looks for the file's checksums in `text`, in upper or lower case,
-    /// whatever surrounds them: a bare checksum, `SHA256 (x.iso) = …`,
-    /// `…  x.iso`, a whole SHA256SUMS.
-    public func verdict(on text: String) -> Verdict {
-        let lengths = Set(Kind.allCases.map(\.length))
-        let candidates = Set(
-            text.split { !($0.isASCII && $0.isHexDigit) }
-                .filter { lengths.contains($0.count) }
-                .map { $0.lowercased() }
-        )
-        guard !candidates.isEmpty else { return .nothingToCompare }
-        return Kind.allCases.first { values[$0].map(candidates.contains) == true }.map(Verdict.matches) ?? .noMatch
+    /// Looks for the file's checksums in `text`, the clipboard's for one.
+    /// - Parameter name: the file's name, which the text's lines may give.
+    public func verdict(on text: String, name: String) -> Verdict {
+        verdict(on: Self.entries(in: text), name: name)
+    }
+
+    /// What a text's `entries` say about this file. Where the text names the
+    /// file, only its own lines count; a file renamed since, `x (1).iso`, is
+    /// checked against all of them.
+    func verdict(on entries: [Entry], name: String) -> Verdict {
+        let own = entries.filter { $0.name == name }
+        let compared = own.isEmpty ? entries : own
+        guard !compared.isEmpty else { return .nothingToCompare }
+        return Kind.allCases.first { kind in compared.contains { $0.kind == kind && $0.digest == values[kind] } }
+            .map(Verdict.matches) ?? .noMatch
+    }
+
+    /// A checksum a text holds, and the file its line gives it to, if the
+    /// line names one.
+    struct Entry: Equatable, Sendable {
+        let kind: Kind
+        /// Lowercase hex.
+        let digest: String
+        let name: String?
+    }
+
+    /// The checksums in `text`, in upper or lower case. A line as `shasum` or
+    /// `md5` writes it gives its checksum to the file it names: `…  x.iso`,
+    /// `… *x.iso`, `SHA256 (x.iso) = …`. Anywhere else a checksum is a word of
+    /// its own, as in a page's `SHA-256: …`: hex digits inside a longer word,
+    /// a file's name, aren't one.
+    static func entries(in text: String) -> [Entry] {
+        func entry(_ word: Substring, name: Substring? = nil) -> Entry? {
+            var digest = word.trimmingCharacters(in: .alphanumerics.inverted)
+            if digest.lowercased().hasPrefix("0x") { digest.removeFirst(2) }
+            guard let kind = Kind.allCases.first(where: { $0.length == digest.count }),
+                  digest.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+            let file = name.map { (String($0).trimmingCharacters(in: .whitespaces) as NSString).lastPathComponent }
+            return Entry(kind: kind, digest: digest.lowercased(), name: file)
+        }
+        return text.split(whereSeparator: \.isNewline).flatMap { line -> [Entry?] in
+            if let sum = line.wholeMatch(of: #/\s*\\?([0-9A-Fa-f]+) [ *](.+)/#),
+               let found = entry(sum.1, name: sum.2) {
+                return [found]
+            }
+            if let sum = line.wholeMatch(of: #/\s*[\w-]+ ?\((.+)\) ?= ?([0-9A-Fa-f]+)\s*/#),
+               let found = entry(sum.2, name: sum.1) {
+                return [found]
+            }
+            return line.split { $0.isWhitespace || $0 == ":" || $0 == "=" }.map { entry($0) }
+        }.compactMap { $0 }
     }
 
     /// Reads `url` once for all of them.
@@ -192,6 +231,6 @@ public final class ChecksumsState: ObservableObject {
     /// `nil` while the row is read, and when nothing is to be checked.
     public func verdict(for row: Row) -> FileChecksums.Verdict? {
         guard let expected, case .done(let checksums) = row.status else { return nil }
-        return checksums.verdict(on: expected)
+        return checksums.verdict(on: expected, name: row.url.lastPathComponent)
     }
 }

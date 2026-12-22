@@ -95,11 +95,12 @@ extension AllCoreTests {
             ("sha1:2fd4e1c67a2d28fced849ee1bb76e7391b93eb12", .sha1),
             ("MD5: 9E107D9D372BB6826BD81D3542A419D6", .md5),
             ("CRC32 0x414FA339", .crc32),
+            ("SHA2-256(fox.txt)= d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592", .sha256),
             ("SHA512 (fox.txt) = 07e547d9586f6a73f73fbac0435ed76951218fb7d0c8d788a309d785436bbb64"
                 + "2e93a252a954f23912547d1e8a3b5ed6e1bfd7097821233fa0538f3db854fee6", .sha512),
         ])
         func textHoldsAChecksum(text: String, kind: FileChecksums.Kind) {
-            #expect(Self.foxChecksums.verdict(on: text) == .matches(kind))
+            #expect(Self.foxChecksums.verdict(on: text, name: "fox.txt") == .matches(kind))
         }
 
         @Test("A checksum of something else doesn't match", arguments: [
@@ -111,7 +112,7 @@ extension AllCoreTests {
             String(repeating: "ab", count: 64),
         ])
         func checksumOfSomethingElse(text: String) {
-            #expect(Self.foxChecksums.verdict(on: text) == .noMatch)
+            #expect(Self.foxChecksums.verdict(on: text, name: "fox.txt") == .noMatch)
         }
 
         @Test("A text without a checksum of these kinds has nothing to compare", arguments: [
@@ -123,7 +124,33 @@ extension AllCoreTests {
             "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e5920",
         ])
         func nothingToCompare(text: String) {
-            #expect(Self.foxChecksums.verdict(on: text) == .nothingToCompare)
+            #expect(Self.foxChecksums.verdict(on: text, name: "fox.txt") == .nothingToCompare)
+        }
+
+        @Test("A file is checked against the checksums meant for it: not hex digits in a name, not another file's line", arguments: [
+            // the file's CRC-32 in a name, beside a SHA-256 that isn't the file's
+            "SHA256 (414fa339.txt) = 0000000000000000000000000000000000000000000000000000000000000000",
+            "Show [414FA339].mkv  SHA-256: 0000000000000000000000000000000000000000000000000000000000000000",
+            // the file's SHA-256 on another file's line, a wrong one on its own
+            """
+            0000000000000000000000000000000000000000000000000000000000000000  fox.txt
+            d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592  other.iso
+            """,
+        ])
+        func checksumMeantForSomethingElse(text: String) async throws {
+            let state = ChecksumsState(files: [try file("fox.txt", Self.fox)], expected: text)
+            await state.start().value
+            #expect(state.verdict(for: state.rows[0]) == .noMatch)
+        }
+
+        @Test("A file renamed since its list was written is checked against all of the list")
+        func renamedFile() async throws {
+            let state = ChecksumsState(
+                files: [try file("fox (1).txt", Self.fox)],
+                expected: "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592  fox.txt"
+            )
+            await state.start().value
+            #expect(state.verdict(for: state.rows[0]) == .matches(.sha256))
         }
 
         @Test("The window's files are read one by one; one that can't be read doesn't stop the rest")
