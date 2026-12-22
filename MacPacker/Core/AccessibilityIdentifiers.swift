@@ -15,6 +15,9 @@ import AppKit
 enum AccessibilityIdentifier {
     /// The archive window's toolbar search field (`ArchiveToolbar.swift`).
     static let searchField = "archive.searchField"
+    /// The inspector on the right of an archive window (`InspectorView`):
+    /// folded away, it is gone or has no width.
+    static let inspector = "archive.inspector"
 
     /// An archive window, which is the start page while it holds no archive.
     static let archiveWindow = "archive.window"

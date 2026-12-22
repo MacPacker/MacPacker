@@ -63,6 +63,7 @@ struct InspectorView: View {
                 }
             }
         }
+        .accessibilityIdentifier(AccessibilityIdentifier.inspector)
         .task(id: FileKey(url: archiveState.url, saves: archiveState.rereadsAfterSave)) {
             file = nil
             guard let url = archiveState.url else { return }
