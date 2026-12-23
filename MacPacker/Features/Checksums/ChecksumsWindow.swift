@@ -93,13 +93,23 @@ private struct FileChecksumsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(verbatim: row.url.lastPathComponent)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                status
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(verbatim: row.url.lastPathComponent)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    status
+                }
+                if let folder = row.folder {
+                    // as wide as the checksums: a long path doesn't widen the window
+                    Text(verbatim: folder)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                }
             }
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
                 ForEach(FileChecksums.Kind.allCases, id: \.self) { kind in

@@ -190,6 +190,9 @@ public final class ChecksumsState: ObservableObject {
 
     public struct Row: Identifiable, Equatable, Sendable {
         public let url: URL
+        /// The file's folder when another file in the window has the same
+        /// name, as two can in Finder's search results; `nil` otherwise.
+        public let folder: String?
         public fileprivate(set) var status: Status
         /// Worked out once the file is read: the window asks on every update.
         fileprivate var verdict: FileChecksums.Verdict?
@@ -204,7 +207,14 @@ public final class ChecksumsState: ObservableObject {
     private var work: Task<Void, Never>?
 
     public init(files: [URL], expected: String? = nil) {
-        rows = files.map { Row(url: $0, status: .reading(0)) }
+        let names = Dictionary(files.map { ($0.lastPathComponent, 1) }, uniquingKeysWith: +)
+        // the user's own home: in the sandbox NSHomeDirectory() is the container's
+        let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        rows = files.map { url in
+            var folder = url.deletingLastPathComponent().path
+            if folder == home || folder.hasPrefix(home + "/") { folder = "~" + folder.dropFirst(home.count) }
+            return Row(url: url, folder: names[url.lastPathComponent, default: 0] > 1 ? folder : nil, status: .reading(0))
+        }
         self.expected = expected.map(FileChecksums.entries(in:))
     }
 
@@ -212,11 +222,12 @@ public final class ChecksumsState: ObservableObject {
     /// than several.
     @discardableResult
     public func start() -> Task<Void, Never> {
-        let urls = rows.map(\.url)
+        let rows = rows
         let expected = expected
         let work = Task { [weak self] in
-            for (index, url) in urls.enumerated() {
-                var row = Row(url: url, status: .failed)
+            for (index, var row) in rows.enumerated() {
+                let url = row.url
+                row.status = .failed
                 do {
                     let checksums = try await FileChecksums.of(url) { @MainActor part in
                         self?.rows[index].status = .reading(part)

@@ -207,6 +207,27 @@ extension AllCoreTests {
             #expect(asked < .milliseconds(100))
         }
 
+        @Test("Files of the same name show their folders, the home folder as ~; a name of its own shows none")
+        func repeatedNamesShowTheirFolders() {
+            let home = String(cString: getpwuid(getuid()).pointee.pw_dir)
+            let state = ChecksumsState(files: [
+                URL(fileURLWithPath: "\(home)/Downloads/download.zip"),
+                URL(fileURLWithPath: "/Volumes/Backup/download.zip"),
+                URL(fileURLWithPath: "\(home)/Downloads/fox.txt"),
+            ])
+            #expect(state.rows.map(\.folder) == ["~/Downloads", "/Volumes/Backup", nil])
+        }
+
+        @Test("A read file keeps its folder")
+        func readFileKeepsItsFolder() async throws {
+            let fox = try file("fox.txt", Self.fox)
+            let other = try file("fox.txt", Self.fox)
+            let state = ChecksumsState(files: [fox, other])
+            await state.start().value
+            #expect(state.rows.map(\.status) == [.done(Self.foxChecksums), .done(Self.foxChecksums)])
+            #expect(state.rows.map(\.folder) == [fox, other].map { $0.deletingLastPathComponent().path })
+        }
+
         @Test("Without a text to check against, a read file has no verdict")
         func noVerdictWithoutText() async throws {
             let state = ChecksumsState(files: [try file("fox.txt", Self.fox)])
