@@ -218,8 +218,12 @@ private struct ArchiveDropDelegate: DropDelegate {
     /// only for the log — which window's delegate is talking
     let window: String
 
+    /// An app dragged out of a list is no file to add or open (#477). SwiftUI
+    /// asks `dropUpdated`, and drops, also after `validateDrop` said no.
+    private var isArchiveRow: Bool { NSPasteboard(name: .drag).holdsArchiveRow }
+
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [.fileURL])
+        info.hasItemsConforming(to: [.fileURL]) && !isArchiveRow
     }
 
     func dropEntered(info: DropInfo) {
@@ -243,6 +247,7 @@ private struct ArchiveDropDelegate: DropDelegate {
     /// pointer doesn't leave the window), which would put the zones back on screen
     /// and leave them there. Arming is `dropEntered`'s job alone.
     func dropUpdated(info: DropInfo) -> DropProposal? {
+        guard !isArchiveRow else { return DropProposal(operation: .forbidden) }
         let current = zone(info.location)
         if activeZone != nil, activeZone != current { activeZone = current }
         return DropProposal(operation: current == .refused ? .forbidden : .copy)
@@ -257,6 +262,7 @@ private struct ArchiveDropDelegate: DropDelegate {
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        guard !isArchiveRow else { return false }
         let target = zone(info.location)
         log.info("drop: performed", context: ["window": window, "zone": "\(target)"])
         if activeZone == .refused { sayRefused(false) }

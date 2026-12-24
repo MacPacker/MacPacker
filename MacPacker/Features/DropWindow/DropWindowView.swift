@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import Swift7zip
 import SwiftUI
@@ -53,7 +54,10 @@ struct DropWindowView: View {
         // not as a selection.
         .background(Color.primary.opacity(isTargeted ? 0.07 : 0))
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
-            handleDrop(providers)
+            // an app dragged out of a list, maybe still unpacking (#477)
+            // ponytail: the window still lights up for it; a DropDelegate's validateDrop if that matters
+            guard !NSPasteboard(name: .drag).holdsArchiveRow else { return false }
+            return handleDrop(providers)
         }
         // ~5 frames at 60Hz: a fade, not a switch
         .animation(.easeOut(duration: 0.08), value: isTargeted)

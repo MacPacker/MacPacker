@@ -595,6 +595,28 @@ extension AllCoreTests {
             #expect(try await coordinatedContents(of: url) == ["Contents", "Contents/Info.plist", "Contents/MacOS", "Contents/MacOS/Probe"])
         }
 
+        /// #477. MacPacker's own drop targets take file URLs, and an app row
+        /// goes out as one: they leave it alone, as they leave rows dragged
+        /// out as promises. Let go over its own window, the app was opened
+        /// as an archive, or added to the archive it came from.
+        @Test func anAppRowIsNoFileToDropIntoMacPacker() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let writer = try #require(list.outlineView(list.outlineView, pasteboardWriterForItem: app))
+            let row = FileDrag(writing: writer)
+            let (_, file) = try drag("dropped.txt", in: dir)
+
+            #expect(row.draggingPasteboard.holdsArchiveRow, "taken for a file from Finder")
+            #expect(!file.draggingPasteboard.holdsArchiveRow)
+            // a drag from Quick Look, too, comes with no source to tell by
+            #expect(list.outlineView(list.outlineView, validateDrop: row, proposedItem: nil, proposedChildIndex: 1) == [],
+                    "added to the archive it came from")
+            #expect(list.outlineView(list.outlineView, validateDrop: file, proposedItem: nil, proposedChildIndex: 1) == .copy)
+        }
+
         /// #477. An app is unpacked as the drag begins, so every drag of it
         /// unpacks it: dropped nowhere, what was unpacked goes as the drag
         /// ends, not when the window closes.
@@ -1501,12 +1523,17 @@ private final class FileDrag: NSObject, @preconcurrency NSDraggingInfo {
     /// Each drag its own, as AppKit numbers them.
     let draggingSequenceNumber: Int
 
-    init(_ file: URL) {
+    convenience init(_ file: URL) {
+        self.init(writing: file as NSURL)
+    }
+
+    /// What a drag out of a list carries, a row's own item.
+    init(writing item: NSPasteboardWriting) {
         Self.drags += 1
         draggingSequenceNumber = Self.drags
         draggingPasteboard = NSPasteboard(name: NSPasteboard.Name("ArchiveOutlineTests-\(UUID().uuidString)"))
         draggingPasteboard.clearContents()
-        draggingPasteboard.writeObjects([file as NSURL])
+        draggingPasteboard.writeObjects([item])
     }
 
     var draggingDestinationWindow: NSWindow? { nil }

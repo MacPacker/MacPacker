@@ -10,6 +10,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import SwiftUI
 import UniformTypeIdentifiers
@@ -156,6 +157,9 @@ struct HomeView: View {
                 .animation(.easeOut(duration: 0.08), value: isCompressTargeted)
                 .accessibilityIdentifier("home.compressDropArea")
                 .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                    // an app dragged out of a list, maybe still unpacking (#477)
+                    // ponytail: the area still lights up for it; a DropDelegate's validateDrop if that matters
+                    guard !NSPasteboard(name: .drag).holdsArchiveRow else { return false }
                     handleCompressDrop(providers)
                     return true
                 }

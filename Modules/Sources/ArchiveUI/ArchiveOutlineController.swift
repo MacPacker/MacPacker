@@ -592,7 +592,8 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     public func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        guard features.contains(.dropTargets), let state, !(info.draggingSource is ArchiveOutlineView) else { return [] }
+        guard features.contains(.dropTargets), let state, !(info.draggingSource is ArchiveOutlineView),
+              !info.draggingPasteboard.holdsArchiveRow else { return [] }
         if !isDraggingOver { beginDragOver() }
         let proposed = item as? ArchiveItem
         let position = dropPosition(on: proposed, at: index)
@@ -755,6 +756,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
                 draggedFiles.append(file)
                 let writer = NSPasteboardItem()
                 writer.setString(file.url.absoluteString, forType: .fileURL)
+                writer.setData(Data(), forType: .archiveRow)
                 return writer
             } catch {
                 PreviewLog.drag.error("An app could not be unpacked for the drag", context: ["error": error.localizedDescription])
@@ -1058,4 +1060,17 @@ final class ArchiveDragOut: NSObject, NSFilePromiseProviderDelegate, @unchecked 
 /// every column.
 final class DetailCellView: NSTableCellView {
     override var draggingImageComponents: [NSDraggingImageComponent] { [] }
+}
+
+extension NSPasteboard.PasteboardType {
+    /// On a row dragged out of an archive's list as the file itself, an app
+    /// (#477). MacPacker's own drop targets take file URLs: this one they
+    /// leave alone, as they leave rows dragged out as promises.
+    public static let archiveRow = NSPasteboard.PasteboardType("com.sarensx.MacPacker.archive-row")
+}
+
+extension NSPasteboard {
+    /// Whether the drag holds a row of an archive's list, from any window or
+    /// from Quick Look: no file to add, open or compress.
+    public var holdsArchiveRow: Bool { availableType(from: [.archiveRow]) != nil }
 }

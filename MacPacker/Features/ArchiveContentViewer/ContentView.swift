@@ -141,7 +141,10 @@ struct ContentView: View {
 struct WindowDragTracker: DropDelegate {
     let fileDrag: @MainActor (ArchiveFileDrag) -> Void
 
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }
+    // no card for an app dragged out of a list (#477): only `dropEntered` waits for this
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.fileURL]) && !NSPasteboard(name: .drag).holdsArchiveRow
+    }
     func dropEntered(info: DropInfo) { fileDrag(.entered) }
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .forbidden) }
     func dropExited(info: DropInfo) { fileDrag(.exited) }
