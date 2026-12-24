@@ -202,13 +202,13 @@ public struct ArchiveActions {
     }
 
     /// `compress`, and the archive it wrote: the first volume when it was
-    /// split, as the save reopened it.
-    public func compressArchive(_ items: [URL], to destination: URL, options: CompressionOptions? = nil) async -> (outcome: ArchiveActionOutcome, archive: URL) {
+    /// split, as the save reopened it. `jar` lays it out as a jar.
+    public func compressArchive(_ items: [URL], to destination: URL, options: CompressionOptions? = nil, jar: JarPackaging? = nil) async -> (outcome: ArchiveActionOutcome, archive: URL) {
         log.notice("Compressing \(items.count) item(s) to \(destination.lastPathComponent)")
         let state = makeState()
         return await cleaning(state) {
             let jobsBefore = Set(progressCenter.jobs.map(\.id))
-            let written = await state.compress(items, to: destination, options: options, showingProgress: true)
+            let written = await state.compress(items, to: destination, options: options, jar: jar, showingProgress: true)
             let archive = state.url ?? destination
             if written { return (.done, archive) }
             let job = progressCenter.jobs.last { !jobsBefore.contains($0.id) }

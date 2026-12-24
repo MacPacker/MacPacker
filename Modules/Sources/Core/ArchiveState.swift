@@ -54,7 +54,7 @@ public enum ArchiveDropZone: Equatable, Sendable {
     case open
 }
 
-private extension ArchiveUpdateItem {
+extension ArchiveUpdateItem {
     /// Where an addition goes in the archive; `nil` for a removal or a move.
     var addedPath: String? {
         switch self {
@@ -964,6 +964,7 @@ extension ArchiveState {
     ///   progress center like an extraction: the progress window comes up once
     ///   it takes long enough, can cancel it, and stays up to say why it failed;
     ///   and the app asks before it quits in the middle of it.
+    /// - Parameter jar: how to lay it out as a jar, for one saved as that.
     /// - Returns: whether the archive was written. When it was not, `error` says
     ///   why — unless it was cancelled.
     @discardableResult
@@ -971,6 +972,7 @@ extension ArchiveState {
         _ items: [URL],
         to destination: URL,
         options: CompressionOptions? = nil,
+        jar: JarPackaging? = nil,
         showingProgress: Bool = false
     ) async -> Bool {
         create()
@@ -990,7 +992,7 @@ extension ArchiveState {
 
         var outcome = SaveOutcome.failed
         if await add(urls: items, cancel: cancel).value {
-            outcome = await startSave(to: destination, options: options, job: job, cancel: cancel)?.value ?? .failed
+            outcome = await startSave(to: destination, options: options, jar: jar, job: job, cancel: cancel)?.value ?? .failed
         } else if cancel.isCancelled {
             outcome = .cancelled
         }
@@ -1240,6 +1242,8 @@ extension ArchiveState {
     /// shown entries (and their source indices) match the file again. The
     /// write itself is `ArchiveSaver`'s; this keeps the window's state.
     ///
+    /// - Parameter jar: for an archive saved as jar. A new one is laid out as it
+    ///   says; a Save As keeps the layout the archive has.
     /// - Parameter showingProgress: for a save with no window to show its
     ///   progress in — the command-line tool's add and delete. Reported to the
     ///   progress center like a compress, which can stop it: what it had
@@ -1248,10 +1252,11 @@ extension ArchiveState {
     public func save(
         to destination: URL? = nil,
         options: CompressionOptions? = nil,
+        jar: JarPackaging? = nil,
         showingProgress: Bool = false
     ) -> Task<Void, Never>? {
         guard showingProgress, let target = destination ?? url else {
-            guard let saving = startSave(to: destination, options: options, job: nil, cancel: nil) else { return nil }
+            guard let saving = startSave(to: destination, options: options, jar: jar, job: nil, cancel: nil) else { return nil }
             return Task { _ = await saving.value }
         }
         let cancel = ExtractionCancelFlag()
@@ -1263,7 +1268,7 @@ extension ArchiveState {
             totalBytes: nil
         )
         progressCenter.setOnCancel(job) { cancel.cancel() }
-        guard let saving = startSave(to: destination, options: options, job: job, cancel: cancel) else {
+        guard let saving = startSave(to: destination, options: options, jar: jar, job: job, cancel: cancel) else {
             progressCenter.finish(job, .done)
             return nil
         }
@@ -1277,11 +1282,13 @@ extension ArchiveState {
     }
 
     /// - Parameters:
+    ///   - jar: set when the archive is saved as jar
     ///   - job: the progress center's job the write reports its bytes to, if it has one
     ///   - cancel: set to stop the write; what it had written by then is removed
     private func startSave(
         to destination: URL?,
         options: CompressionOptions?,
+        jar: JarPackaging?,
         job: UUID?,
         cancel: ExtractionCancelFlag?
     ) -> Task<SaveOutcome, Never>? {
@@ -1352,7 +1359,14 @@ extension ArchiveState {
             defer { try? FileManager.default.removeItem(at: scratch) }
             let outcome: SaveOutcome
             do {
-                let items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
+                // Without a password the writer copies locked entries as they
+                // are, and a jar takes none: Java could not open it.
+                if jar != nil, url != nil, isEncrypted == true {
+                    throw ArchiveError.saveRefused(
+                        "An encrypted archive can't be saved as a jar, because Java can't open it. Extract the files and create a new jar from them.")
+                }
+                var items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
+                if let jar, url == nil { items = jar.apply(to: items) }
                 let saved = try await makeSaver(items).save()
                 diff.removeAll()
                 nestedDiffs.removeAll()

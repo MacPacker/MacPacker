@@ -172,6 +172,35 @@
             "issues": ["478"]
           },
           {
+            "type": "feat",
+            "title": {
+                "en": "Create JAR archives",
+                "zh-Hans": "创建 JAR 压缩包",
+                "fr": "Créer des archives JAR",
+                "de": "JAR-Archive erstellen",
+                "it": "Creare archivi JAR",
+                "ja": "JAR アーカイブを作成",
+                "fa": "ساخت آرشیوهای JAR",
+                "pl": "Tworzenie archiwów JAR",
+                "pt-BR": "Criar arquivos JAR",
+                "ru": "Создание архивов JAR",
+                "uk": "Створення архівів JAR",
+                "es-MX": "Crear archivos JAR",
+                "ko": "JAR 압축 파일 만들기",
+                "nl": "JAR-archieven maken",
+                "tr": "JAR arşivleri oluşturma",
+                "vi": "Tạo tệp nén JAR",
+                "ar": "إنشاء أرشيفات JAR",
+                "ca": "Crea arxius JAR",
+                "el": "Δημιουργία αρχείων JAR",
+                "nb": "Opprette JAR-arkiver",
+                "zh-TW": "製作 JAR 壓縮檔",
+                "hi": "JAR आर्काइव बनाएँ",
+                "cs": "Vytváření archivů JAR"
+            },
+            "issues": ["511"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",

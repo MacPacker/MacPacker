@@ -50,6 +50,8 @@ struct ArchiveSavePanelAccessoryView: View {
 /// window shows, with a Done button under them.
 struct ArchiveSaveOptionsView: View {
     @ObservedObject var options: ArchiveSaveOptions
+    /// Not a Save As, which keeps the layout an archive has.
+    let isNewArchive: Bool
     var onDone: () -> Void
 
     /// As wide as the Quick Compress window's options. The height follows the
@@ -58,7 +60,7 @@ struct ArchiveSaveOptionsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SaveOptionsRows(options: options)
+            SaveOptionsRows(options: options, isNewArchive: isNewArchive)
                 .padding(16)
             Divider()
             HStack {
@@ -85,6 +87,8 @@ struct SaveOptionsRows: View {
     @ObservedObject var options: ArchiveSaveOptions
     /// Quick Compress keeps its format menu in the titlebar, so it hides the row.
     var showsFormat = true
+    /// How a jar is laid out is asked for a new one only.
+    var isNewArchive = true
     /// One switch for every way of compressing, the same as in Settings.
     @AppStorage(Keys.excludeMacData) private var excludeMacData = false
     /// The eye beside the password shows both fields as typed.
@@ -108,53 +112,30 @@ struct SaveOptionsRows: View {
                     .fixedSize()
                     .accessibilityIdentifier("saveOptions.level")
             }
-            row(Text(.archiveSaveSplitIntoVolumes)) {
-                VolumeControl(options: options)
-                    .fixedSize()
-                    .accessibilityIdentifier("saveOptions.volume")
-            }
-
-            Divider()
-
-            row(Text(.commonPassword)) {
-                HStack(spacing: 6) {
-                    passwordField($options.password, id: "saveOptions.password")
-                    PasswordRevealButton(isRevealed: $showsPassword)
-                        .accessibilityIdentifier("saveOptions.showPassword")
-                }
-            }
-            row(Text(.archiveSavePasswordVerify)) {
-                HStack(spacing: 6) {
-                    passwordField($options.passwordConfirmation, id: "saveOptions.passwordVerify")
-                    // as wide as the eye above, so that the fields line up
-                    PasswordRevealButton(isRevealed: $showsPassword).hidden()
-                }
-            }
-            // zip can still use ZipCrypto for old tools; 7z is AES-256 only
-            if options.encryptions.count > 1 {
-                row(Text(.archiveSaveEncryptionMethod)) {
-                    EncryptionControl(options: options)
+            if !options.volumeSizes.isEmpty {
+                row(Text(.archiveSaveSplitIntoVolumes)) {
+                    VolumeControl(options: options)
                         .fixedSize()
-                        .accessibilityIdentifier("saveOptions.encryptionMethod")
+                        .accessibilityIdentifier("saveOptions.volume")
                 }
             }
-            // a zip always lists its file names in the clear
-            if options.canEncryptFileNames {
-                row(Text(.archiveSaveEncryptFileNames)) {
-                    Toggle(isOn: $options.encryptFileNames) { EmptyView() }
-                        .labelsHidden()
-                        .accessibilityIdentifier("saveOptions.encryptNames")
-                }
-            }
-            encryptionNote
 
             Divider()
+
+            if options.takesPassword {
+                passwordRows
+
+                Divider()
+            }
 
             Group {
-                row(Text(.archiveSaveMethod)) {
-                    MethodControl(options: options)
-                        .fixedSize()
-                        .accessibilityIdentifier("saveOptions.method")
+                // a jar is always Deflate
+                if options.methods.count > 1 {
+                    row(Text(.archiveSaveMethod)) {
+                        MethodControl(options: options)
+                            .fixedSize()
+                            .accessibilityIdentifier("saveOptions.method")
+                    }
                 }
                 if !options.dictionarySizes.isEmpty {
                     row(Text(.archiveSaveDictionarySize)) {
@@ -181,15 +162,65 @@ struct SaveOptionsRows: View {
             // at Store nothing is compressed, so these do nothing
             .disabled(!options.compresses)
 
-            row(Text(.archiveSaveExcludeMacData)) {
-                HStack(spacing: 6) {
-                    MacDataInfoButton()
-                    Toggle(isOn: $excludeMacData) { EmptyView() }
-                        .labelsHidden()
-                        .accessibilityIdentifier("saveOptions.excludeMacData")
+            if options.format == .jar {
+                if isNewArchive {
+                    row(Text(.archiveSaveAddManifest)) {
+                        Toggle(isOn: $options.addsManifest) { EmptyView() }
+                            .labelsHidden()
+                            .accessibilityIdentifier("saveOptions.addManifest")
+                    }
+                    row(Text(.archiveSaveLeaveOutEnclosingFolder)) {
+                        Toggle(isOn: $options.leavesOutEnclosingFolder) { EmptyView() }
+                            .labelsHidden()
+                            .accessibilityIdentifier("saveOptions.leaveOutFolder")
+                    }
+                }
+            } else {
+                // always left out of a jar
+                row(Text(.archiveSaveExcludeMacData)) {
+                    HStack(spacing: 6) {
+                        MacDataInfoButton()
+                        Toggle(isOn: $excludeMacData) { EmptyView() }
+                            .labelsHidden()
+                            .accessibilityIdentifier("saveOptions.excludeMacData")
+                    }
                 }
             }
         }
+    }
+
+    @ViewBuilder private var passwordRows: some View {
+        row(Text(.commonPassword)) {
+            HStack(spacing: 6) {
+                passwordField($options.password, id: "saveOptions.password")
+                PasswordRevealButton(isRevealed: $showsPassword)
+                    .accessibilityIdentifier("saveOptions.showPassword")
+            }
+        }
+        row(Text(.archiveSavePasswordVerify)) {
+            HStack(spacing: 6) {
+                passwordField($options.passwordConfirmation, id: "saveOptions.passwordVerify")
+                // as wide as the eye above, so that the fields line up
+                PasswordRevealButton(isRevealed: $showsPassword).hidden()
+            }
+        }
+        // zip can still use ZipCrypto for old tools; 7z is AES-256 only
+        if options.encryptions.count > 1 {
+            row(Text(.archiveSaveEncryptionMethod)) {
+                EncryptionControl(options: options)
+                    .fixedSize()
+                    .accessibilityIdentifier("saveOptions.encryptionMethod")
+            }
+        }
+        // a zip always lists its file names in the clear
+        if options.canEncryptFileNames {
+            row(Text(.archiveSaveEncryptFileNames)) {
+                Toggle(isOn: $options.encryptFileNames) { EmptyView() }
+                    .labelsHidden()
+                    .accessibilityIdentifier("saveOptions.encryptNames")
+            }
+        }
+        encryptionNote
     }
 
     /// Dots, or the password as typed once the eye shows it.
@@ -495,6 +526,9 @@ private final class SavePanelValidator: NSObject, NSOpenSavePanelDelegate {
 /// writes the archive to the picked location.
 @MainActor
 enum ArchiveSavePanel {
+    /// Where and how to write; `jar` is set when that is the format.
+    typealias Picked = (url: URL, options: CompressionOptions, jar: JarPackaging?)
+
     /// - Parameter onSave: called with the running save `Task` once the user
     ///   confirms the panel, or `nil` if they cancel it. Lets callers (e.g. the
     ///   save-on-close prompt) wait for the write before acting.
@@ -513,10 +547,11 @@ enum ArchiveSavePanel {
         run(options: options,
             name: state.name ?? String(localized: .commonNewArchive),
             in: state.url?.deletingLastPathComponent(),
+            isNewArchive: state.url == nil,
             window: window) { picked in
             // saved first: `onSave?(…)` would skip its argument, the save
             // included, for a caller without one
-            let save = picked.flatMap { state.save(to: $0.url, options: $0.options) }
+            let save = picked.flatMap { state.save(to: $0.url, options: $0.options, jar: $0.jar) }
             onSave?(save)
         }
     }
@@ -527,9 +562,9 @@ enum ArchiveSavePanel {
         options: ArchiveSaveOptions,
         name: String,
         in folder: URL
-    ) async -> (url: URL, options: CompressionOptions)? {
+    ) async -> Picked? {
         await withCheckedContinuation { continuation in
-            run(options: options, name: name, in: folder, window: nil) { continuation.resume(returning: $0) }
+            run(options: options, name: name, in: folder, isNewArchive: true, window: nil) { continuation.resume(returning: $0) }
         }
     }
 
@@ -540,8 +575,9 @@ enum ArchiveSavePanel {
         options: ArchiveSaveOptions,
         name: String,
         in folder: URL?,
+        isNewArchive: Bool,
         window: NSWindow?,
-        done: @escaping ((url: URL, options: CompressionOptions)?) -> Void
+        done: @escaping (Picked?) -> Void
     ) {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
@@ -563,7 +599,7 @@ enum ArchiveSavePanel {
             },
             onOptions: { [weak panel] in
                 guard let panel else { return }
-                presentOptions(on: panel, options: options)
+                presentOptions(on: panel, options: options, isNewArchive: isNewArchive)
             }))
         accessory.frame.size = accessory.fittingSize
         panel.accessoryView = accessory
@@ -579,7 +615,7 @@ enum ArchiveSavePanel {
                 return
             }
             options.remember()
-            done((url, compression))
+            done((url, compression, options.jarPackaging))
         }
         if let window {
             panel.beginSheetModal(for: window, completionHandler: completion)
@@ -599,11 +635,11 @@ enum ArchiveSavePanel {
     /// from a controller and changed `styleMask` afterwards, which rebuilt the
     /// window's frame view around content that was already there — that is what
     /// left the switches without their knob until the first click.
-    static func presentOptions(on window: NSWindow, options: ArchiveSaveOptions) {
+    static func presentOptions(on window: NSWindow, options: ArchiveSaveOptions, isNewArchive: Bool) {
         let sheet = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: ArchiveSaveOptionsView.width, height: 100),
             styleMask: [.titled], backing: .buffered, defer: false)
-        let content = NSHostingView(rootView: ArchiveSaveOptionsView(options: options) { [weak window, weak sheet] in
+        let content = NSHostingView(rootView: ArchiveSaveOptionsView(options: options, isNewArchive: isNewArchive) { [weak window, weak sheet] in
             guard let window, let sheet else { return }
             window.endSheet(sheet)
         })

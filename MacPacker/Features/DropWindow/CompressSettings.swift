@@ -9,7 +9,6 @@
 //
 
 import Core
-import Swift7zip
 import SwiftUI
 import UniformTypeIdentifiers
 import tb
@@ -29,8 +28,8 @@ struct CompressFormatMenu: View {
     var body: some View {
         Menu {
             Picker(selection: $options.format) {
-                Text(verbatim: "zip").tag(CompressionOptions.Format.zip)
-                Text(verbatim: "7z").tag(CompressionOptions.Format.sevenZ)
+                Text(verbatim: "zip").tag(ArchiveSaveOptions.Format.zip)
+                Text(verbatim: "7z").tag(ArchiveSaveOptions.Format.sevenZ)
             } label: {
                 // No label at all. Two entries called "zip" and "7z" need no
                 // heading above them, and a string that is never rendered still
