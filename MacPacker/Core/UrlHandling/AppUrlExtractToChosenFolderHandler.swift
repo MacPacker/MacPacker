@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import FinderMenu
 import Foundation
@@ -58,13 +59,8 @@ class AppUrlExtractToChosenFolderHandler: AppUrlHandler {
     /// Asks where to extract. `nil` when the panel is cancelled.
     private func chooseDestination(startingIn folder: URL) async -> URL? {
         await withCheckedContinuation { continuation in
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = false
-            panel.canChooseDirectories = true
-            panel.canCreateDirectories = true
-            panel.allowsMultipleSelection = false
+            let panel = NSOpenPanel.extractionFolder()
             panel.directoryURL = folder
-            panel.prompt = String(localized: .commonExtract)
             panel.message = String(localized: .archiveExtractChooseDestination)
             panel.level = .floating
             NSApp.activate(ignoringOtherApps: true)
