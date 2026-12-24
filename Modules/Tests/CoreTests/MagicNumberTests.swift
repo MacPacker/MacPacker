@@ -58,17 +58,6 @@ extension AllCoreTests {
             return url
         }
 
-        /// A 22-byte End-of-Central-Directory record. `diskNumber` is the 2-byte
-        /// field at offset 4 that the zip-spanned marker tests: 0 in an empty ZIP,
-        /// above 0 in the last volume of a spanned one.
-        private func eocd(diskNumber: UInt16) -> [UInt8] {
-            var b = [UInt8](repeating: 0x00, count: 22)
-            b[0] = 0x50; b[1] = 0x4B; b[2] = 0x05; b[3] = 0x06   // EOCD signature
-            b[4] = UInt8(diskNumber & 0xFF)                       // number of this disk (LE)
-            b[5] = UInt8((diskNumber >> 8) & 0xFF)
-            return b
-        }
-
         /// An empty ZIP is its end record alone, so it starts with `50 4B 05 06`
         /// instead of `50 4B 03 04`. Where the name doesn't tell the type either,
         /// opening it failed with "is not a recognised archive type" (#503).
@@ -103,18 +92,29 @@ extension AllCoreTests {
             #expect(ArchiveTypeDetector(catalog: ArchiveTypeCatalog()).detect(for: url) == nil)
         }
 
-        @Test func spannedZipEocdIsNotSwallowedByPlainZipMagic() {
-            // An EOCD with a non-zero disk field is the terminal volume of a
-            // spanned set. Adding `50 4B 05 06` to zip's magic must not make the
-            // plain-zip match swallow it — the detector reclassifies it as spanned.
-            let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
-            let url = writeTemp(eocd(diskNumber: 2), named: "spanned_\(UUID().uuidString).bin")
+        /// The last volume of a spanned ZIP can be its end record alone, which
+        /// starts like an empty ZIP. Only its disk number tells them apart (#503).
+        @Test func aLastVolumeThatStartsLikeAnEmptyZipIsSpanned() async throws {
+            let zips = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
+            let last = zips.appendingPathComponent("split_endrecord.zip")
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).bin")
+            try FileManager.default.copyItem(at: last, to: url)
             defer { try? FileManager.default.removeItem(at: url) }
 
+            let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
             let result = detector.detect(for: url)
-
             #expect(result?.type.id == "zip")
-            #expect(result?.split?.scheme == "spanned", "a non-zero disk field must keep the spanned classification")
+            #expect(result?.split?.scheme == "spanned")
+
+            // under its own name, it opens as the whole set
+            let loader = ArchiveLoader(
+                archiveTypeDetector: detector,
+                archiveEngineSelector: ArchiveEngineSelector7zip(),
+                passwordResolver: { _ in nil }
+            )
+            let set = try await loader.loadEntries(url: last)
+            #expect(set.entries.values.map(\.name) == ["lorem.txt"])
+            #expect(set.firstVolumeURL?.lastPathComponent == "split_endrecord.z01")
         }
     }
 }
