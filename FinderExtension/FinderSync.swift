@@ -280,10 +280,10 @@ class FinderSync: FIFinderSync {
             return String(localized: .commonCompressContentsTo(folder))
 
         case .checksums:
-            return String(localized: .commonChecksums)
+            return String(localized: .checksumsShow)
 
         case .verifyChecksum:
-            return String(localized: .commonVerifyChecksumFromClipboard)
+            return String(localized: .checksumsVerifyFromClipboard)
         }
     }
 

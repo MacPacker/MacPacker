@@ -158,9 +158,9 @@ private struct FinderMenuItemToggle: View {
         case .compressFolderContents:
             Text(.settingsCompressFolderContents)
         case .checksums:
-            Text(.commonChecksums)
+            Text(.checksumsShow)
         case .verifyChecksum:
-            Text(.commonVerifyChecksumFromClipboard)
+            Text(.checksumsVerifyFromClipboard)
         }
     }
 }
