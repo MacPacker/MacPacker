@@ -247,7 +247,7 @@ private struct ArchiveDropDelegate: DropDelegate {
     /// pointer doesn't leave the window), which would put the zones back on screen
     /// and leave them there. Arming is `dropEntered`'s job alone.
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard !isArchiveRow else { return DropProposal(operation: .forbidden) }
+        if isArchiveRow { return DropProposal(operation: .forbidden) }
         let current = zone(info.location)
         if activeZone != nil, activeZone != current { activeZone = current }
         return DropProposal(operation: current == .refused ? .forbidden : .copy)
@@ -262,7 +262,7 @@ private struct ArchiveDropDelegate: DropDelegate {
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        guard !isArchiveRow else { return false }
+        if isArchiveRow { return false }
         let target = zone(info.location)
         log.info("drop: performed", context: ["window": window, "zone": "\(target)"])
         if activeZone == .refused { sayRefused(false) }

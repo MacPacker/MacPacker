@@ -157,9 +157,11 @@ struct HomeView: View {
                 .animation(.easeOut(duration: 0.08), value: isCompressTargeted)
                 .accessibilityIdentifier("home.compressDropArea")
                 .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-                    // an app dragged out of a list, maybe still unpacking (#477)
+                    // An app dragged out of an archive's list is a file URL too (#477):
+                    // MacPacker's own copy, maybe still unpacking. Refused, like every
+                    // other row, which goes as a promise and never gets here.
                     // ponytail: the area still lights up for it; a DropDelegate's validateDrop if that matters
-                    guard !NSPasteboard(name: .drag).holdsArchiveRow else { return false }
+                    if NSPasteboard(name: .drag).holdsArchiveRow { return false }
                     handleCompressDrop(providers)
                     return true
                 }

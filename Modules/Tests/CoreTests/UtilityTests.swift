@@ -296,9 +296,9 @@ extension AllCoreTests {
             #expect(exists("other", in: cache))
         }
 
-        /// #477. Finder copies an app dragged out from the cache, and the app
-        /// may quit while it still does: what is being read goes once the
-        /// reader is done with it, not under it.
+        /// #477. Finder copies an app dropped on another disk out of the
+        /// cache, and MacPacker may quit before that copy is done: what is
+        /// being read goes once the reader is done with it, not under it.
         @Test func waitsForAReaderOfWhatItRemoves() async throws {
             let cache = try makeCache(holding: "temp/Probe.app/Contents")
             let file = cache.appending(path: "temp/Probe.app/Contents/Info.plist")

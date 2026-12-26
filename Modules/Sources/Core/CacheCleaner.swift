@@ -102,8 +102,9 @@ public final actor CacheCleaner {
         }
     }
 
-    /// Coordinated: Finder copies an app dragged out from here, and the app
-    /// may quit while it still does. The removal waits for the copy (#477).
+    /// Coordinated, so it waits for a Finder copy still reading from here: an
+    /// app dropped on another disk is copied out of this folder, and MacPacker
+    /// may quit before that copy is done (#477).
     private static func removeLogged(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let start = Date()

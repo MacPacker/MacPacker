@@ -2413,6 +2413,8 @@ extension ArchiveState {
 
     /// Whether a row dragged out goes as the file itself, unpacked as the drag
     /// begins, rather than as a promise: an app (#477, see `DragOutFile`).
+    /// Told from the listing, as Finder tells an app: a folder whose name ends
+    /// in `.app`. Nothing is unpacked to find out.
     public static func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
         // a folder's `ext` is empty; as a file, "app" is an application-file
         item.type != .file && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
