@@ -378,6 +378,35 @@
             "issues": ["499"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "Empty zips without an extension don't open",
+                "zh-Hans": "没有扩展名的空 zip 无法打开",
+                "fr": "Les zip vides sans extension ne s’ouvrent pas",
+                "de": "Leere zip-Archive ohne Endung öffnen sich nicht",
+                "it": "Gli zip vuoti senza estensione non si aprono",
+                "ja": "拡張子のない空の zip が開けない",
+                "fa": "فایل‌های zip خالی بدون پسوند باز نمی‌شوند",
+                "pl": "Puste pliki zip bez rozszerzenia nie otwierają się",
+                "pt-BR": "Arquivos zip vazios sem extensão não abrem",
+                "ru": "Пустые zip-архивы без расширения не открываются",
+                "uk": "Порожні zip-архіви без розширення не відкриваються",
+                "es-MX": "Los zip vacíos sin extensión no se abren",
+                "ko": "확장자가 없는 빈 zip이 열리지 않음",
+                "nl": "Lege zips zonder extensie openen niet",
+                "tr": "Uzantısı olmayan boş zip’ler açılmıyor",
+                "vi": "Không mở được tệp zip trống thiếu phần mở rộng",
+                "ar": "ملفات zip الفارغة بدون امتداد لا تُفتح",
+                "ca": "Els zip buits sense extensió no s’obren",
+                "el": "Τα κενά zip χωρίς επέκταση δεν ανοίγουν",
+                "nb": "Tomme zip-filer uten filendelse åpnes ikke",
+                "zh-TW": "沒有副檔名的空 zip 無法開啟",
+                "hi": "बिना एक्सटेंशन वाले खाली zip आर्काइव नहीं खुलते",
+                "cs": "Prázdné archivy zip bez přípony se neotevřou"
+            },
+            "issues": ["503"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "StuffIt X (.sitx) is no longer supported",
