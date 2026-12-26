@@ -750,7 +750,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         // a row inside a folder dragged along comes with the folder (#251 C4)
         let dragged = state.selectedItems.contains { $0 === item } ? state.selectedItems : [item]
         guard state.withoutNested(dragged).contains(where: { $0 === item }) else { return nil }
-        if ArchiveState.dragsOutAsFile(item) {
+        if state.dragsOutAsFile(item) {
             do {
                 let file = try state.dragOutAsFile(item: item)
                 draggedFiles.append(file)

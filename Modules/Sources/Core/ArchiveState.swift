@@ -2414,10 +2414,13 @@ extension ArchiveState {
     /// Whether a row dragged out goes as the file itself, unpacked as the drag
     /// begins, rather than as a promise: an app (#477, see `DragOutFile`).
     /// Told from the listing, as Finder tells an app: a folder whose name ends
-    /// in `.app`. Nothing is unpacked to find out.
-    public static func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
+    /// in `.app`. Nothing is unpacked to find out. Not from an encrypted
+    /// archive: its password would be asked for mid-drag, with Finder's copy
+    /// waiting. Such an app goes as a promise, as before.
+    public func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
         // a folder's `ext` is empty; as a file, "app" is an application-file
-        item.type != .file && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
+        isEncrypted != true && item.type != .file
+            && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
             .conforms(to: .applicationBundle) == true
     }
 
@@ -2441,7 +2444,9 @@ extension ArchiveState {
         let tempDirs = ExtractionTempDirectories()
         let extractor = ArchiveExtractor(
             archiveEngineSelector: effectiveEngineSelector,
-            passwordResolver: makePasswordResolver(),
+            // no prompt mid-drag, also for an encrypted archive inside: the
+            // unpack would wait for it, and Finder's copy and a quit with it
+            passwordResolver: makePasswordResolver(asking: false),
             onTempDirectoryCreated: { tempDirs.add($0) },
             // over the empty folder Finder saw, in one step
             moveItem: { from, to in

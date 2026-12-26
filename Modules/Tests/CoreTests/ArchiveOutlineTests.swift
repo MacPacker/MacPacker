@@ -540,8 +540,9 @@ extension AllCoreTests {
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: a) == nil, "the file comes a second time, beside its folder")
         }
 
-        /// Probe.app (Contents/Info.plist, Contents/MacOS/Probe) and notes.txt.
-        private func openAppArchive(in dir: URL) async throws -> ArchiveState {
+        /// Probe.app (Contents/Info.plist, Contents/MacOS/Probe) and notes.txt,
+        /// their contents encrypted with `password`, their names readable.
+        private func openAppArchive(in dir: URL, password: String? = nil) async throws -> ArchiveState {
             let source = dir.appendingPathComponent("source")
             for path in ["Probe.app/Contents/Info.plist", "Probe.app/Contents/MacOS/Probe", "notes.txt"] {
                 let url = source.appendingPathComponent(path)
@@ -549,7 +550,7 @@ extension AllCoreTests {
                 try Data(path.utf8).write(to: url)
             }
             let archive = dir.appendingPathComponent("app.zip")
-            try run("/usr/bin/zip", ["-r", archive.path, "."], cwd: source)
+            try run("/usr/bin/zip", (password.map { ["-P", $0] } ?? []) + ["-r", archive.path, "."], cwd: source)
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             let defaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
             state.defaults = defaults
@@ -615,6 +616,48 @@ extension AllCoreTests {
             #expect(list.outlineView(list.outlineView, validateDrop: row, proposedItem: nil, proposedChildIndex: 1) == [],
                     "added to the archive it came from")
             #expect(list.outlineView(list.outlineView, validateDrop: file, proposedItem: nil, proposedChildIndex: 1) == .copy)
+        }
+
+        /// #477. Unpacked as the drag began, an app of an encrypted archive
+        /// asked for its password mid-drag, and Finder's copy waited for the
+        /// answer, as did a quit. It goes as a promise, as before: the
+        /// password is asked for after the drop.
+        @Test func anAppOfAnEncryptedArchiveGoesAsAPromise() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir, password: "secret")
+            let list = makeList(.window, for: state)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: app) is NSFilePromiseProvider,
+                    "unpacked as the drag begins, behind a password prompt")
+        }
+
+        private actor PasswordAsks {
+            var count = 0
+            func add() { count += 1 }
+        }
+
+        /// #477. An app unpacked for a drag asks for no password, also where
+        /// one turns up unannounced, as in an encrypted archive inside: the
+        /// prompt came up mid-drag, Finder's copy waited for it, and a quit
+        /// while it waited never ended.
+        @Test func anAppUnpackedForADragAsksForNoPassword() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir, password: "secret")
+            let asks = PasswordAsks()
+            state.passwordProvider = { _ in
+                await asks.add()
+                return nil
+            }
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+
+            let drag = try state.dragOutAsFile(item: app)
+            await drag.work?.value
+
+            #expect(await asks.count == 0, "asked for the password mid-drag")
+            #expect(!FileManager.default.fileExists(atPath: drag.url.path), "an empty app left for Finder to copy")
         }
 
         /// #477. An app is unpacked as the drag begins, so every drag of it
