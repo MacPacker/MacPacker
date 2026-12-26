@@ -368,6 +368,45 @@ extension AllCoreTests {
             #expect(!FileManager.default.fileExists(atPath: cache.path))
         }
 
+        /// Each app dragged out held a thread of the queue `runBlocking`
+        /// shares until it was unpacked. That queue stops at
+        /// `kern.wq_max_constrained_threads`, 64 or 5 per core: with that many
+        /// apps dragged at once, the unpacking got no thread, no hold was let
+        /// go, and the quit, whose removal runs there too, never ended. Each
+        /// app beyond also stalled the drag's start for 2 s (#477). 100 is
+        /// beyond the limit on up to 19 cores.
+        @Test func manyAppsDraggedAtOnceLeaveThreadsForTheUnpackingAndTheQuit() async throws {
+            let cache = try makeCache(holding: "temp")
+            let start = Date()
+            let holds = try (0..<100).map { i in
+                let app = cache.appending(path: "temp/\(i)/App.app")
+                try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+                return CoordinatedWrite(app)
+            }
+            let holding = Date().timeIntervalSince(start)
+
+            let inTime = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    // an engine's call, as an unpack makes, then the quit's removal
+                    _ = try? await runBlocking { 0 }
+                    await CacheCleaner().removeAll(in: cache)
+                    return true
+                }
+                group.addTask {
+                    try? await Task.sleep(for: .seconds(10))
+                    // as the unpacks would end: what still waits goes on
+                    for hold in holds { hold.release() }
+                    return false
+                }
+                defer { group.cancelAll() }
+                return await group.next() ?? false
+            }
+
+            #expect(holding < 5, "each hold beyond the limit waited 2 s")
+            #expect(inTime, "no thread left")
+            #expect(!FileManager.default.fileExists(atPath: cache.path))
+        }
+
         /// At launch, what earlier launches left goes, but not this launch's
         /// folder: a window may be extracting into it already (#301).
         @Test func leftoversGoButThisLaunchsFolderStays() async throws {

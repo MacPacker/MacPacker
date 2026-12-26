@@ -140,7 +140,11 @@ final class CoordinatedWrite: @unchecked Sendable {
     init(_ url: URL) {
         self.url = url
         let held = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async { [done] in
+        // ponytail: a thread of its own, blocked until release, so a hundred
+        // apps dragged at once are a hundred threads. On the global queue they
+        // took every thread `runBlocking` has, and the unpacking got none
+        // (#477). A file presenter that delays readers would need no thread.
+        let thread = Thread { [done] in
             var error: NSError?
             NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &error) { _ in
                 held.signal()
@@ -149,6 +153,9 @@ final class CoordinatedWrite: @unchecked Sendable {
             // never held: init need not wait
             if error != nil { held.signal() }
         }
+        thread.name = "CoordinatedWrite"
+        thread.qualityOfService = .userInitiated
+        thread.start()
         // ponytail: a new folder of our own has no other coordinator, so this
         // is at once; the timeout only keeps a broken coordinator from hanging
         _ = held.wait(timeout: .now() + 2)
