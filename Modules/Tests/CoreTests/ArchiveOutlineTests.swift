@@ -633,6 +633,47 @@ extension AllCoreTests {
                     "unpacked as the drag begins, behind a password prompt")
         }
 
+        /// #477. An app inside an encrypted archive within the archive went
+        /// as a file: only the outer archive's flag was looked at. Its unpack,
+        /// which asks for no password mid-drag, was refused one and failed at
+        /// the drop, and it told an open on hover running meanwhile that its
+        /// archive wanted one, which then showed a lock. It goes as a promise,
+        /// as an app of an encrypted archive does.
+        @Test func anAppInsideAnEncryptedArchiveWithinGoesAsAPromise() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            for path in ["Probe.app/Contents/Info.plist", "Probe.app/Contents/MacOS/Probe", "Plain.app/Contents/Info.plist"] {
+                let url = source.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(path.utf8).write(to: url)
+            }
+            try run("/usr/bin/zip", ["-P", "secret", "-r", "inner.zip", "Probe.app"], cwd: source)
+            try run("/usr/bin/zip", ["-r", "plain.zip", "Plain.app"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", [outer.path, "inner.zip", "plain.zip"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let defaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.defaults = defaults
+            state.listDefaults = defaults
+            // the prompt as the archive within opens: cancelled, its names list all the same
+            state.passwordProvider = { _ in nil }
+            state.open(url: outer)
+            try await state.openTask?.value
+            let inner = try #require(state.childItems?.first { $0.name == "inner.zip" })
+            try await state.openInPlace(item: inner)
+            let app = try #require(state.displayedChildren(of: inner).first { $0.name == "Probe.app" })
+            let plain = try #require(state.childItems?.first { $0.name == "plain.zip" })
+            try await state.openInPlace(item: plain)
+            let plainApp = try #require(state.displayedChildren(of: plain).first { $0.name == "Plain.app" })
+            let list = makeList(.window, for: state)
+
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: app) is NSFilePromiseProvider,
+                    "unpacked as the drag begins, without the password it needs")
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: plainApp) is NSPasteboardItem,
+                    "an app in an archive within that needs none goes as the file still")
+        }
+
         private actor PasswordAsks {
             var count = 0
             func add() { count += 1 }

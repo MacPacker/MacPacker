@@ -97,12 +97,16 @@ public class ArchiveState: ObservableObject {
     @Published private(set) public var nestedDiffs: [UUID: [ArchiveUpdateItem]] = [:]
     /// The archives opened inside this one whose engine writes their format.
     private var editableNested: Set<UUID> = []
+    /// The archives opened inside this one with entries that need a password:
+    /// an app in one goes out as a promise (`dragsOutAsFile`).
+    private var encryptedNested: Set<UUID> = []
     /// Archives inside this one that need a password nobody gave yet: a drag
     /// opening them on hover could not ask. Their row shows a lock, and a drop
     /// on one asks after the drop (#251 G2).
     @Published public private(set) var lockedNested: Set<UUID> = []
     /// Set when a password was wanted while none could be asked for: by the
-    /// open on hover running, the only one that asks for none.
+    /// open on hover running. The unpack of an app dragged out asks for none
+    /// too, but takes no app of an archive that needs one (`dragsOutAsFile`).
     private var passwordWasWanted = false
     /// The last open in place, which the next one waits for.
     private var openingInPlace: Task<Void, Never>?
@@ -391,6 +395,7 @@ extension ArchiveState {
         self.canBeEdited = false
         self.nestedDiffs = [:]
         self.editableNested = []
+        self.encryptedNested = []
         self.lockedNested = []
         // A failed open sets its reason after this, so its alert still shows.
         self.openError = nil
@@ -2037,7 +2042,8 @@ extension ArchiveState {
                    loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
                     editableNested.insert(archiveItem.id)
                 }
-                
+                if loaderResult.isEncrypted { encryptedNested.insert(archiveItem.id) }
+
                 if let tempDirectory = loaderResult.tempDirectory {
                     tempDirectories.append(tempDirectory)
                 }
@@ -2070,6 +2076,7 @@ extension ArchiveState {
                 if cancel?.isCancelled == true || entries[archiveItem.id] !== archiveItem {
                     archiveItem.close()
                     editableNested.remove(archiveItem.id)
+                    encryptedNested.remove(archiveItem.id)
                     if let tempDirectory = loaderResult.tempDirectory { await forget(tempDirectory) }
                     throw CancellationError()
                 }
@@ -2415,13 +2422,15 @@ extension ArchiveState {
     /// begins, rather than as a promise: an app (#477, see `DragOutFile`).
     /// Told from the listing, as Finder tells an app: a folder whose name ends
     /// in `.app`. Nothing is unpacked to find out. Not from an encrypted
-    /// archive: its password would be asked for mid-drag, with Finder's copy
-    /// waiting. Such an app goes as a promise, as before.
+    /// archive, nor from one within it: its password would be asked for
+    /// mid-drag, with Finder's copy waiting. Such an app goes as a promise, as
+    /// before.
     public func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
         // a folder's `ext` is empty; as a file, "app" is an application-file
         isEncrypted != true && item.type != .file
             && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
             .conforms(to: .applicationBundle) == true
+            && !pathUp(from: item).contains { encryptedNested.contains($0.id) }
     }
 
     /// Starts unpacking an app dragged out, for the drop to copy (#477).
