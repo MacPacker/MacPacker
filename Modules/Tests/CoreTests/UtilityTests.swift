@@ -296,6 +296,117 @@ extension AllCoreTests {
             #expect(exists("other", in: cache))
         }
 
+        /// #477. Finder copies an app dropped on another disk out of the
+        /// cache, and MacPacker may quit before that copy is done: what is
+        /// being read goes once the reader is done with it, not under it.
+        @Test func waitsForAReaderOfWhatItRemoves() async throws {
+            let cache = try makeCache(holding: "temp/Probe.app/Contents")
+            let file = cache.appending(path: "temp/Probe.app/Contents/Info.plist")
+            try Data("plist".utf8).write(to: file)
+            let reading = DispatchSemaphore(value: 0)
+            let removed = DispatchSemaphore(value: 0)
+            // Finder's copy: a coordinated read, under way as the cache goes
+            let reader = Task.detached {
+                try await runBlocking { @Sendable in
+                    var found = false
+                    var error: NSError?
+                    NSFileCoordinator().coordinate(readingItemAt: file.deletingLastPathComponent().deletingLastPathComponent(), options: [], error: &error) { _ in
+                        reading.signal()
+                        // the removal done, or waiting for this read
+                        _ = removed.wait(timeout: .now() + 0.3)
+                        found = FileManager.default.fileExists(atPath: file.path)
+                    }
+                    if let error { throw error }
+                    return found
+                }
+            }
+            try await runBlocking { @Sendable in reading.wait() }
+
+            await CacheCleaner().remove([cache.appending(component: "temp")])
+            removed.signal()
+
+            #expect(try await reader.value, "removed while Finder read it")
+            #expect(!exists("temp", in: cache))
+        }
+
+        /// #477. An app still unpacking for a drag holds a coordinated write
+        /// on its folder, and quit removes the whole cache: the removal
+        /// waited for the hold, so for the whole unpack, and for ever when the
+        /// unpack waited for a password. The app hid and never quit. What is
+        /// held goes first: Finder, waiting to copy the app, finds none
+        /// rather than an empty one.
+        @Test func removingAllDoesNotWaitForAnAppStillUnpacking() async throws {
+            let cache = try makeCache(holding: "temp/Probe.app")
+            let app = cache.appending(path: "temp/Probe.app")
+            let hold = CoordinatedWrite(app)
+            // Finder's copy, waiting for the app
+            let reader = Task.detached {
+                try await runBlocking { @Sendable in
+                    var found = false
+                    NSFileCoordinator().coordinate(readingItemAt: app, options: [], error: nil) { url in
+                        found = FileManager.default.fileExists(atPath: url.path)
+                    }
+                    return found
+                }
+            }
+
+            let removal = Task { await CacheCleaner().removeAll(in: cache) }
+            let inTime = await withTaskGroup(of: Bool.self) { group in
+                group.addTask { await removal.value; return true }
+                group.addTask {
+                    try? await Task.sleep(for: .seconds(5))
+                    // as the unpack ends: a removal still waiting goes on
+                    hold.release()
+                    return false
+                }
+                defer { group.cancelAll() }
+                return await group.next() ?? false
+            }
+
+            #expect(inTime, "waited for the unpack")
+            #expect(try await reader.value == false, "an empty app left for Finder to copy")
+            #expect(!FileManager.default.fileExists(atPath: cache.path))
+        }
+
+        /// Each app dragged out held a thread of the queue `runBlocking`
+        /// shares until it was unpacked. That queue stops at
+        /// `kern.wq_max_constrained_threads`, 64 or 5 per core: with that many
+        /// apps dragged at once, the unpacking got no thread, no hold was let
+        /// go, and the quit, whose removal runs there too, never ended. Each
+        /// app beyond also stalled the drag's start for 2 s (#477). 100 is
+        /// beyond the limit on up to 19 cores.
+        @Test func manyAppsDraggedAtOnceLeaveThreadsForTheUnpackingAndTheQuit() async throws {
+            let cache = try makeCache(holding: "temp")
+            let start = Date()
+            let holds = try (0..<100).map { i in
+                let app = cache.appending(path: "temp/\(i)/App.app")
+                try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+                return CoordinatedWrite(app)
+            }
+            let holding = Date().timeIntervalSince(start)
+
+            let inTime = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    // an engine's call, as an unpack makes, then the quit's removal
+                    _ = try? await runBlocking { 0 }
+                    await CacheCleaner().removeAll(in: cache)
+                    return true
+                }
+                group.addTask {
+                    try? await Task.sleep(for: .seconds(10))
+                    // as the unpacks would end: what still waits goes on
+                    for hold in holds { hold.release() }
+                    return false
+                }
+                defer { group.cancelAll() }
+                return await group.next() ?? false
+            }
+
+            #expect(holding < 5, "each hold beyond the limit waited 2 s")
+            #expect(inTime, "no thread left")
+            #expect(!FileManager.default.fileExists(atPath: cache.path))
+        }
+
         /// At launch, what earlier launches left goes, but not this launch's
         /// folder: a window may be extracting into it already (#301).
         @Test func leftoversGoButThisLaunchsFolderStays() async throws {

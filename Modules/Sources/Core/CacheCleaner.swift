@@ -58,9 +58,15 @@ public final actor CacheCleaner {
         }
     }
 
-    /// Removes everything in the cache, this launch's files too.
+    /// Removes everything in the cache, this launch's files too. An app still
+    /// unpacking for a drag holds its folder, and the removal waited for it:
+    /// at quit the app hid and went on unpacking, or never quit when the
+    /// unpack waited for a password (#477). It lets go of the app first.
     public func removeAll(in folder: URL = CacheCleaner.folder) async {
-        await remove([folder])
+        try? await runBlocking {
+            CoordinatedWrite.releaseAll(inside: folder)
+            Self.removeLogged([folder])
+        }
     }
 
     /// Quick Look, as it opens an archive: removes what earlier previews left,
@@ -102,12 +108,20 @@ public final actor CacheCleaner {
         }
     }
 
+    /// Coordinated, so it waits for a Finder copy still reading from here: an
+    /// app dropped on another disk is copied out of this folder, and MacPacker
+    /// may quit before that copy is done (#477).
     private static func removeLogged(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let start = Date()
         for url in urls {
             do {
-                try removeItem(at: url)
+                var coordinationError: NSError?
+                var removalError: Error?
+                NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
+                    do { try removeItem(at: url) } catch { removalError = error }
+                }
+                if let error = coordinationError ?? removalError { throw error }
             } catch {
                 log.error("Could not clear cache", context: ["error": error.localizedDescription])
             }

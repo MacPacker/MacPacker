@@ -10,6 +10,7 @@
 //
 
 import AppKit
+import ArchiveUI
 import Core
 import SwiftUI
 import UniformTypeIdentifiers
@@ -156,6 +157,11 @@ struct HomeView: View {
                 .animation(.easeOut(duration: 0.08), value: isCompressTargeted)
                 .accessibilityIdentifier("home.compressDropArea")
                 .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                    // An app dragged out of an archive's list is a file URL too (#477):
+                    // MacPacker's own copy, maybe still unpacking. Refused, like every
+                    // other row, which goes as a promise and never gets here.
+                    // ponytail: the area still lights up for it; a DropDelegate's validateDrop if that matters
+                    if NSPasteboard(name: .drag).holdsArchiveRow { return false }
                     handleCompressDrop(providers)
                     return true
                 }

@@ -10,6 +10,7 @@ import Foundation
 import Swift7zip
 import SwiftUI
 import tb
+import UniformTypeIdentifiers
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "archive")
 private let extractLog = tb.Logger(subsystem: "app.MacPacker", category: "extraction")
@@ -96,12 +97,16 @@ public class ArchiveState: ObservableObject {
     @Published private(set) public var nestedDiffs: [UUID: [ArchiveUpdateItem]] = [:]
     /// The archives opened inside this one whose engine writes their format.
     private var editableNested: Set<UUID> = []
+    /// The archives opened inside this one with entries that need a password:
+    /// an app in one goes out as a promise (`dragsOutAsFile`).
+    private var encryptedNested: Set<UUID> = []
     /// Archives inside this one that need a password nobody gave yet: a drag
     /// opening them on hover could not ask. Their row shows a lock, and a drop
     /// on one asks after the drop (#251 G2).
     @Published public private(set) var lockedNested: Set<UUID> = []
     /// Set when a password was wanted while none could be asked for: by the
-    /// open on hover running, the only one that asks for none.
+    /// open on hover running. The unpack of an app dragged out asks for none
+    /// too, but takes no app of an archive that needs one (`dragsOutAsFile`).
     private var passwordWasWanted = false
     /// The last open in place, which the next one waits for.
     private var openingInPlace: Task<Void, Never>?
@@ -390,6 +395,7 @@ extension ArchiveState {
         self.canBeEdited = false
         self.nestedDiffs = [:]
         self.editableNested = []
+        self.encryptedNested = []
         self.lockedNested = []
         // A failed open sets its reason after this, so its alert still shows.
         self.openError = nil
@@ -2036,7 +2042,8 @@ extension ArchiveState {
                    loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
                     editableNested.insert(archiveItem.id)
                 }
-                
+                if loaderResult.isEncrypted { encryptedNested.insert(archiveItem.id) }
+
                 if let tempDirectory = loaderResult.tempDirectory {
                     tempDirectories.append(tempDirectory)
                 }
@@ -2069,6 +2076,7 @@ extension ArchiveState {
                 if cancel?.isCancelled == true || entries[archiveItem.id] !== archiveItem {
                     archiveItem.close()
                     editableNested.remove(archiveItem.id)
+                    encryptedNested.remove(archiveItem.id)
                     if let tempDirectory = loaderResult.tempDirectory { await forget(tempDirectory) }
                     throw CancellationError()
                 }
@@ -2408,6 +2416,75 @@ extension ArchiveState {
             progressCenter.finish(jobId, .failed(error.localizedDescription))
             throw error
         }
+    }
+
+    /// Whether a row dragged out goes as the file itself, unpacked as the drag
+    /// begins, rather than as a promise: an app (#477, see `DragOutFile`).
+    /// Told from the listing, as Finder tells an app: a folder whose name ends
+    /// in `.app`. Nothing is unpacked to find out. Not from an encrypted
+    /// archive, nor from one within it: its password would be asked for
+    /// mid-drag, with Finder's copy waiting. Such an app goes as a promise, as
+    /// before.
+    public func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
+        // a folder's `ext` is empty; as a file, "app" is an application-file
+        isEncrypted != true && item.type != .file
+            && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
+            .conforms(to: .applicationBundle) == true
+            && !pathUp(from: item).contains { encryptedNested.contains($0.id) }
+    }
+
+    /// Starts unpacking an app dragged out, for the drop to copy (#477).
+    public func dragOutAsFile(item: ArchiveItem) throws -> DragOutFile {
+        // all it needs from the window now: the window may close before the
+        // unpacking is done, and goes on to show another archive
+        guard let batch = try ArchiveBatchResolver().resolveBatches(for: [item], in: entries, using: effectiveEngineSelector).first else {
+            throw ArchiveError.extractionFailed("Could not resolve batch")
+        }
+        guard let folder = ArchiveSupportUtilities().createTempDirectory()?.url else {
+            throw ArchiveError.extractionFailed("Could not create temp directory")
+        }
+        // Not in `tempDirectories`: dropped, the app is Finder's to copy, from
+        // when it is all there, and the window may close before. It goes as
+        // the app quits, once Finder has read it (`CacheCleaner`).
+        let app = folder.appending(component: item.name)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: false)
+        let hold = CoordinatedWrite(app)
+        let drag = DragOutFile(url: app, center: progressCenter, archiveName: name ?? url?.lastPathComponent ?? "Archive")
+        let tempDirs = ExtractionTempDirectories()
+        let extractor = ArchiveExtractor(
+            archiveEngineSelector: effectiveEngineSelector,
+            // no prompt mid-drag, also for an encrypted archive inside: the
+            // unpack would wait for it, and Finder's copy and a quit with it
+            passwordResolver: makePasswordResolver(asking: false),
+            onTempDirectoryCreated: { tempDirs.add($0) },
+            // over the empty folder Finder saw, in one step
+            moveItem: { from, to in
+                guard rename(from.path, to.path) == 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+            }
+        )
+        drag.work = Task {
+            defer { hold.release() }
+            do {
+                _ = try await extractor.extract(
+                    batch: batch,
+                    as: app,
+                    onProgress: drag.progress.callback(center: progressCenter, cancelFlag: drag.cancelFlag)
+                )
+                drag.finished(.done)
+            } catch {
+                // no empty app for the drop to copy
+                try? FileManager.default.removeItem(at: app)
+                if !(error is CancellationError) { extractLog.error(error) }
+                drag.finished(error is CancellationError ? .cancelled : .failed(error.localizedDescription))
+            }
+            tempDirectories.append(contentsOf: tempDirs.all)
+        }
+        drag.discard = { [tempDirs] in
+            for directory in [folder] + tempDirs.all { await self.forget(directory) }
+        }
+        return drag
     }
 
     /// True when `items` selects every top-level entry of the archive — the

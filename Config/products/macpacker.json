@@ -436,6 +436,35 @@
             "issues": ["503"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "Apps dragged to Applications blocked by macOS from starting",
+                "zh-Hans": "拖到“应用程序”文件夹的 App 被 macOS 阻止启动",
+                "fr": "macOS bloquait le lancement des apps glissées dans Applications",
+                "de": "macOS blockierte nach „Programme“ gezogene Apps beim Start",
+                "it": "macOS bloccava l’avvio delle app trascinate in Applicazioni",
+                "ja": "「アプリケーション」フォルダにドラッグしたアプリの起動をmacOSがブロックする",
+                "fa": "macOS اجرای برنامه‌های کشیده‌شده به Applications را مسدود می‌کرد",
+                "pl": "macOS blokował start aplikacji przeciągniętych do folderu Aplikacje",
+                "pt-BR": "macOS bloqueava a abertura de apps arrastados para Aplicativos",
+                "ru": "Приложения, перетащенные в «Программы», не запускались из-за macOS",
+                "uk": "Застосунки, перетягнуті в «Програми», не запускалися через macOS",
+                "es-MX": "macOS impedía abrir apps arrastradas a Aplicaciones",
+                "ko": "응용 프로그램 폴더로 드래그한 앱의 실행을 macOS가 차단함",
+                "nl": "macOS liet naar de map Apps gesleepte apps niet starten",
+                "tr": "macOS, Uygulamalar’a sürüklenen uygulamaların açılmasını engelliyordu",
+                "vi": "macOS chặn khởi động ứng dụng được kéo vào thư mục Ứng dụng",
+                "ar": "كان macOS يمنع تشغيل التطبيقات المسحوبة إلى مجلد التطبيقات",
+                "ca": "macOS impedia obrir les apps arrossegades a Apps",
+                "el": "Το macOS εμπόδιζε το άνοιγμα εφαρμογών που σύρθηκαν στις Εφαρμογές",
+                "nb": "macOS hindret apper dratt til Apper-mappen i å starte",
+                "zh-TW": "拖到「應用程式」檔案夾的 App 被 macOS 阻止啟動",
+                "hi": "ऐप्लिकेशन फ़ोल्डर में ड्रैग किए गए ऐप को macOS चलने से रोकता था",
+                "cs": "macOS blokoval spuštění aplikací přetažených do složky Aplikace"
+            },
+            "issues": ["477"]
+          },
+          {
             "type": "lang",
             "title": {
                 "en": "Language update",
