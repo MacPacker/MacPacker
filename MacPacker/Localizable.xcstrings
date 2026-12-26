@@ -10823,6 +10823,18 @@
         }
       }
     },
+    "checksumsShow": {
+      "comment": "Menu entry, in Finder's context menu and in the list of context menu entries in Settings: opens a window with the checksums of the selected files (CRC-32, MD5, SHA-1, SHA-256 and SHA-512), each with a button that copies it. A checksum is a short code computed from a file's contents; download pages publish them so that a download can be checked. The ellipsis says that it opens a window.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums…"
+          }
+        }
+      }
+    },
     "checksumsTitle": {
       "comment": "Title of the window that lists the checksums of files selected in Finder, and of the section of the archive window's inspector that lists those of the selected file: CRC-32, MD5, SHA-1, SHA-256 and SHA-512.",
       "extractionState": "manual",
@@ -10831,6 +10843,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checksums"
+          }
+        }
+      }
+    },
+    "checksumsVerifyFromClipboard": {
+      "comment": "Menu entry, in Finder's context menu and in the list of context menu entries in Settings: checks whether the checksum the user copied, usually from the page the file was downloaded from, is one of the selected file's checksums, and shows whether it matches. Clipboard: use the name macOS gives it in this language.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
           }
         }
       }

@@ -26,13 +26,16 @@ installs it from Settings ▸ CLI.
 | Create zip or 7z | `macpacker create <new.zip\|new.7z> <files or folders>...` |
 | Add to an existing zip/7z | `macpacker create <existing archive> <files>...` |
 | Remove entries from a zip/7z | `macpacker delete <archive> <path-in-archive>...` |
+| Checksums of files (CRC-32, MD5, SHA-1, SHA-256, SHA-512) | `macpacker checksum <file>... --json` |
 | Supported formats | `macpacker formats --json` |
 
 Prefer `--json` whenever you read the output. Paths inside an archive use `/`
 and are relative to its top level, exactly as `list --json` prints them.
 `extract`, `create` and `delete` print one object per archive: `result` (`ok`,
 `error` or `cancelled`), `error`, and what was written as it really is named:
-`extracted`, `volumes` of a split archive, `added`, `removed`.
+`extracted`, `volumes` of a split archive, `added`, `removed`. `checksum`
+prints one object per file: `file`, `result`, `error`, and the checksums in
+lowercase hex as `crc32`, `md5`, `sha1`, `sha256` and `sha512`.
 
 ## Extracting
 
@@ -79,5 +82,5 @@ further archive).
 ## Short forms
 
 `macpacker x a.7z -oOut -pPW`, `macpacker a -tzip -mx=9 b.zip dir`,
-`macpacker l` and `macpacker t` work too. Prefer the long forms above in
-anything you write for the user.
+`macpacker l`, `macpacker t` and `macpacker h` work too. Prefer the long
+forms above in anything you write for the user.

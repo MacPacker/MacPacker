@@ -8,6 +8,7 @@
 //      macpacker x archive.7z docs/a.txt              → extract … --entry docs/a.txt
 //      macpacker a -tzip -mx=9 backup.zip Documents   → create --format zip --level 9 …
 //      macpacker l archive.rar, t archive.zip         → list, test
+//      macpacker h file.iso                           → checksum
 //
 //  The syntax is MacPacker's own: 7-Zip's was the model, and it may part from
 //  it. Values are glued to their switches (-oDIR, -pPW, -mx9), which
@@ -27,6 +28,7 @@ enum CommandLineSyntax {
         "t": "test",
         "d": "delete",
         "i": "formats",
+        "h": "checksum",
     ]
 
     static func rewrite(_ args: [String]) -> [String] {

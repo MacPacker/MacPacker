@@ -22,6 +22,10 @@ public enum AppUrlAction: String, Sendable {
     case addToArchive
     /// Asks for the archive's name, place and options, then compresses there.
     case compressTo
+    /// A window with the files' checksums (#233).
+    case checksums
+    /// The same window, checking the files against the clipboard (#233).
+    case verifyChecksum
 }
 
 public extension AppUrlAction {
@@ -39,7 +43,7 @@ public extension AppUrlAction {
         case .extractHere, .extractTo:
             true
         case .extractToFolder, .open, .test, .compress, .compressForWindows, .compressEach,
-             .compressContents, .addToArchive, .compressTo:
+             .compressContents, .addToArchive, .compressTo, .checksums, .verifyChecksum:
             false
         }
     }
@@ -48,14 +52,14 @@ public extension AppUrlAction {
 public extension AppUrlAction {
     /// Whether the app comes to the front for this action: it opens a window
     /// to work in, or starts by asking where to. Every other action extracts,
-    /// compresses or tests while the user stays in Finder, which keeps the
-    /// focus from the click to the result (#279).
+    /// compresses, tests or verifies while the user stays in Finder, which
+    /// keeps the focus from the click to the result (#279).
     var bringsAppToFront: Bool {
         switch self {
-        case .open, .addToArchive, .extractTo, .compressTo:
+        case .open, .addToArchive, .extractTo, .compressTo, .checksums:
             true
         case .extractHere, .extractToFolder, .test, .compress, .compressForWindows, .compressEach,
-             .compressContents:
+             .compressContents, .verifyChecksum:
             false
         }
     }
