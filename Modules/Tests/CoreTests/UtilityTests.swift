@@ -329,6 +329,45 @@ extension AllCoreTests {
             #expect(!exists("temp", in: cache))
         }
 
+        /// #477. An app still unpacking for a drag holds a coordinated write
+        /// on its folder, and quit removes the whole cache: the removal
+        /// waited for the hold, so for the whole unpack, and for ever when the
+        /// unpack waited for a password. The app hid and never quit. What is
+        /// held goes first: Finder, waiting to copy the app, finds none
+        /// rather than an empty one.
+        @Test func removingAllDoesNotWaitForAnAppStillUnpacking() async throws {
+            let cache = try makeCache(holding: "temp/Probe.app")
+            let app = cache.appending(path: "temp/Probe.app")
+            let hold = CoordinatedWrite(app)
+            // Finder's copy, waiting for the app
+            let reader = Task.detached {
+                try await runBlocking { @Sendable in
+                    var found = false
+                    NSFileCoordinator().coordinate(readingItemAt: app, options: [], error: nil) { url in
+                        found = FileManager.default.fileExists(atPath: url.path)
+                    }
+                    return found
+                }
+            }
+
+            let removal = Task { await CacheCleaner().removeAll(in: cache) }
+            let inTime = await withTaskGroup(of: Bool.self) { group in
+                group.addTask { await removal.value; return true }
+                group.addTask {
+                    try? await Task.sleep(for: .seconds(5))
+                    // as the unpack ends: a removal still waiting goes on
+                    hold.release()
+                    return false
+                }
+                defer { group.cancelAll() }
+                return await group.next() ?? false
+            }
+
+            #expect(inTime, "waited for the unpack")
+            #expect(try await reader.value == false, "an empty app left for Finder to copy")
+            #expect(!FileManager.default.fileExists(atPath: cache.path))
+        }
+
         /// At launch, what earlier launches left goes, but not this launch's
         /// folder: a window may be extracting into it already (#301).
         @Test func leftoversGoButThisLaunchsFolderStays() async throws {

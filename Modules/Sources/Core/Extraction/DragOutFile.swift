@@ -119,9 +119,26 @@ final class ProgressRelay: @unchecked Sendable {
 /// A coordinated write on `url`, held from `init` to `release()`: a reader
 /// that coordinates, as Finder's copy does, waits for it.
 final class CoordinatedWrite: @unchecked Sendable {
+    /// For `releaseAll(inside:)`.
+    nonisolated(unsafe) private static var unreleased: [ObjectIdentifier: CoordinatedWrite] = [:]
+    private static let lock = NSLock()
+    private let url: URL
     private let done = DispatchSemaphore(value: 0)
 
+    /// Lets go of every hold inside `folder`, for the folder to be removed:
+    /// the removal coordinates too, and would wait for them (#477). What is
+    /// held goes first, so a reader waiting for it, Finder's copy, finds
+    /// nothing rather than an app not all there.
+    static func releaseAll(inside folder: URL) {
+        let inside = lock.withLock { unreleased.values.filter { $0.url.path.hasPrefix(folder.path + "/") } }
+        for hold in inside {
+            try? FileManager.default.removeItem(at: hold.url)
+            hold.release()
+        }
+    }
+
     init(_ url: URL) {
+        self.url = url
         let held = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInitiated).async { [done] in
             var error: NSError?
@@ -135,9 +152,11 @@ final class CoordinatedWrite: @unchecked Sendable {
         // ponytail: a new folder of our own has no other coordinator, so this
         // is at once; the timeout only keeps a broken coordinator from hanging
         _ = held.wait(timeout: .now() + 2)
+        Self.lock.withLock { Self.unreleased[ObjectIdentifier(self)] = self }
     }
 
     func release() {
+        guard Self.lock.withLock({ Self.unreleased.removeValue(forKey: ObjectIdentifier(self)) }) != nil else { return }
         done.signal()
     }
 }
