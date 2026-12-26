@@ -436,6 +436,35 @@
             "issues": ["503"]
           },
           {
+            "type": "lang",
+            "title": {
+                "en": "Language update",
+                "zh-Hans": "语言更新",
+                "fr": "Mise à jour des traductions",
+                "de": "Sprachaktualisierung",
+                "it": "Aggiornamento delle traduzioni",
+                "ja": "翻訳の更新",
+                "fa": "به‌روزرسانی ترجمه‌ها",
+                "pl": "Aktualizacja tłumaczeń",
+                "pt-BR": "Atualização de traduções",
+                "ru": "Обновление переводов",
+                "uk": "Оновлення перекладів",
+                "es-MX": "Actualización de traducciones",
+                "ko": "번역 업데이트",
+                "nl": "Taalupdate",
+                "tr": "Çeviri güncellemesi",
+                "vi": "Cập nhật ngôn ngữ",
+                "ar": "تحديث الترجمات",
+                "ca": "Actualització de traduccions",
+                "el": "Ενημέρωση μεταφράσεων",
+                "nb": "Oppdatering av oversettelser",
+                "zh-TW": "語言更新",
+                "hi": "अनुवाद अपडेट",
+                "cs": "Aktualizace překladů"
+            },
+            "issues": ["428"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "StuffIt X (.sitx) is no longer supported",
