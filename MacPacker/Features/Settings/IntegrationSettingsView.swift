@@ -157,6 +157,10 @@ private struct FinderMenuItemToggle: View {
             Text(.settingsCompressEachItemSeparately)
         case .compressFolderContents:
             Text(.settingsCompressFolderContents)
+        case .checksums:
+            Text(.checksumsShow)
+        case .verifyChecksum:
+            Text(.checksumsVerifyFromClipboard)
         }
     }
 }

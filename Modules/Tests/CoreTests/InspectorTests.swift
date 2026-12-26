@@ -214,6 +214,21 @@ extension AllCoreTests {
             #expect(checksums.verdict == nil)
         }
 
+        @Test("Compare with Clipboard holds a list's line for the file that shows, not another file's")
+        func compareWithListLines() async throws {
+            let state = try await open(smoke.appending(component: "smoke.zip"))
+            let checksums = InspectorChecksums(state: state)
+            let wrong = String(repeating: "0", count: 64)
+
+            await checksums.show(.item(try entry("hello world.txt", in: state)))?.value
+            checksums.compare(with: "\(wrong)  hello world.txt\n\(try #require(Self.hello.values[.sha256]))  README.md")
+            #expect(checksums.verdict == .noMatch)
+
+            await checksums.show(try #require(InspectorChecksums.subject(in: state)))?.value
+            checksums.compare(with: "\(wrong)  smoke.zip\n\(try #require(Self.smokeZip.values[.sha256]))  other.zip")
+            #expect(checksums.verdict == .noMatch)
+        }
+
         @Test("Stopped while unpacking: nothing shows, and what was unpacked is gone")
         func stopped() async throws {
             let state = try await open(smoke.appending(component: "smoke.zip"))

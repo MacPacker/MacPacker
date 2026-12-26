@@ -172,6 +172,35 @@
             "issues": ["478"]
           },
           {
+            "type": "feat",
+            "title": {
+                "en": "Checksums in the Finder menu",
+                "zh-Hans": "Finder 菜单中的校验和",
+                "fr": "Sommes de contrôle dans le menu du Finder",
+                "de": "Prüfsummen im Finder-Menü",
+                "it": "Checksum nel menu del Finder",
+                "ja": "Finder のメニューでチェックサムを表示",
+                "fa": "چک‌سام‌ها در منوی Finder",
+                "pl": "Sumy kontrolne w menu Findera",
+                "pt-BR": "Somas de verificação no menu do Finder",
+                "ru": "Контрольные суммы в меню Finder",
+                "uk": "Контрольні суми в меню Finder",
+                "es-MX": "Sumas de verificación en el menú del Finder",
+                "ko": "Finder 메뉴에서 체크섬 확인",
+                "nl": "Controlesommen in het Finder-menu",
+                "tr": "Finder menüsünde sağlama toplamları",
+                "vi": "Checksum trong menu Finder",
+                "ar": "مجاميع التحقق في قائمة Finder",
+                "ca": "Sumes de verificació al menú del Finder",
+                "el": "Αθροίσματα ελέγχου στο μενού του Finder",
+                "nb": "Sjekksummer i Finder-menyen",
+                "zh-TW": "Finder 選單中的總和檢查碼",
+                "hi": "Finder मेनू में चेकसम",
+                "cs": "Kontrolní součty v nabídce Finderu"
+            },
+            "issues": ["233"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",
@@ -434,6 +463,35 @@
                 "cs": "macOS blokoval spuštění aplikací přetažených do složky Aplikace"
             },
             "issues": ["477"]
+          },
+          {
+            "type": "lang",
+            "title": {
+                "en": "Language update",
+                "zh-Hans": "语言更新",
+                "fr": "Mise à jour des traductions",
+                "de": "Sprachaktualisierung",
+                "it": "Aggiornamento delle traduzioni",
+                "ja": "翻訳の更新",
+                "fa": "به‌روزرسانی ترجمه‌ها",
+                "pl": "Aktualizacja tłumaczeń",
+                "pt-BR": "Atualização de traduções",
+                "ru": "Обновление переводов",
+                "uk": "Оновлення перекладів",
+                "es-MX": "Actualización de traducciones",
+                "ko": "번역 업데이트",
+                "nl": "Taalupdate",
+                "tr": "Çeviri güncellemesi",
+                "vi": "Cập nhật ngôn ngữ",
+                "ar": "تحديث الترجمات",
+                "ca": "Actualització de traduccions",
+                "el": "Ενημέρωση μεταφράσεων",
+                "nb": "Oppdatering av oversettelser",
+                "zh-TW": "語言更新",
+                "hi": "अनुवाद अपडेट",
+                "cs": "Aktualizace překladů"
+            },
+            "issues": ["428"]
           },
           {
             "type": "core",

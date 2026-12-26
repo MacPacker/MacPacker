@@ -165,6 +165,14 @@ public final class InspectorChecksums: ObservableObject {
     public enum Subject: Hashable, Sendable {
         case item(ArchiveItem)
         case archive(URL, saves: Int)
+
+        /// Its name, as a checksum list gives it.
+        var name: String {
+            switch self {
+            case .item(let item): item.name
+            case .archive(let url, _): url.lastPathComponent
+            }
+        }
     }
 
     @Published public private(set) var status: Status = .none
@@ -221,10 +229,10 @@ public final class InspectorChecksums: ObservableObject {
     }
 
     /// Compare with Clipboard: whether `text`, the clipboard's, holds one of
-    /// the checksums that show.
+    /// the checksums that show, on the line for this file if it is a list.
     public func compare(with text: String) {
-        guard case .done(let checksums) = status else { return }
-        verdict = checksums.verdict(on: text)
+        guard case .done(let checksums) = status, let subject else { return }
+        verdict = checksums.verdict(on: text, name: subject.name)
     }
 
     /// Calculate: reads them whatever the size, asking for a password where
