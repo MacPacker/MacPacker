@@ -159,6 +159,8 @@ private struct FavoriteTable: NSViewRepresentable {
         table.menu = NSMenu()
         table.menu?.delegate = context.coordinator
         table.menu?.autoenablesItems = false
+        // a click on a favorite leaves the keys with the archive's list, as in Finder
+        table.refusesFirstResponder = true
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         table.setDraggingSourceOperationMask([], forLocal: false)
         table.registerForDraggedTypes([Coordinator.favorite] + ArchiveOutlineView.draggedTypes)
@@ -167,6 +169,8 @@ private struct FavoriteTable: NSViewRepresentable {
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
+        // a mouse's scroll bar only once there is something to scroll
+        scroll.autohidesScrollers = true
         scroll.documentView = table
         return scroll
     }

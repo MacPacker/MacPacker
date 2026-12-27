@@ -85,12 +85,14 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         // the split view keeps their width: SwiftUI's ideal one would snap it to the minimum
         sidebar.sizingOptions = [.minSize]
         inspector.sizingOptions = [.minSize]
-        window.contentViewController = ArchiveSplitViewController(
+        let split = ArchiveSplitViewController(
             state: archiveState, sidebar: sidebar, content: content, inspector: inspector)
+        window.contentViewController = split
         // the view controller sized the window to its view, which has no size yet
         window.setContentSize(NSSize(width: 800, height: 500))
         window.toolbar = makeToolbar()
         window.toolbarStyle = .unified
+        split.hideUnwantedSidebar()
 
         if let cascadeFrom {
             // macOS convention: inherit the size of the window in use, step
@@ -271,7 +273,6 @@ final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemVali
         // a narrow window keeps it: collapsed, it would be hidden in every window
         self.sidebar.canCollapseFromWindowResize = false
         sidebar.view.frame.size.width = 180
-        self.sidebar.isCollapsed = !isSidebarWanted
         addSplitViewItem(self.sidebar)
         addSplitViewItem(NSSplitViewItem(viewController: content))
         self.inspector.minimumThickness = 260
@@ -324,6 +325,13 @@ final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemVali
         if inspector.isCollapsed == isInspectorWanted {
             inspector.animator().isCollapsed = !isInspectorWanted
         }
+    }
+
+    /// Called once the window has its toolbar: with the sidebar hidden before
+    /// that, macOS 27.0 puts its button into the toolbar's overflow menu (»),
+    /// however wide the window is.
+    func hideUnwantedSidebar() {
+        sidebar.isCollapsed = !isSidebarWanted
     }
 
     /// The toolbar's Sidebar button does what View ▸ Show Sidebar does.
