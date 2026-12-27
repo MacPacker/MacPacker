@@ -98,6 +98,9 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
         case .archiveSearch:
             let item = NSSearchToolbarItem(itemIdentifier: id)
             item.visibilityPriority = .high
+            // narrower by the sidebar's button: beside an open search, as many of
+            // the others stay in the toolbar as without it
+            item.preferredWidthForSearchField -= 48
             let field = item.searchField
             field.setAccessibilityIdentifier(AccessibilityIdentifier.searchField)
             // as the user types, as Finder filters
