@@ -102,7 +102,8 @@ struct SettingsView: View {
                 #endif
             }
         }
-        .frame(width: 640)
+        // the tabs' names fit side by side, in most languages
+        .frame(width: 720)
         .onAppear {
             NSApplication.shared.activate(ignoringOtherApps: true)
         }
