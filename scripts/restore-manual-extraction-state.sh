@@ -17,27 +17,53 @@
 # language's own `other`, else its translated `one` (right where nouns don't
 # change after a number, readable where they do), else the English `other`.
 #
-# Run this after every POEditor download, before building:
+# And it drops every language the Xcode project doesn't list. POEditor exports
+# them all, in English where nobody has translated a string yet, and macOS
+# prefers such an `es` to a complete `es-MX`: Macs set to Spanish (Spain) would
+# go from Spanish to English. To ship a language once it is ready, add it in
+# Xcode (project > Info > Localizations), then download again.
+#
+# Both app schemes run this before every build. To run it by hand, after a
+# POEditor download:
 #   scripts/restore-manual-extraction-state.sh
 #
 # Safe to re-run: entries that already carry the field are left untouched.
 set -euo pipefail
 
 CATALOG="${1:-MacPacker/Localizable.xcstrings}"
+PROJECT="$(dirname "$0")/../MacPacker.xcodeproj/project.pbxproj"
 
 if [[ ! -f "$CATALOG" ]]; then
     echo "error: $CATALOG not found" >&2
     exit 1
 fi
 
-python3 - "$CATALOG" <<'PYEOF'
+python3 - "$CATALOG" "$PROJECT" <<'PYEOF'
 import json
+import re
 import sys
 
-path = sys.argv[1]
+path, project = sys.argv[1:]
 
 with open(path, encoding="utf-8") as f:
     data = json.load(f)
+
+with open(project, encoding="utf-8") as f:
+    regions = re.search(r"knownRegions = \((.*?)\);", f.read(), re.DOTALL)
+if not regions:
+    sys.exit(f"error: no knownRegions in {project}")
+
+def code(language):
+    # POEditor writes es-mx, pt-br and no, Xcode es-MX, pt-BR and nb
+    return "nb" if language == "no" else language.lower()
+
+listed = {code(region) for region in re.findall(r"[\w-]+", regions.group(1))}
+dropped = set()
+for entry in data["strings"].values():
+    localizations = entry.get("localizations", {})
+    for language in [l for l in localizations if code(l) not in listed]:
+        del localizations[language]
+        dropped.add(language)
 
 fixed = 0
 already = 0
@@ -75,5 +101,6 @@ with open(path, "w", encoding="utf-8") as f:
 total = len(data["strings"])
 print(f"{path}: restored extractionState on {fixed} entr{'y' if fixed == 1 else 'ies'} "
       f"({already} already had it, {total} total), filled {filled} empty plural form"
-      f"{'' if filled == 1 else 's'}")
+      f"{'' if filled == 1 else 's'}"
+      + (f", dropped {', '.join(sorted(dropped))} (not in the Xcode project)" if dropped else ""))
 PYEOF

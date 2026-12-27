@@ -50,6 +50,11 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
     case compressEachSeparately
     /// A zip of what is inside a folder, without the folder itself.
     case compressFolderContents
+    /// A window with each file's CRC-32, MD5, SHA-1, SHA-256 and SHA-512 (#233).
+    case checksums
+    /// Whether one of each file's checksums is on the clipboard, copied from
+    /// the page the file was downloaded from (#233).
+    case verifyChecksum
 
     /// A lean default: extracting in place or to a chosen folder, and
     /// compressing to zip — plain and dated — or to a chosen file. Everything
@@ -59,7 +64,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .extractHere, .extractToChosenFolder, .compressToZip, .compressToDatedZip, .compressToChosenFile:
             true
         case .open, .extractToFolder, .testArchive, .addToArchive, .compressForWindows, .compressTo7z,
-             .compressEachSeparately, .compressFolderContents:
+             .compressEachSeparately, .compressFolderContents, .checksums, .verifyChecksum:
             false
         }
     }
@@ -68,8 +73,9 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
     /// `folders` folders.
     public func applies(toFiles files: Int, folders: Int) -> Bool {
         switch self {
-        case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive:
-            // archives are files; extracting a folder is meaningless
+        case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .checksums,
+             .verifyChecksum:
+            // archives are files, and so is what has a checksum
             files > 0
         case .compressEachSeparately:
             // with a single item this is just "Compress to"
@@ -82,10 +88,11 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         }
     }
 
-    /// Whether the entry works on archives, which are files.
-    public var actsOnArchives: Bool {
+    /// Whether the entry works on files only: archives, or files to checksum.
+    public var actsOnFiles: Bool {
         switch self {
-        case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive:
+        case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .checksums,
+             .verifyChecksum:
             true
         case .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
              .compressToChosenFile, .compressEachSeparately, .compressFolderContents:
@@ -93,11 +100,11 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         }
     }
 
-    /// The part of a Finder selection this entry sends to the app: archive
-    /// entries leave out the folders of a mixed selection, the compress entries
-    /// take all of it.
+    /// The part of a Finder selection this entry sends to the app: the entries
+    /// for files leave out the folders of a mixed selection, the compress
+    /// entries take all of it.
     public func items(from selection: [URL], isDirectory: (URL) -> Bool) -> [URL] {
-        actsOnArchives ? selection.filter { !isDirectory($0) } : selection
+        actsOnFiles ? selection.filter { !isDirectory($0) } : selection
     }
 
     /// What this item asks the main app to do.
@@ -114,6 +121,8 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
         case .compressForWindows: .compressForWindows
         case .compressEachSeparately: .compressEach
         case .compressFolderContents: .compressContents
+        case .checksums: .checksums
+        case .verifyChecksum: .verifyChecksum
         }
     }
 
@@ -126,7 +135,7 @@ public enum FinderMenuItem: String, CaseIterable, Sendable {
              .compressFolderContents: "zip"
         case .compressTo7z: "7z"
         case .open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive, .addToArchive,
-             .compressToChosenFile: nil
+             .compressToChosenFile, .checksums, .verifyChecksum: nil
         }
     }
 

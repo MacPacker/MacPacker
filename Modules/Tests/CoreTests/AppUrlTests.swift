@@ -22,14 +22,14 @@ extension AllCoreTests {
         /// the front for every action and hand the focus back when it was
         /// done (#279).
         @Test(arguments: [AppUrlAction.extractHere, .extractToFolder, .test, .compress, .compressForWindows,
-                          .compressEach, .compressContents])
+                          .compressEach, .compressContents, .verifyChecksum])
         func extractingAndCompressingLeaveTheAppInTheBackground(action: AppUrlAction) {
             #expect(!action.bringsAppToFront)
         }
 
         /// A window to work in, or a question to answer first, needs the app
         /// in front.
-        @Test(arguments: [AppUrlAction.open, .addToArchive, .extractTo, .compressTo])
+        @Test(arguments: [AppUrlAction.open, .addToArchive, .extractTo, .compressTo, .checksums])
         func whatOpensAWindowBringsTheAppToTheFront(action: AppUrlAction) {
             #expect(action.bringsAppToFront)
         }

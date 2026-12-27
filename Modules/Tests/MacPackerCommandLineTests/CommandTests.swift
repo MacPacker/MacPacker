@@ -45,7 +45,7 @@ struct GeneralCommandTests {
 
     @Test func aMissingArchiveIs2() throws {
         let tool = try Tool()
-        for command in ["list", "extract", "test", "info", "delete"] {
+        for command in ["list", "extract", "test", "info", "delete", "checksum"] {
             let result = try tool.run(command == "delete" ? [command, "missing.zip", "x"] : [command, "missing.zip"])
             #expect(result.code == 2, "\(command)")
             #expect(result.err.contains("missing.zip: no such file"), "\(command): \(result.err)")
@@ -610,6 +610,63 @@ struct DeleteInfoFormatsTests {
         let writes = Dictionary(uniqueKeysWithValues: all.map { ($0["id"] as? String ?? "", $0["writes"] as? Bool ?? false) })
         #expect(writes["zip"] == true && writes["7zip"] == true)
         #expect(writes["rar"] == false && writes["tar"] == false)
+    }
+}
+
+/// `checksum` and its short form `h` (#233).
+struct ChecksumCommandTests {
+
+    private static let fox = "The quick brown fox jumps over the lazy dog"
+    /// As `shasum`, `md5` and zlib's crc32 give them for `fox`.
+    private static let foxChecksums = [
+        "crc32": "414fa339",
+        "md5": "9e107d9d372bb6826bd81d3542a419d6",
+        "sha1": "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12",
+        "sha256": "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
+        "sha512": "07e547d9586f6a73f73fbac0435ed76951218fb7d0c8d788a309d785436bbb64"
+            + "2e93a252a954f23912547d1e8a3b5ed6e1bfd7097821233fa0538f3db854fee6",
+    ]
+
+    @Test func printsTheFiveChecksumsOfEachFile() throws {
+        let tool = try Tool()
+        try tool.write("fox.txt", Self.fox)
+        try tool.write("docs/fox copy.txt", Self.fox)
+        let result = try tool.run("checksum", "fox.txt", "docs/fox copy.txt")
+        #expect(result.code == 0, "\(result.err)")
+        let checksums = """
+              CRC-32   414fa339
+              MD5      9e107d9d372bb6826bd81d3542a419d6
+              SHA-1    2fd4e1c67a2d28fced849ee1bb76e7391b93eb12
+              SHA-256  d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592
+              SHA-512  07e547d9586f6a73f73fbac0435ed76951218fb7d0c8d788a309d785436bbb642e93a252a954f23912547d1e8a3b5ed6e1bfd7097821233fa0538f3db854fee6
+            """
+        #expect(result.out == "fox.txt\n\(checksums)\n\ndocs/fox copy.txt\n\(checksums)\n")
+    }
+
+    /// One object per file, keyed as the skill says.
+    @Test func hPrintsJSON() throws {
+        let tool = try Tool()
+        try tool.write("fox.txt", Self.fox)
+        try tool.write("empty", "")
+        let result = try tool.run("h", "fox.txt", "empty", "--json")
+        #expect(result.code == 0, "\(result.err)")
+        let objects = try #require(try json(result.out) as? [[String: String]])
+        #expect(objects.count == 2)
+        let file = try #require(objects.first?["file"])
+        #expect(URL(fileURLWithPath: file).resolvingSymlinksInPath().path == tool.url("fox.txt").resolvingSymlinksInPath().path)
+        #expect(objects[0].filter { $0.key != "file" } == Self.foxChecksums.merging(["result": "ok"]) { $1 })
+        #expect(objects.last?["md5"] == "d41d8cd98f00b204e9800998ecf8427e")
+    }
+
+    /// A folder has no checksum; the files after it still get theirs.
+    @Test func aFolderIsAnError() throws {
+        let tool = try Tool()
+        try tool.write("fox.txt", Self.fox)
+        try tool.write("folder/inside.txt", "x")
+        let result = try tool.run("checksum", "folder", "fox.txt")
+        #expect(result.code == 2)
+        #expect(result.err.contains("folder: is a folder"), "\(result.err)")
+        #expect(result.out.contains(Self.foxChecksums["sha256"] ?? "-"))
     }
 }
 

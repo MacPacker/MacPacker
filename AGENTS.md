@@ -56,7 +56,10 @@ a translator gets — then run `scripts/restore-manual-extraction-state.sh` to p
 the catalog back in order. Write no other language: POEditor fills them, and
 until it has, those languages show the raw id, so the round trip comes before a
 release. `MacPacker/LeanBytes.xcstrings` is not in POEditor: fill every app
-language yourself.
+language yourself. The script, which both schemes run before every build, drops
+each language the Xcode project doesn't list; add one there once it is ready.
+Don't edit the comment of a string POEditor already has: it keeps its first one,
+and the next download brings that back.
 
 The packages have no catalog of their own: they read the same one by id,
 `String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main)`,

@@ -20,7 +20,9 @@ private struct UnsafeTransfer<T>: @unchecked Sendable {
 /// The cooperative pool does not replace threads that block: a minutes-long
 /// C extraction call sitting on it starves every other task in the process —
 /// actors stop running, progress polling freezes, cancellation never lands.
-/// GCD's global queues overcommit, so blocking there is safe.
+/// GCD's global queue adds threads for blocked work, but only up to
+/// `kern.wq_max_constrained_threads`, 64 or 5 per core: anything that blocks
+/// until something else here has run needs a thread of its own (#477).
 func runBlocking<T>(_ body: @escaping () throws -> T) async throws -> T {
     let work = UnsafeTransfer(value: body)
     let boxed: UnsafeTransfer<T> = try await withCheckedThrowingContinuation { continuation in
