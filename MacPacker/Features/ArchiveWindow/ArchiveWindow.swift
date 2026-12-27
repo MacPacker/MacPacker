@@ -24,8 +24,6 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
     var didBecomeMain: (() -> Void)?
 
     private var cancellables = Set<AnyCancellable>()
-    /// Keeps the toolbar's Sidebar button in sight (`toolbarWillAddItem`).
-    var sidebarButton: AnyCancellable?
     private let openArchiveInNewWindow: @MainActor (URL) -> Void
     let openQuickCompressWindow: @MainActor () -> Void
     /// Opens Settings, for the toolbar's More menu: SwiftUI hands the action
@@ -94,7 +92,6 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         window.setContentSize(NSSize(width: 800, height: 500))
         window.toolbar = makeToolbar()
         window.toolbarStyle = .unified
-        split.hideUnwantedSidebar()
 
         if let cascadeFrom {
             // macOS convention: inherit the size of the window in use, step
@@ -270,11 +267,15 @@ final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemVali
         self.sidebar = NSSplitViewItem(sidebarWithViewController: sidebar)
         self.inspector = NSSplitViewItem(inspectorWithViewController: inspector)
         super.init(nibName: nil, bundle: nil)
-        self.sidebar.minimumThickness = 140
+        // the room macOS keeps for the toolbar's Sidebar button, also with the
+        // sidebar hidden: any less, and its text doesn't fit in every language,
+        // which moves the button into the overflow menu (»)
+        self.sidebar.minimumThickness = 200
         self.sidebar.maximumThickness = 300
         // a narrow window keeps it: collapsed, it would be hidden in every window
         self.sidebar.canCollapseFromWindowResize = false
-        sidebar.view.frame.size.width = 180
+        sidebar.view.frame.size.width = 200
+        self.sidebar.isCollapsed = !isSidebarWanted
         addSplitViewItem(self.sidebar)
         addSplitViewItem(NSSplitViewItem(viewController: content))
         self.inspector.minimumThickness = 260
@@ -327,13 +328,6 @@ final class ArchiveSplitViewController: NSSplitViewController, NSToolbarItemVali
         if inspector.isCollapsed == isInspectorWanted {
             inspector.animator().isCollapsed = !isInspectorWanted
         }
-    }
-
-    /// Called once the window has its toolbar: with the sidebar hidden before
-    /// that, macOS 27.0 puts its button into the toolbar's overflow menu (»),
-    /// however wide the window is.
-    func hideUnwantedSidebar() {
-        sidebar.isCollapsed = !isSidebarWanted
     }
 
     /// The toolbar's Sidebar button does what View ▸ Show Sidebar does.
