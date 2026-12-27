@@ -24,13 +24,20 @@ final class Favorites: ObservableObject {
         didSet { UserDefaults.standard.set(folders.paths, forKey: Keys.favoriteFolders) }
     }
 
+    private var openPanel: NSOpenPanel?
+
+    /// One panel for every + there is. A second one would open right on top of
+    /// the first, and be left there, looking the same, once a folder is added.
     func chooseFolders(allowsMultipleSelection: Bool) {
+        if let openPanel { return openPanel.makeKeyAndOrderFront(nil) }
         let panel = NSOpenPanel()
+        openPanel = panel
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = allowsMultipleSelection
         panel.prompt = String(localized: .commonAdd)
         panel.begin { response in
+            self.openPanel = nil
             if response == .OK { self.add(panel.urls) }
         }
     }
