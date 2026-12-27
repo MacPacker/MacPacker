@@ -746,9 +746,9 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         }
     }
 
-    /// AppKit supplies exactly the rows that got a promise, after filtering out
-    /// children of dragged folders. A local drop can use them without asking
-    /// Finder's promise delegate to write each entry separately.
+    /// AppKit supplies exactly the rows that got a pasteboard writer, after
+    /// filtering out children of dragged folders. A local drop can use them
+    /// without asking Finder's promise delegate to write each entry separately.
     public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
                             willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
         self.outlineView.draggedItems = draggedItems.compactMap { $0 as? ArchiveItem }
@@ -781,7 +781,11 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
 
     public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         self.outlineView.draggedItems = []
-        for file in draggedFiles { file.dragEnded(dropped: operation != []) }
+        endFileDrags(dropped: operation != [])
+    }
+
+    fileprivate func endFileDrags(dropped: Bool) {
+        for file in draggedFiles { file.dragEnded(dropped: dropped) }
         draggedFiles = []
     }
 
@@ -914,6 +918,19 @@ public final class ArchiveOutlineView: NSOutlineView, NSMenuItemValidation {
     /// Only the source window can resolve these entries and their password requests.
     public func draggedItems(in state: ArchiveState) -> [ArchiveItem] {
         controller?.state === state ? draggedItems : []
+    }
+
+    /// What a row is dragged as: a file promise or, for an app, the file
+    /// itself (#477). A view that takes rows registers for these.
+    public static let draggedTypes = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
+        + [.archiveRow]
+
+    /// The dragged rows, for a drop that MacPacker extracts itself. Apps are
+    /// unpacked for Finder as the drag starts (#477); these copies are deleted.
+    public func takeDraggedItems(in state: ArchiveState) -> [ArchiveItem] {
+        let items = draggedItems(in: state)
+        if !items.isEmpty { controller?.endFileDrags(dropped: false) }
+        return items
     }
 
     nonisolated(unsafe) private var keyMonitor: Any?

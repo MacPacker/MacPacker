@@ -118,11 +118,18 @@ struct FavoritesSidebar: View {
 private struct FolderDrop: DropDelegate {
     let fileDrag: @MainActor (ArchiveFileDrag) -> Void
 
+    /// An app dragged out of a list is no folder to add (#477): only a
+    /// favorite takes it. SwiftUI asks `dropUpdated`, and drops, also after
+    /// `validateDrop` said no.
+    private var isArchiveRow: Bool { NSPasteboard(name: .drag).holdsArchiveRow }
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) && !isArchiveRow }
     func dropEntered(info: DropInfo) { fileDrag(.entered) }
     func dropExited(info: DropInfo) { fileDrag(.exited) }
-    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .copy) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: isArchiveRow ? .forbidden : .copy) }
 
     func performDrop(info: DropInfo) -> Bool {
+        if isArchiveRow { return false }
         fileDrag(.ended)
         loadDroppedFileURLs(from: info.itemProviders(for: [.fileURL])) { Favorites.shared.add($0) }
         return true
@@ -154,9 +161,7 @@ private struct FavoriteTable: NSViewRepresentable {
         table.menu?.autoenablesItems = false
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         table.setDraggingSourceOperationMask([], forLocal: false)
-        table.registerForDraggedTypes([Coordinator.favorite] + NSFilePromiseReceiver.readableDraggedTypes.map {
-            NSPasteboard.PasteboardType($0)
-        })
+        table.registerForDraggedTypes([Coordinator.favorite] + ArchiveOutlineView.draggedTypes)
         context.coordinator.table = table
 
         let scroll = NSScrollView()
@@ -228,7 +233,7 @@ private struct FavoriteTable: NSViewRepresentable {
                 return true
             }
             guard let source = info.draggingSource as? ArchiveOutlineView, urls.indices.contains(row) else { return false }
-            let items = source.draggedItems(in: state)
+            let items = source.takeDraggedItems(in: state)
             guard !items.isEmpty else { return false }
             extract(items, to: urls[row])
             return true

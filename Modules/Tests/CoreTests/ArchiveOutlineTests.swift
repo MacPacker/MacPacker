@@ -645,6 +645,51 @@ extension AllCoreTests {
                     "unpacked as the drag begins, behind a password prompt")
         }
 
+        /// #500. The sidebar of favorite folders takes a row whatever it goes
+        /// out as: a promise, or, an app, the file itself (#477). Registered
+        /// for promises only, it let an app fall through to what takes folders
+        /// from Finder, and the drop did nothing.
+        @Test func theSidebarTakesAnAppRowLikeAnyOther() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+
+            for name in ["Probe.app", "notes.txt"] {
+                let item = try #require(state.childItems?.first { $0.name == name })
+                let row = FileDrag(writing: try #require(list.outlineView(list.outlineView, pasteboardWriterForItem: item)))
+                #expect(row.draggingPasteboard.availableType(from: ArchiveOutlineView.draggedTypes) != nil,
+                        "\(name) dropped on a favorite is not extracted")
+            }
+            let (_, file) = try drag("dropped.txt", in: dir)
+            #expect(file.draggingPasteboard.availableType(from: ArchiveOutlineView.draggedTypes) == nil,
+                    "a file from Finder is taken for a row")
+        }
+
+        /// #500, #477. Dropped on the sidebar, an app is extracted by
+        /// MacPacker itself: the copy unpacked from the drag's start, for
+        /// Finder, goes. Taken for dropped on Finder, it stayed until quit, and
+        /// the progress window showed the app twice.
+        @Test func anAppDroppedOnTheSidebarLeavesNoCopyForFinder() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let outline = list.outlineView
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let writer = try #require(list.outlineView(outline, pasteboardWriterForItem: app) as? NSPasteboardItem)
+            let copy = try #require(writer.string(forType: .fileURL).flatMap(URL.init(string:)))
+            #expect(try await coordinatedContents(of: copy).contains("Contents/MacOS/Probe"))
+            let session = NSDraggingSession()
+            list.outlineView(outline, draggingSession: session, willBeginAt: .zero, forItems: [app])
+
+            #expect(outline.takeDraggedItems(in: state).map(\.id) == [app.id])
+            list.outlineView(outline, draggingSession: session, endedAt: .zero, operation: .copy)
+
+            let folder = copy.deletingLastPathComponent()
+            #expect(try await eventually { !FileManager.default.fileExists(atPath: folder.path) }, "the copy for Finder is kept")
+        }
+
         /// #477. An app inside an encrypted archive within the archive went
         /// as a file: only the outer archive's flag was looked at. Its unpack,
         /// which asks for no password mid-drag, was refused one and failed at
