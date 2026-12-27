@@ -9071,42 +9071,6 @@
         }
       }
     },
-    "archiveSidebarAddFolder": {
-      "comment": "Tooltip for the plus button that adds a folder to the archive sidebar.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Favorite Folder"
-          }
-        }
-      }
-    },
-    "archiveSidebarExtractArchive": {
-      "comment": "Extracts the entire archive into the folder clicked in the sidebar.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extract Archive Here"
-          }
-        }
-      }
-    },
-    "archiveSidebarExtractSelected": {
-      "comment": "Extracts the selected archive entries into the folder clicked in the sidebar.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extract Selected Here"
-          }
-        }
-      }
-    },
     "archiveSidebarExtractTo": {
       "comment": "Section heading above favorite destination folders in the archive sidebar.",
       "extractionState": "manual",
@@ -9144,7 +9108,7 @@
       }
     },
     "archiveSidebarShow": {
-      "comment": "View menu item to show the sidebar of favorite extraction folders.",
+      "comment": "View menu item to show the sidebar of favorite extraction folders. Also the checkbox in Settings that shows or hides it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -36938,18 +36902,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Other folders"
-          }
-        }
-      }
-    },
-    "settingsSidebarShow": {
-      "comment": "Checkbox that shows or hides the sidebar in all archive windows.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show sidebar"
           }
         }
       }

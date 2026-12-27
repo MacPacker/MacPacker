@@ -15,10 +15,10 @@ struct SidebarSettingsView: View {
     var body: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
             GridRow {
-                Text(.settingsSidebarShow)
+                Text(.archiveSidebarShow)
                     .frame(width: 200, alignment: .trailing)
                     .gridColumnAlignment(.trailing)
-                Toggle(isOn: $showSidebar) { Text(.settingsSidebarShow) }
+                Toggle(isOn: $showSidebar) { Text(.archiveSidebarShow) }
                     .labelsHidden()
             }
 
@@ -74,11 +74,11 @@ struct SidebarSettingsView: View {
                 Button {
                     favorites.chooseFolders(allowsMultipleSelection: true)
                 } label: {
-                    Label(.archiveSidebarAddFolder, systemImage: "plus")
+                    Label(.commonAdd, systemImage: "plus")
                         .frame(width: 30, height: 24)
                         .contentShape(Rectangle())
                 }
-                .help(.archiveSidebarAddFolder)
+                .help(.commonAdd)
                 Divider()
                 Button {
                     for folder in selection { favorites.folders.remove(folder) }

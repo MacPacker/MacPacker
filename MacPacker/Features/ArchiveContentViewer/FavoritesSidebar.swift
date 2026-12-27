@@ -90,14 +90,14 @@ struct FavoritesSidebar: View {
                 favorites.chooseFolders(allowsMultipleSelection: false)
             } label: {
                 Label {
-                    Text(.archiveSidebarAddFolder)
+                    Text(.commonAdd)
                 } icon: {
                     Image(systemName: "plus")
                 }
                 .labelStyle(.iconOnly)
             }
             .buttonStyle(.borderless)
-            .help(.archiveSidebarAddFolder)
+            .help(.commonAdd)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
         }
@@ -264,8 +264,8 @@ private struct FavoriteTable: NSViewRepresentable {
                 item.isEnabled = enabled
             }
 
-            add(.archiveSidebarExtractSelected, #selector(extractSelected), enabled: canExtract && !state.selectedItems.isEmpty)
-            add(.archiveSidebarExtractArchive, #selector(extractArchive), enabled: canExtract)
+            add(.commonExtractSelected, #selector(extractSelected), enabled: canExtract && !state.selectedItems.isEmpty)
+            add(.commonExtractArchive, #selector(extractArchive), enabled: canExtract)
             menu.addItem(.separator())
             add(.commonShowInFinder, #selector(showInFinder), enabled: available)
             add(.archiveSidebarRemove, #selector(removeFavorite))
