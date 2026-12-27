@@ -24,6 +24,8 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
     var didBecomeMain: (() -> Void)?
 
     private var cancellables = Set<AnyCancellable>()
+    /// Keeps the toolbar's Sidebar button in sight (`toolbarWillAddItem`).
+    var sidebarButton: AnyCancellable?
     private let openArchiveInNewWindow: @MainActor (URL) -> Void
     let openQuickCompressWindow: @MainActor () -> Void
     /// Opens Settings, for the toolbar's More menu: SwiftUI hands the action

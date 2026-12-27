@@ -9,6 +9,7 @@
 
 import AppKit
 import ArchiveUI
+import Combine
 import Core
 
 extension NSToolbarItem.Identifier {
@@ -113,6 +114,18 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
         default:
             return nil
         }
+    }
+
+    /// With text in the toolbar, AppKit moves the Sidebar button into the
+    /// overflow menu (») as soon as the sidebar is hidden, or too narrow for its
+    /// label, however wide the window is. As a navigational item, beside Back,
+    /// it stays.
+    func toolbarWillAddItem(_ notification: Notification) {
+        guard let toolbar = notification.object as? NSToolbar,
+              let item = notification.userInfo?["item"] as? NSToolbarItem,
+              item.itemIdentifier == .toggleSidebar else { return }
+        sidebarButton = toolbar.publisher(for: \.displayMode)
+            .sink { item.isNavigational = $0 != .iconOnly }
     }
 
     func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
