@@ -8,24 +8,15 @@ import Core
 import SwiftUI
 
 struct SidebarSettingsView: View {
-    @AppStorage(Keys.showFavoritesSidebar) private var showSidebar = false
     @ObservedObject private var favorites = Favorites.shared
     @State private var selection: Set<URL> = []
 
     var body: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
             GridRow {
-                Text(.archiveSidebarShow)
+                Text(.settingsSidebarStandardFolders)
                     .frame(width: 200, alignment: .trailing)
                     .gridColumnAlignment(.trailing)
-                Toggle(isOn: $showSidebar) { Text(.archiveSidebarShow) }
-                    .labelsHidden()
-            }
-
-            Divider()
-
-            GridRow {
-                Text(.settingsSidebarStandardFolders)
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(favorites.folders.standardURLs, id: \.self) { folder in
                         Toggle(isOn: Binding(
@@ -43,14 +34,8 @@ struct SidebarSettingsView: View {
 
             GridRow {
                 Text(.settingsSidebarOtherFolders)
-                VStack(alignment: .leading, spacing: 6) {
-                    otherFolders
-                    Text(.settingsSidebarOrderHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(width: 320, alignment: .leading)
+                otherFolders
+                    .frame(width: 320, alignment: .leading)
             }
         }
         .toggleStyle(.checkbox)

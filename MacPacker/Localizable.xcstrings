@@ -9108,7 +9108,7 @@
       }
     },
     "archiveSidebarShow": {
-      "comment": "View menu item to show the sidebar of favorite extraction folders. Also the checkbox in Settings that shows or hides it.",
+      "comment": "View menu item to show the sidebar of favorite extraction folders.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -36878,18 +36878,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sidebar"
-          }
-        }
-      }
-    },
-    "settingsSidebarOrderHint": {
-      "comment": "Hint in Settings. Users reorder favorites in the archive window’s sidebar.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drag folders in the sidebar to change their order."
           }
         }
       }
