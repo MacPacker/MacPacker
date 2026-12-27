@@ -509,9 +509,13 @@ enum ArchiveSavePanel {
         if let own = state.url.flatMap({ ArchiveSaveOptions.Format(rawValue: $0.pathExtension.lowercased()) }) {
             options.format = own
         }
+        // A new archive holding a single folder suggests that folder's complete
+        // name without stripping any dotted suffix (#470).
+        let baseName = state.suggestedSaveName
+            ?? ((state.name ?? String(localized: .commonNewArchive)) as NSString).deletingPathExtension
         // Save As opens where the archive is, as documents do
         run(options: options,
-            name: state.name ?? String(localized: .commonNewArchive),
+            baseName: baseName,
             in: state.url?.deletingLastPathComponent(),
             window: window) { picked in
             // saved first: `onSave?(…)` would skip its argument, the save
@@ -529,16 +533,19 @@ enum ArchiveSavePanel {
         in folder: URL
     ) async -> (url: URL, options: CompressionOptions)? {
         await withCheckedContinuation { continuation in
-            run(options: options, name: name, in: folder, window: nil) { continuation.resume(returning: $0) }
+            run(options: options,
+                baseName: (name as NSString).deletingPathExtension,
+                in: folder,
+                window: nil) { continuation.resume(returning: $0) }
         }
     }
 
-    /// The panel, starting at `name` with the extension of `options.format`.
+    /// The panel, starting at `baseName` with the extension of `options.format`.
     /// `done` gets where and how to write, or `nil` for Cancel; what was
     /// picked is remembered for the next save.
     private static func run(
         options: ArchiveSaveOptions,
-        name: String,
+        baseName: String,
         in folder: URL?,
         window: NSWindow?,
         done: @escaping ((url: URL, options: CompressionOptions)?) -> Void
@@ -554,7 +561,7 @@ enum ArchiveSavePanel {
             panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .data]
             panel.nameFieldStringValue = base + "." + format.rawValue
         }
-        useFormat(options.format, (name as NSString).deletingPathExtension)
+        useFormat(options.format, baseName)
 
         let accessory = NSHostingView(rootView: ArchiveSavePanelAccessoryView(
             options: options,

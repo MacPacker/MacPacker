@@ -388,6 +388,106 @@ extension AllCoreTests {
             #expect(state.error == nil, "\(state.error ?? "")")
             #expect(try systemZipList(dest).contains("FileApex/module0/build/out0/Class0.kt"))
         }
+
+        /// A new unsaved archive with a single top-level folder suggests that
+        /// folder's name for the save panel, without changing the archive's
+        /// own placeholder name (#470). Nested files inside the folder do not
+        /// affect the suggestion.
+        @Test func singleTopLevelFolderSuggestsItsNameForNewArchive() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let folder = try makeProject(named: "LocalConfigManager", in: dir, files: 4)
+            let state = makeState()
+            state.create(named: "New Archive")
+
+            #expect(await state.add(urls: [folder]).value)
+
+            #expect(state.url == nil)
+            #expect(state.name == "New Archive")
+            #expect(state.suggestedSaveName == "LocalConfigManager")
+        }
+
+        /// A dotted folder name is suggested in full so the save panel does not
+        /// strip `.v2` as a file extension (#470).
+        @Test func dottedFolderNamePreservesCompleteNameInSuggestion() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let folder = try makeProject(named: "Project.v2", in: dir, files: 2)
+            let state = makeState()
+            state.create()
+
+            #expect(await state.add(urls: [folder]).value)
+
+            #expect(state.suggestedSaveName == "Project.v2")
+        }
+
+        /// Empty archives, a single regular file, and multiple top-level items
+        /// do not suggest a folder name (#470).
+        @Test func emptySingleFileAndMultipleTopLevelItemsProduceNoSuggestion() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("notes.txt")
+            try "notes".write(to: file, atomically: true, encoding: .utf8)
+            let folderA = try makeProject(named: "FolderA", in: dir, files: 2)
+            let folderB = try makeProject(named: "FolderB", in: dir, files: 2)
+
+            let empty = makeState()
+            empty.create()
+            #expect(empty.suggestedSaveName == nil)
+
+            let singleFile = makeState()
+            singleFile.create()
+            #expect(await singleFile.add(urls: [file]).value)
+            #expect(singleFile.suggestedSaveName == nil)
+
+            let multiple = makeState()
+            multiple.create()
+            #expect(await multiple.add(urls: [folderA, folderB]).value)
+            #expect(multiple.suggestedSaveName == nil)
+
+            let folderAndFile = makeState()
+            folderAndFile.create()
+            #expect(await folderAndFile.add(urls: [folderA, file]).value)
+            #expect(folderAndFile.suggestedSaveName == nil)
+        }
+
+        /// Adding a second top-level item clears an earlier single-folder
+        /// suggestion (#470).
+        @Test func addingSecondTopLevelItemClearsSuggestion() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let folder = try makeProject(named: "LocalConfigManager", in: dir, files: 2)
+            let extra = dir.appendingPathComponent("README.md")
+            try "readme".write(to: extra, atomically: true, encoding: .utf8)
+            let state = makeState()
+            state.create()
+
+            #expect(await state.add(urls: [folder]).value)
+            #expect(state.suggestedSaveName == "LocalConfigManager")
+
+            #expect(await state.add(urls: [extra]).value)
+            #expect(state.suggestedSaveName == nil)
+        }
+
+        /// An existing saved archive keeps its own name on Save As even when
+        /// its root contains a single directory (#470).
+        @Test func savedArchiveRetainsItsOwnNameOnSaveAs() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let folder = try makeProject(named: "LocalConfigManager", in: dir, files: 2)
+            let dest = dir.appendingPathComponent("CustomBackup.zip")
+            let state = makeState()
+            state.create()
+
+            #expect(await state.add(urls: [folder]).value)
+            #expect(state.suggestedSaveName == "LocalConfigManager")
+
+            await state.save(to: dest)?.value
+            #expect(state.error == nil, "\(state.error ?? "")")
+            #expect(state.url == dest)
+            #expect(state.name == "CustomBackup.zip")
+            #expect(state.suggestedSaveName == nil)
+        }
     }
 
     // MARK: - Metadata sidecars
