@@ -114,6 +114,17 @@ extension AllCoreTests {
             #expect(list.paths == ["/A", "/Applications/Tool/Plug-ins"])
         }
 
+        /// The direct build's helper has apps run from where they are put (#500).
+        @Test func applicationsIsAFavoriteWhereAppsRunInPlace() {
+            let home = URL(fileURLWithPath: "/Users/test", isDirectory: true)
+            let list = { FavoriteFolders(paths: $0, home: home, downloads: nil, takesApplications: true) }
+            #expect(list(nil).paths == ["/Users/test/Desktop", "/Users/test/Documents", "/Applications"])
+            #expect(list([]).standardURLs.map(\.path).contains("/Applications"))
+            let saved = list(["/Applications", "/Users/test/Applications"])
+            #expect(saved.paths == ["/Applications", "/Users/test/Applications"])
+            #expect(!saved.isApplications(URL(fileURLWithPath: "/Applications", isDirectory: true)))
+        }
+
         @Test func anUnmountedVolumeKeepsItsPlace() {
             let list = favorites(["/A", "/Volumes/Backup", "/C"])
             #expect(list.missing { $0.path != "/Volumes/Backup" } == [list.urls[1]])

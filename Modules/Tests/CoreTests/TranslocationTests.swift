@@ -1,0 +1,134 @@
+//
+//  TranslocationTests.swift
+//  Modules
+//
+
+import Foundation
+import Testing
+@testable import Core
+@testable import Translocation
+
+extension AllCoreTests {
+    /// macOS runs an app MacPacker extracted from a hidden copy, unless the
+    /// flag Finder sets is on it (#477, #500).
+    struct TranslocationTests {
+        private func inFolder(_ body: (URL) throws -> Void) throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try body(dir)
+        }
+
+        private func quarantine(_ url: URL) -> String? {
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            let length = getxattr(url.path, Translocation.attribute, &buffer, buffer.count, 0, 0)
+            return length < 0 ? nil : String(decoding: buffer[..<length], as: UTF8.self)
+        }
+
+        private func runInPlace(_ url: URL) -> Bool {
+            let descriptor = open(url.path, O_RDONLY)
+            defer { close(descriptor) }
+            return Translocation.runInPlace(descriptor)
+        }
+
+        @Test func onlyTheFlagIsAdded() {
+            #expect(Translocation.runningInPlace("0086;6b3253c6;MacPacker;") == "0186;6b3253c6;MacPacker;")
+            #expect(Translocation.runningInPlace("0186;0;MacPacker;1-2") == "0186;0;MacPacker;1-2")
+            #expect(Translocation.runningInPlace("") == nil)
+            #expect(Translocation.runningInPlace("not flags;0") == nil)
+        }
+
+        @Test func anAppStaysQuarantined() throws {
+            try inFolder { dir in
+                let value = "0086;6b3253c6;MacPacker;"
+                #expect(setxattr(dir.path, Translocation.attribute, value, value.utf8.count, 0, 0) == 0)
+                #expect(runInPlace(dir))
+                #expect(quarantine(dir) == "0186;6b3253c6;MacPacker;")
+            }
+        }
+
+        @Test func nothingElseIsTouched() throws {
+            try inFolder { dir in
+                #expect(runInPlace(dir))
+                #expect(quarantine(dir) == nil, "an app without quarantine was given one")
+
+                let file = dir.appendingPathComponent("a.txt")
+                try Data().write(to: file)
+                let value = "0086;0;MacPacker;"
+                #expect(setxattr(file.path, Translocation.attribute, value, value.utf8.count, 0, 0) == 0)
+                #expect(!runInPlace(file))
+                #expect(quarantine(file) == value)
+            }
+        }
+
+        @Test func appsAreFoundAtAnyDepthButNotThroughLinks() throws {
+            try inFolder { dir in
+                let fm = FileManager.default
+                let updater = "Set/Tool.app/Contents/Frameworks/Sparkle.framework/Updater.app"
+                for path in ["Top.APP", updater, "Plain", "Outside/Other.app"] {
+                    try fm.createDirectory(at: dir.appendingPathComponent(path), withIntermediateDirectories: true)
+                }
+                try Data().write(to: dir.appendingPathComponent("Plain/file.app"))
+                try fm.createSymbolicLink(at: dir.appendingPathComponent("Plain/Link.app"),
+                                          withDestinationURL: dir.appendingPathComponent("Outside/Other.app"))
+                let items = ["Top.APP", "Set", "Plain"].map { dir.appendingPathComponent($0) }
+                let found = ExtractedApps.apps(in: items).map { $0.resolvingSymlinksInPath().path }
+                let root = dir.resolvingSymlinksInPath().path + "/"
+                #expect(Set(found) == Set(["Top.APP", "Set/Tool.app", updater].map { root + $0 }))
+                #expect(found.count == 3)
+            }
+        }
+
+        /// All of an archive, selected entries, and an item dragged out.
+        @MainActor @Test func extractingHandsOverTheAppsWhereTheyAre() async throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let source = dir.appendingPathComponent("in/Tool.app/Contents", isDirectory: true)
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try Data("x".utf8).write(to: source.appendingPathComponent("Info.plist"))
+            let archive = dir.appendingPathComponent("Tool.zip")
+            let zip = Process()
+            zip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            zip.arguments = ["-c", "-k", dir.appendingPathComponent("in").path, archive.path]
+            try zip.run()
+            zip.waitUntilExit()
+
+            let handed = Handed()
+            let out = dir.appendingPathComponent("out", isDirectory: true)
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            let extractor = ArchiveExtractor(
+                archiveEngineSelector: ArchiveEngineSelector7zip(),
+                passwordResolver: { _ in nil },
+                runInPlace: { handed.add($0) }
+            )
+            let placed = try await extractor.extractAll(archive, archiveTypeId: "zip", to: out)
+            #expect(handed.all.map(\.path) == placed.map(\.path))
+            #expect(handed.all.map(\.lastPathComponent) == ["Tool.app"])
+
+            // the selected app, then the same as a file promise
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: archive)
+            try await state.openTask?.value
+            let app = try #require(state.entries.values.first { $0.name == "Tool.app" })
+            let batches = try ArchiveBatchResolver().resolveBatches(
+                for: [app], in: state.entries, using: ArchiveEngineSelector7zip())
+            // a folder of its own: beside the first it would be "Tool.app 2", no app
+            let other = dir.appendingPathComponent("other", isDirectory: true)
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            let selected = try await extractor.extract(batches: batches, to: other)
+            #expect(selected.placed.count == 1)
+            #expect(handed.all.dropFirst().map(\.path) == selected.placed.map(\.path))
+            let promised = out.appendingPathComponent("Promised.app")
+            _ = try await extractor.extract(batch: try #require(batches.first), as: promised)
+            #expect(handed.all.last?.path == promised.path)
+            #expect(handed.all.count == 3)
+        }
+
+        private final class Handed: @unchecked Sendable {
+            private let lock = NSLock()
+            private var urls: [URL] = []
+            var all: [URL] { lock.withLock { urls } }
+            func add(_ new: [URL]) { lock.withLock { urls += new } }
+        }
+    }
+}

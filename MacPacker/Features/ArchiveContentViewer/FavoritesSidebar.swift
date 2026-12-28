@@ -16,10 +16,17 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "favorites")
 final class Favorites: ObservableObject {
     static let shared = Favorites()
 
+    #if STORE
+    private static let takesApplications = false
+    #else
+    private static let takesApplications = true
+    #endif
+
     @Published var folders = FavoriteFolders(
         paths: UserDefaults.standard.stringArray(forKey: Keys.favoriteFolders),
         home: FolderAccessStore.homeFolder,
-        downloads: FolderAccessStore.downloadsFolder
+        downloads: FolderAccessStore.downloadsFolder,
+        takesApplications: takesApplications
     ) {
         didSet { UserDefaults.standard.set(folders.paths, forKey: Keys.favoriteFolders) }
     }

@@ -37,6 +37,8 @@ final actor ArchiveExtractor {
     /// Whether what is extracted goes over what is there, for the tool's -y,
     /// rather than beside it under a free name: see `place`.
     private let replaces: Bool
+    /// Has macOS run the extracted apps from where they were put.
+    private let runInPlace: (@Sendable ([URL]) -> Void)?
 
     init(
         archiveEngineSelector: ArchiveEngineSelectorProtocol,
@@ -45,13 +47,15 @@ final actor ArchiveExtractor {
         replacing: Bool = false,
         moveItem: @escaping @Sendable (_ from: URL, _ to: URL) throws -> Void = {
             try FileManager.default.moveItem(at: $0, to: $1)
-        }
+        },
+        runInPlace: (@Sendable ([URL]) -> Void)? = ExtractedApps.runInPlace
     ) {
         self.archiveEngineSelector = archiveEngineSelector
         self.passwordResolver = passwordResolver
         self.onTempDirectoryCreated = onTempDirectoryCreated
         self.replaces = replacing
         self.moveItem = moveItem
+        self.runInPlace = runInPlace
     }
 
     /// Moves the given set of extracted temporary files to another destination.
@@ -95,7 +99,17 @@ final actor ArchiveExtractor {
                 try place(sourceURL, named: name, into: destination, isDirectory: isDirectory)
             })
         }
+        try await runAppsInPlace(placed)
         return placed
+    }
+
+    /// Off the cooperative pool: it reads every folder and waits for a helper.
+    private func runAppsInPlace(_ placed: [URL]) async throws {
+        guard let runInPlace else { return }
+        try await runBlocking {
+            let apps = ExtractedApps.apps(in: placed)
+            if !apps.isEmpty { runInPlace(apps) }
+        }
     }
 
     /// Moves `item` into `destination` as `name`, under a free name when that
@@ -321,6 +335,7 @@ final actor ArchiveExtractor {
         }
         try Task.checkCancellation()
         try await runBlocking { [moveItem] in try moveItem(extractedURL, target) }
+        try await runAppsInPlace([target])
         return SingleExtractionResult(url: target, tempDir: tempDirectory)
     }
 
@@ -405,10 +420,13 @@ final actor ArchiveExtractor {
             try await engine.extract(url, to: staging, passwordResolver: passwordResolver, onProgress: onProgress)
         }
 
-        if let containerName {
-            return [try place(staging, named: containerName, into: destination, isDirectory: true)]
+        let placed = if let containerName {
+            [try place(staging, named: containerName, into: destination, isDirectory: true)]
+        } else {
+            try moveOut(allItems(in: staging), into: destination)
         }
-        return try moveOut(allItems(in: staging), into: destination)
+        try await runAppsInPlace(placed)
+        return placed
     }
 
     /// Moves `items` into `destination` the way `place` does: each under a

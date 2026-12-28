@@ -12,22 +12,24 @@ public struct FavoriteFolders: Equatable, Sendable {
     /// Settings always lists these in the same order, independent of sidebar order.
     public let standardURLs: [URL]
     public var otherURLs: [URL] { urls.filter { !standardURLs.contains($0) } }
-    /// The Mac's Applications folder and the user's own. Neither is a favorite:
-    /// macOS runs an app that MacPacker puts there from a hidden copy, where it
-    /// can't update itself. One that Finder puts there can (#477).
+    /// The Mac's Applications folder and the user's own, in a build that can't
+    /// take them: macOS runs an app put there from a hidden copy, where it
+    /// can't update itself, unless Finder puts it there (#477) or the direct
+    /// build's helper has it run in place (`ExtractedApps`).
     private let applications: [URL]
 
     /// A saved empty list means the user removed the last favorite.
-    public init(paths: [String]?, home: URL?, downloads: URL?) {
+    public init(paths: [String]?, home: URL?, downloads: URL?, takesApplications: Bool = false) {
         let desktop = home?.appendingPathComponent("Desktop", isDirectory: true)
         let documents = home?.appendingPathComponent("Documents", isDirectory: true)
-        applications = [
-            URL(fileURLWithPath: "/Applications", isDirectory: true),
+        let macApplications = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        applications = takesApplications ? [] : [
+            macApplications,
             home?.appendingPathComponent("Applications", isDirectory: true)
         ].compactMap { $0.flatMap(Self.normalized) }
         var standard: [URL] = []
         for case let url? in [
-            home, desktop, documents, downloads,
+            home, desktop, documents, downloads, takesApplications ? macApplications : nil,
             home?.appendingPathComponent("Pictures", isDirectory: true),
             home?.appendingPathComponent("Movies", isDirectory: true),
             home?.appendingPathComponent("Music", isDirectory: true)
@@ -41,7 +43,7 @@ public struct FavoriteFolders: Equatable, Sendable {
                 add(URL(fileURLWithPath: path, isDirectory: true))
             }
         } else {
-            for case let url? in [desktop, downloads, documents] { add(url) }
+            for case let url? in [desktop, downloads, documents, takesApplications ? macApplications : nil] { add(url) }
         }
     }
 
