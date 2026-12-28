@@ -16,9 +16,9 @@ extension AllCoreTests {
 
         @Test func firstRunUsesTheSuppliedHome() {
             #expect(favorites().paths == [
-                "/Users/test/Desktop", "/Users/test/Downloads", "/Users/test/Documents", "/Applications"
+                "/Users/test/Desktop", "/Users/test/Downloads", "/Users/test/Documents"
             ])
-            #expect(FavoriteFolders(paths: nil, home: nil, downloads: nil).paths == ["/Applications"])
+            #expect(FavoriteFolders(paths: nil, home: nil, downloads: nil).paths.isEmpty)
         }
 
         @Test func pathsRoundTripEvenAfterRemovingEveryFolder() {
@@ -35,7 +35,7 @@ extension AllCoreTests {
             let list = favorites([])
             #expect(list.standardURLs.map(\.path) == [
                 "/Users/test", "/Users/test/Desktop", "/Users/test/Documents", "/Users/test/Downloads",
-                "/Applications", "/Users/test/Pictures", "/Users/test/Movies", "/Users/test/Music"
+                "/Users/test/Pictures", "/Users/test/Movies", "/Users/test/Music"
             ])
             #expect(list.urls.isEmpty)
             #expect(favorites().otherURLs.isEmpty)
@@ -44,15 +44,15 @@ extension AllCoreTests {
         @Test func standardFoldersUseTheSuppliedDownloadsEvenWithoutAHome() {
             let downloads = URL(fileURLWithPath: "/Volumes/A/../Inbox", isDirectory: false)
             let list = FavoriteFolders(paths: ["/Volumes/Inbox/"], home: nil, downloads: downloads)
-            #expect(list.standardURLs.map(\.path) == ["/Volumes/Inbox", "/Applications"])
+            #expect(list.standardURLs.map(\.path) == ["/Volumes/Inbox"])
             #expect(list.standardURLs.allSatisfy { $0.hasDirectoryPath })
             #expect(list.contains(downloads))
             #expect(list.otherURLs.isEmpty)
-            #expect(FavoriteFolders(paths: [], home: nil, downloads: nil).standardURLs.map(\.path) == ["/Applications"])
+            #expect(FavoriteFolders(paths: [], home: nil, downloads: nil).standardURLs.isEmpty)
         }
 
         @Test func otherFoldersFollowSidebarReordering() {
-            var list = favorites(["/B", "/Users/test/Music", "/A", "/Applications", "/Users/test/Music/Albums"])
+            var list = favorites(["/B", "/Users/test/Music", "/A", "/Users/test/Movies", "/Users/test/Music/Albums"])
             #expect(list.otherURLs.map(\.path) == ["/B", "/A", "/Users/test/Music/Albums"])
             list.move(list.urls[0], before: 5)
             #expect(list.otherURLs.map(\.path) == ["/A", "/Users/test/Music/Albums", "/B"])
@@ -101,6 +101,17 @@ extension AllCoreTests {
             #expect(!FavoriteFolders.accepts(app))
             #expect(!FavoriteFolders.accepts(file))
             #expect(!FavoriteFolders.accepts(dir.appendingPathComponent("Gone", isDirectory: true)))
+        }
+
+        /// An app that MacPacker puts there can't update itself (#477).
+        @Test func applicationsIsNoFavorite() {
+            var list = favorites(["/A", "/Applications", "/Users/test/Applications/"])
+            #expect(list.paths == ["/A"])
+            list.add(URL(fileURLWithPath: "/Applications", isDirectory: false))
+            #expect(list.paths == ["/A"])
+            // a tool's own folder in there takes plug-ins and the like
+            list.add(URL(fileURLWithPath: "/Applications/Tool/Plug-ins", isDirectory: true))
+            #expect(list.paths == ["/A", "/Applications/Tool/Plug-ins"])
         }
 
         @Test func anUnmountedVolumeKeepsItsPlace() {

@@ -28,7 +28,7 @@ final class Favorites: ObservableObject {
 
     /// One panel for every + there is. A second one would open right on top of
     /// the first, and be left there, looking the same, once a folder is added.
-    func chooseFolders(allowsMultipleSelection: Bool) {
+    func chooseFolders(allowsMultipleSelection: Bool, refusesApplications: Binding<Bool>) {
         if let openPanel { return openPanel.makeKeyAndOrderFront(nil) }
         let panel = NSOpenPanel()
         openPanel = panel
@@ -38,12 +38,14 @@ final class Favorites: ObservableObject {
         panel.prompt = String(localized: .commonAdd)
         panel.begin { response in
             self.openPanel = nil
-            if response == .OK { self.add(panel.urls) }
+            if response == .OK { refusesApplications.wrappedValue = self.add(panel.urls) }
         }
     }
 
-    func add(_ urls: [URL]) {
-        for url in urls where FavoriteFolders.accepts(url) {
+    /// Whether an Applications folder was among them. It is left out, and
+    /// `applicationsRefused` says why.
+    func add(_ urls: [URL]) -> Bool {
+        for url in urls where FavoriteFolders.accepts(url) && !folders.isApplications(url) {
             // Keep the grant even for an existing favorite picked again in the panel.
             // The bookmark key includes the trailing slash. A file URL from
             // the drag pasteboard can omit it even for a directory.
@@ -51,6 +53,7 @@ final class Favorites: ObservableObject {
             Sandbox.storeBookmark(url: folder)
             folders.add(folder)
         }
+        return urls.contains(where: folders.isApplications)
     }
 
     /// The sandbox can refuse even a metadata read before the first grant.
@@ -70,12 +73,29 @@ final class Favorites: ObservableObject {
     }
 }
 
+extension View {
+    /// Says why an Applications folder is no favorite. A sheet: a modal alert
+    /// held up the drop it answered, and the dragged folder's image stayed on
+    /// screen until it was closed.
+    func applicationsRefused(_ isPresented: Binding<Bool>) -> some View {
+        alert(
+            Text(.archiveSidebarCantBeFavorite(FileManager.default.displayName(atPath: "/Applications"))),
+            isPresented: isPresented
+        ) {
+            // none of its own: macOS adds an OK that Return presses
+        } message: {
+            Text(.archiveSidebarAppsCantUpdate)
+        }
+    }
+}
+
 struct FavoritesSidebar: View {
     @EnvironmentObject private var state: ArchiveState
     @Environment(\.fileDragOverWindow) private var fileDragOverWindow
     @ObservedObject private var favorites = Favorites.shared
     @State private var missing: Set<URL> = []
     @State private var refresh = 0
+    @State private var refusesApplications = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -87,7 +107,7 @@ struct FavoritesSidebar: View {
             FavoriteTable(state: state, folders: favorites.folders, missing: missing)
             Divider()
             Button {
-                favorites.chooseFolders(allowsMultipleSelection: false)
+                favorites.chooseFolders(allowsMultipleSelection: false, refusesApplications: $refusesApplications)
             } label: {
                 Label {
                     Text(.commonAdd)
@@ -101,7 +121,8 @@ struct FavoritesSidebar: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
         }
-        .onDrop(of: [.fileURL], delegate: FolderDrop(fileDrag: fileDragOverWindow))
+        .onDrop(of: [.fileURL], delegate: FolderDrop(fileDrag: fileDragOverWindow, refusesApplications: $refusesApplications))
+        .applicationsRefused($refusesApplications)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh += 1
         }
@@ -124,6 +145,7 @@ struct FavoritesSidebar: View {
 /// Finder drops belong to the whole sidebar, including the empty space below the rows.
 private struct FolderDrop: DropDelegate {
     let fileDrag: @MainActor (ArchiveFileDrag) -> Void
+    @Binding var refusesApplications: Bool
 
     /// An app dragged out of a list is no folder to add (#477): only a
     /// favorite takes it. SwiftUI asks `dropUpdated`, and drops, also after
@@ -138,7 +160,7 @@ private struct FolderDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         if isArchiveRow { return false }
         fileDrag(.ended)
-        loadDroppedFileURLs(from: info.itemProviders(for: [.fileURL])) { Favorites.shared.add($0) }
+        loadDroppedFileURLs(from: info.itemProviders(for: [.fileURL])) { refusesApplications = Favorites.shared.add($0) }
         return true
     }
 }

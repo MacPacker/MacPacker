@@ -9071,6 +9071,30 @@
         }
       }
     },
+    "archiveSidebarAppsCantUpdate": {
+      "comment": "Below “Applications can’t be a favorite”: the reason, and what to do instead. “There” and “the folder” are the Applications folder: the app is dragged from the archive's window to that folder in a Finder window.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps that MacPacker puts there can’t update themselves. Drag them to the folder in Finder instead."
+          }
+        }
+      }
+    },
+    "archiveSidebarCantBeFavorite": {
+      "comment": "Title of the message shown when the Applications folder is added to the favorites in the archive sidebar. The placeholder is the folder's name as macOS shows it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be a favorite"
+          }
+        }
+      }
+    },
     "archiveSidebarExtractTo": {
       "comment": "Section heading above favorite destination folders in the archive sidebar.",
       "extractionState": "manual",

@@ -12,15 +12,22 @@ public struct FavoriteFolders: Equatable, Sendable {
     /// Settings always lists these in the same order, independent of sidebar order.
     public let standardURLs: [URL]
     public var otherURLs: [URL] { urls.filter { !standardURLs.contains($0) } }
+    /// The Mac's Applications folder and the user's own. Neither is a favorite:
+    /// macOS runs an app that MacPacker puts there from a hidden copy, where it
+    /// can't update itself. One that Finder puts there can (#477).
+    private let applications: [URL]
 
     /// A saved empty list means the user removed the last favorite.
     public init(paths: [String]?, home: URL?, downloads: URL?) {
         let desktop = home?.appendingPathComponent("Desktop", isDirectory: true)
         let documents = home?.appendingPathComponent("Documents", isDirectory: true)
-        let applications = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        applications = [
+            URL(fileURLWithPath: "/Applications", isDirectory: true),
+            home?.appendingPathComponent("Applications", isDirectory: true)
+        ].compactMap { $0.flatMap(Self.normalized) }
         var standard: [URL] = []
         for case let url? in [
-            home, desktop, documents, downloads, applications,
+            home, desktop, documents, downloads,
             home?.appendingPathComponent("Pictures", isDirectory: true),
             home?.appendingPathComponent("Movies", isDirectory: true),
             home?.appendingPathComponent("Music", isDirectory: true)
@@ -34,7 +41,7 @@ public struct FavoriteFolders: Equatable, Sendable {
                 add(URL(fileURLWithPath: path, isDirectory: true))
             }
         } else {
-            for case let url? in [desktop, downloads, documents, applications] { add(url) }
+            for case let url? in [desktop, downloads, documents] { add(url) }
         }
     }
 
@@ -62,8 +69,13 @@ public struct FavoriteFolders: Equatable, Sendable {
         return urls.contains(folder)
     }
 
+    public func isApplications(_ url: URL) -> Bool {
+        guard let folder = Self.normalized(url) else { return false }
+        return applications.contains(folder)
+    }
+
     public mutating func add(_ url: URL) {
-        Self.append(url, to: &urls)
+        if !isApplications(url) { Self.append(url, to: &urls) }
     }
 
     public mutating func remove(_ url: URL) {

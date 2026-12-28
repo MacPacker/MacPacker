@@ -10,6 +10,7 @@ import SwiftUI
 struct SidebarSettingsView: View {
     @ObservedObject private var favorites = Favorites.shared
     @State private var selection: Set<URL> = []
+    @State private var refusesApplications = false
 
     var body: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
@@ -40,6 +41,7 @@ struct SidebarSettingsView: View {
         }
         .toggleStyle(.checkbox)
         .padding()
+        .applicationsRefused($refusesApplications)
     }
 
     private var otherFolders: some View {
@@ -57,7 +59,7 @@ struct SidebarSettingsView: View {
             Divider()
             HStack(spacing: 0) {
                 Button {
-                    favorites.chooseFolders(allowsMultipleSelection: true)
+                    favorites.chooseFolders(allowsMultipleSelection: true, refusesApplications: $refusesApplications)
                 } label: {
                     Label(.commonAdd, systemImage: "plus")
                         .frame(width: 30, height: 24)
