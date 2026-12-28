@@ -86,6 +86,18 @@ extension AllCoreTests {
             }
         }
 
+        /// An archive extracted into the home folder can leave such a link, which
+        /// must not make Downloads an Applications folder.
+        @Test func aLinkIsNoApplicationsFolder() throws {
+            try inFolder { dir in
+                let app = dir.appendingPathComponent("Downloads/Tool.app", isDirectory: true)
+                try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+                let link = dir.appendingPathComponent("Applications")
+                try FileManager.default.createSymbolicLink(at: link, withDestinationURL: app.deletingLastPathComponent())
+                #expect(ExtractedApps.installed([app, link.appendingPathComponent("Tool.app")], into: [link]).isEmpty)
+            }
+        }
+
         /// In the sandbox too, not the container's.
         @Test func applicationsIsTheMacsAndTheUsers() {
             #expect(ExtractedApps.applicationsFolders.map(\.path) == ["/Applications", NSHomeDirectory() + "/Applications"])

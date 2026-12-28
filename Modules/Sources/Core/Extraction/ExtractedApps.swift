@@ -36,7 +36,10 @@ public enum ExtractedApps {
             url.pathExtension.lowercased() == "app"
                 && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
         }
-        let folders = folders.map { $0.resolvingSymlinksInPath().path }
+        // where they are, not where a link in their place leads: Downloads, say
+        let folders = folders.map {
+            $0.deletingLastPathComponent().resolvingSymlinksInPath().appending(component: $0.lastPathComponent).path
+        }
         return placed.flatMap { app -> [URL] in
             guard isApp(app),
                   folders.contains(app.deletingLastPathComponent().resolvingSymlinksInPath().path) else { return [] }
