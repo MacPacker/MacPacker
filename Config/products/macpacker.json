@@ -256,7 +256,7 @@
                 "hi": "आर्काइव के ऐप अब ऐप आइकॉन के साथ दिखते हैं",
                 "cs": "Aplikace v archivech mají ikonu aplikace"
             },
-            "issues": []
+            "issues": ["515"]
           },
           {
             "type": "fix",
