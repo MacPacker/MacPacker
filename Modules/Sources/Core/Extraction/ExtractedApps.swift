@@ -27,17 +27,19 @@ public enum ExtractedApps {
             .compactMap { $0 }
     }()
 
-    /// The apps among `placed` that went into one of `folders` or a folder in
-    /// it, each with the apps within it: its updater is one. A link is not
-    /// followed.
+    /// The apps among `placed` that went right into one of `folders`, each with
+    /// the apps within it: its updater is one. In a folder inside them, which
+    /// may be one that smart extraction made, an app has files beside it. A
+    /// link is not followed.
     static func installed(_ placed: [URL], into folders: [URL]) -> [URL] {
         let isApp = { (url: URL) in
             url.pathExtension.lowercased() == "app"
                 && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
         }
+        let folders = folders.map { $0.resolvingSymlinksInPath().path }
         return placed.flatMap { app -> [URL] in
             guard isApp(app),
-                  folders.contains(where: { FolderAccess.isInside(app.deletingLastPathComponent(), $0) }) else { return [] }
+                  folders.contains(app.deletingLastPathComponent().resolvingSymlinksInPath().path) else { return [] }
             let inside = FileManager.default.enumerator(at: app, includingPropertiesForKeys: [.isDirectoryKey])
             return [app] + (inside?.compactMap { $0 as? URL }.filter(isApp) ?? [])
         }

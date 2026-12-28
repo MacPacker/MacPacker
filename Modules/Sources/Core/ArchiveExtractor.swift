@@ -423,11 +423,11 @@ final actor ArchiveExtractor {
             try await engine.extract(url, to: staging, passwordResolver: passwordResolver, onProgress: onProgress)
         }
 
-        let placed = if let containerName {
-            [try place(staging, named: containerName, into: destination, isDirectory: true)]
-        } else {
-            try moveOut(allItems(in: staging), into: destination)
+        if let containerName {
+            // no app, also when it is named like one after `Tool.app.zip`
+            return [try place(staging, named: containerName, into: destination, isDirectory: true)]
         }
+        let placed = try moveOut(allItems(in: staging), into: destination)
         try await runAppsInPlace(placed)
         return placed
     }

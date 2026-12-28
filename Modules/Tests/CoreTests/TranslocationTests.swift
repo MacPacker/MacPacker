@@ -67,7 +67,7 @@ extension AllCoreTests {
             try inFolder { dir in
                 let fm = FileManager.default
                 let updater = "Applications/Tool.app/Contents/Frameworks/Sparkle.framework/Updater.app"
-                for path in [updater, "Applications/Utilities/Top.APP", "Applications/Set/Inside.app",
+                for path in [updater, "Applications/Top.APP", "Applications/Set/Inside.app",
                              "Applications 2/Near.app", "Downloads/Other.app"] {
                     try fm.createDirectory(at: dir.appendingPathComponent(path), withIntermediateDirectories: true)
                 }
@@ -76,13 +76,13 @@ extension AllCoreTests {
                     try fm.createSymbolicLink(at: dir.appendingPathComponent(link),
                                               withDestinationURL: dir.appendingPathComponent("Downloads/Other.app"))
                 }
-                let placed = ["Applications/Tool.app", "Applications/Utilities/Top.APP", "Applications/Set",
-                              "Applications/file.app", "Applications/Link.app", "Applications 2/Near.app",
+                let placed = ["Applications/Tool.app", "Applications/Top.APP", "Applications/Set",
+                              "Applications/Set/Inside.app", "Applications/file.app", "Applications/Link.app", "Applications 2/Near.app",
                               "Downloads/Other.app"].map { dir.appendingPathComponent($0) }
                 let found = ExtractedApps.installed(placed, into: [dir.appendingPathComponent("Applications")])
                 let root = dir.resolvingSymlinksInPath().path + "/"
                 #expect(found.map { $0.resolvingSymlinksInPath().path }
-                    == ["Applications/Tool.app", updater, "Applications/Utilities/Top.APP"].map { root + $0 })
+                    == ["Applications/Tool.app", updater, "Applications/Top.APP"].map { root + $0 })
             }
         }
 
@@ -141,6 +141,17 @@ extension AllCoreTests {
             try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
             try await extractor.extractAll(archive, archiveTypeId: "zip", to: elsewhere)
             #expect(handed.all.count == 3)
+
+            // The folder smart extraction makes for an app and the files beside
+            // it: made here for all of an archive, by the caller for all of its
+            // entries selected. Named after `Tool.app.zip` it looks like an app.
+            for name in ["Set", "Wrapped.app"] {
+                try await extractor.extractAll(archive, archiveTypeId: "zip", to: out, containerName: name)
+                let made = out.appendingPathComponent("Selected " + name, isDirectory: true)
+                try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+                _ = try await extractor.extract(batches: batches, to: made)
+            }
+            #expect(handed.all.count == 3, "an app beside other files was handed over")
         }
 
         private final class Handed: @unchecked Sendable {
