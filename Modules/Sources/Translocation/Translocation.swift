@@ -6,7 +6,8 @@
 //  where it can't update itself, until Finder has copied or moved it. The
 //  sandbox quarantines everything MacPacker writes and lets it neither change
 //  nor remove that, so MacPacker's direct build asks a helper outside the
-//  sandbox (`TranslocationHelper`) to do what Finder does (#477, #500).
+//  sandbox (`TranslocationHelper`) to set the flag Finder sets, on an app put
+//  into an Applications folder (`ExtractedApps`) (#477, #500).
 //
 
 import Foundation

@@ -5,25 +5,41 @@
 
 import Foundation
 
-/// The apps an extraction put in place, for macOS to run from there rather
-/// than from a hidden copy, where they can't update themselves (#477).
+/// The apps an extraction put into an Applications folder, for macOS to run
+/// from there rather than from a hidden copy, where they can't update
+/// themselves (#477).
+///
+/// Only those: the hidden copy keeps a downloaded app away from the files that
+/// came along with it. Putting an app into Applications installs it, as moving
+/// it there in Finder does. One extracted anywhere else, or inside a folder,
+/// keeps that protection.
 public enum ExtractedApps {
     /// Has macOS run the apps from where they are. Set once, as the app
     /// launches, by a build that can: a sandboxed process can't, and what an
     /// unsandboxed one writes, as the command-line tool, isn't quarantined.
     nonisolated(unsafe) public static var runInPlace: (@Sendable ([URL]) -> Void)?
 
-    /// Every app among `items` and inside them, those within another app
-    /// included: its updater is one. A link is not followed.
-    static func apps(in items: [URL]) -> [URL] {
-        let keys: Set<URLResourceKey> = [.isDirectoryKey]
+    /// The Mac's Applications folder and the user's own. In the sandbox
+    /// `NSHomeDirectory()` is the container, so the home comes from the account.
+    static let applicationsFolders: [URL] = {
+        let home = getpwuid(getuid()).map { URL(fileURLWithPath: String(cString: $0.pointee.pw_dir), isDirectory: true) }
+        return [URL(fileURLWithPath: "/Applications", isDirectory: true), home?.appending(component: "Applications")]
+            .compactMap { $0 }
+    }()
+
+    /// The apps among `placed` that went into one of `folders` or a folder in
+    /// it, each with the apps within it: its updater is one. A link is not
+    /// followed.
+    static func installed(_ placed: [URL], into folders: [URL]) -> [URL] {
         let isApp = { (url: URL) in
-            url.pathExtension.lowercased() == "app" && (try? url.resourceValues(forKeys: keys).isDirectory) == true
+            url.pathExtension.lowercased() == "app"
+                && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
         }
-        return items.flatMap { item -> [URL] in
-            guard (try? item.resourceValues(forKeys: keys).isDirectory) == true else { return [] }
-            let inside = FileManager.default.enumerator(at: item, includingPropertiesForKeys: Array(keys))
-            return [item].filter(isApp) + (inside?.compactMap { $0 as? URL }.filter(isApp) ?? [])
+        return placed.flatMap { app -> [URL] in
+            guard isApp(app),
+                  folders.contains(where: { FolderAccess.isInside(app.deletingLastPathComponent(), $0) }) else { return [] }
+            let inside = FileManager.default.enumerator(at: app, includingPropertiesForKeys: [.isDirectoryKey])
+            return [app] + (inside?.compactMap { $0 as? URL }.filter(isApp) ?? [])
         }
     }
 }

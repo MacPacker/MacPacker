@@ -52,35 +52,6 @@
           },
           {
             "type": "feat",
-            "title": {
-                "en": "Extract apps to Applications from the sidebar",
-                "zh-Hans": "从边栏将App解压到“应用程序”文件夹",
-                "fr": "Extraire des apps vers Applications depuis la barre latérale",
-                "de": "Apps über die Seitenleiste in „Programme“ entpacken",
-                "it": "Estrarre app in Applicazioni dalla barra laterale",
-                "ja": "サイドバーからアプリを「アプリケーション」に展開",
-                "fa": "استخراج برنامه‌ها در Applications از نوار کناری",
-                "pl": "Rozpakowywanie aplikacji do folderu Aplikacje z paska bocznego",
-                "pt-BR": "Extrair apps para Aplicativos pela barra lateral",
-                "ru": "Распаковка приложений в «Программы» из бокового меню",
-                "uk": "Розпакування програм у «Програми» з бічної панелі",
-                "es-MX": "Extraer apps en Aplicaciones desde la barra lateral",
-                "ko": "사이드바에서 앱을 응용 프로그램 폴더에 압축 풀기",
-                "nl": "Apps uitpakken naar Programma’s via de navigatiekolom",
-                "tr": "Kenar çubuğundan uygulamaları Uygulamalar klasörüne çıkarma",
-                "vi": "Giải nén ứng dụng vào thư mục Ứng dụng từ thanh bên",
-                "ar": "استخراج التطبيقات إلى مجلد التطبيقات من الشريط الجانبي",
-                "ca": "Extreu apps a Aplicacions des de la barra lateral",
-                "el": "Εξαγωγή εφαρμογών στις Εφαρμογές από την πλαϊνή στήλη",
-                "nb": "Pakk ut apper til Programmer fra sidepanelet",
-                "zh-TW": "從側邊欄將App解壓縮到「應用程式」檔案夾",
-                "hi": "साइडबार से ऐप्स को ऐप्लिकेशन फ़ोल्डर में निकालें",
-                "cs": "Rozbalení aplikací do složky Aplikace z bočního panelu"
-            },
-            "issues": ["500"]
-          },
-          {
-            "type": "feat",
             "highlight": true,
             "title": {
                 "en": "Open any file in an archive with its default app",

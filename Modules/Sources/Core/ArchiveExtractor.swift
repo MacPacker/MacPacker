@@ -37,8 +37,9 @@ final actor ArchiveExtractor {
     /// Whether what is extracted goes over what is there, for the tool's -y,
     /// rather than beside it under a free name: see `place`.
     private let replaces: Bool
-    /// Has macOS run the extracted apps from where they were put.
+    /// Has macOS run the apps put into `applicationsFolders` from there.
     private let runInPlace: (@Sendable ([URL]) -> Void)?
+    private let applicationsFolders: [URL]
 
     init(
         archiveEngineSelector: ArchiveEngineSelectorProtocol,
@@ -48,7 +49,8 @@ final actor ArchiveExtractor {
         moveItem: @escaping @Sendable (_ from: URL, _ to: URL) throws -> Void = {
             try FileManager.default.moveItem(at: $0, to: $1)
         },
-        runInPlace: (@Sendable ([URL]) -> Void)? = ExtractedApps.runInPlace
+        runInPlace: (@Sendable ([URL]) -> Void)? = ExtractedApps.runInPlace,
+        applicationsFolders: [URL] = ExtractedApps.applicationsFolders
     ) {
         self.archiveEngineSelector = archiveEngineSelector
         self.passwordResolver = passwordResolver
@@ -56,6 +58,7 @@ final actor ArchiveExtractor {
         self.replaces = replacing
         self.moveItem = moveItem
         self.runInPlace = runInPlace
+        self.applicationsFolders = applicationsFolders
     }
 
     /// Moves the given set of extracted temporary files to another destination.
@@ -103,11 +106,11 @@ final actor ArchiveExtractor {
         return placed
     }
 
-    /// Off the cooperative pool: it reads every folder and waits for a helper.
+    /// Off the cooperative pool: it reads the apps' folders and waits for a helper.
     private func runAppsInPlace(_ placed: [URL]) async throws {
         guard let runInPlace else { return }
-        try await runBlocking {
-            let apps = ExtractedApps.apps(in: placed)
+        try await runBlocking { [applicationsFolders] in
+            let apps = ExtractedApps.installed(placed, into: applicationsFolders)
             if !apps.isEmpty { runInPlace(apps) }
         }
     }

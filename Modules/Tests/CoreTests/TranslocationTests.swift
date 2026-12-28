@@ -61,22 +61,34 @@ extension AllCoreTests {
             }
         }
 
-        @Test func appsAreFoundAtAnyDepthButNotThroughLinks() throws {
+        /// Elsewhere, and inside a folder, an app came along with other files:
+        /// there macOS goes on running it from a hidden copy, away from them.
+        @Test func onlyAnAppPutIntoApplicationsRunsInPlace() throws {
             try inFolder { dir in
                 let fm = FileManager.default
-                let updater = "Set/Tool.app/Contents/Frameworks/Sparkle.framework/Updater.app"
-                for path in ["Top.APP", updater, "Plain", "Outside/Other.app"] {
+                let updater = "Applications/Tool.app/Contents/Frameworks/Sparkle.framework/Updater.app"
+                for path in [updater, "Applications/Utilities/Top.APP", "Applications/Set/Inside.app",
+                             "Applications 2/Near.app", "Downloads/Other.app"] {
                     try fm.createDirectory(at: dir.appendingPathComponent(path), withIntermediateDirectories: true)
                 }
-                try Data().write(to: dir.appendingPathComponent("Plain/file.app"))
-                try fm.createSymbolicLink(at: dir.appendingPathComponent("Plain/Link.app"),
-                                          withDestinationURL: dir.appendingPathComponent("Outside/Other.app"))
-                let items = ["Top.APP", "Set", "Plain"].map { dir.appendingPathComponent($0) }
-                let found = ExtractedApps.apps(in: items).map { $0.resolvingSymlinksInPath().path }
+                try Data().write(to: dir.appendingPathComponent("Applications/file.app"))
+                for link in ["Applications/Link.app", "Applications/Tool.app/Link.app"] {
+                    try fm.createSymbolicLink(at: dir.appendingPathComponent(link),
+                                              withDestinationURL: dir.appendingPathComponent("Downloads/Other.app"))
+                }
+                let placed = ["Applications/Tool.app", "Applications/Utilities/Top.APP", "Applications/Set",
+                              "Applications/file.app", "Applications/Link.app", "Applications 2/Near.app",
+                              "Downloads/Other.app"].map { dir.appendingPathComponent($0) }
+                let found = ExtractedApps.installed(placed, into: [dir.appendingPathComponent("Applications")])
                 let root = dir.resolvingSymlinksInPath().path + "/"
-                #expect(Set(found) == Set(["Top.APP", "Set/Tool.app", updater].map { root + $0 }))
-                #expect(found.count == 3)
+                #expect(found.map { $0.resolvingSymlinksInPath().path }
+                    == ["Applications/Tool.app", updater, "Applications/Utilities/Top.APP"].map { root + $0 })
             }
+        }
+
+        /// In the sandbox too, not the container's.
+        @Test func applicationsIsTheMacsAndTheUsers() {
+            #expect(ExtractedApps.applicationsFolders.map(\.path) == ["/Applications", NSHomeDirectory() + "/Applications"])
         }
 
         /// All of an archive, selected entries, and an item dragged out.
@@ -96,10 +108,14 @@ extension AllCoreTests {
             let handed = Handed()
             let out = dir.appendingPathComponent("out", isDirectory: true)
             try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            // a second folder: beside the first the app would be "Tool.app 2", no app
+            let other = dir.appendingPathComponent("other", isDirectory: true)
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
             let extractor = ArchiveExtractor(
                 archiveEngineSelector: ArchiveEngineSelector7zip(),
                 passwordResolver: { _ in nil },
-                runInPlace: { handed.add($0) }
+                runInPlace: { handed.add($0) },
+                applicationsFolders: [out, other]
             )
             let placed = try await extractor.extractAll(archive, archiveTypeId: "zip", to: out)
             #expect(handed.all.map(\.path) == placed.map(\.path))
@@ -112,15 +128,18 @@ extension AllCoreTests {
             let app = try #require(state.entries.values.first { $0.name == "Tool.app" })
             let batches = try ArchiveBatchResolver().resolveBatches(
                 for: [app], in: state.entries, using: ArchiveEngineSelector7zip())
-            // a folder of its own: beside the first it would be "Tool.app 2", no app
-            let other = dir.appendingPathComponent("other", isDirectory: true)
-            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
             let selected = try await extractor.extract(batches: batches, to: other)
             #expect(selected.placed.count == 1)
             #expect(handed.all.dropFirst().map(\.path) == selected.placed.map(\.path))
             let promised = out.appendingPathComponent("Promised.app")
             _ = try await extractor.extract(batch: try #require(batches.first), as: promised)
             #expect(handed.all.last?.path == promised.path)
+            #expect(handed.all.count == 3)
+
+            // and into no Applications folder
+            let elsewhere = dir.appendingPathComponent("elsewhere", isDirectory: true)
+            try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+            try await extractor.extractAll(archive, archiveTypeId: "zip", to: elsewhere)
             #expect(handed.all.count == 3)
         }
 
