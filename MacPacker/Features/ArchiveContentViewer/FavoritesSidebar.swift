@@ -78,13 +78,14 @@ extension View {
     /// held up the drop it answered, and the dragged folder's image stayed on
     /// screen until it was closed.
     func applicationsRefused(_ isPresented: Binding<Bool>) -> some View {
-        alert(
-            Text(.archiveSidebarCantBeFavorite(FileManager.default.displayName(atPath: "/Applications"))),
+        let applications = FileManager.default.displayName(atPath: "/Applications")
+        return alert(
+            Text(.archiveSidebarCantBeFavorite(applications)),
             isPresented: isPresented
         ) {
             // none of its own: macOS adds an OK that Return presses
         } message: {
-            Text(.archiveSidebarAppsCantUpdate)
+            Text(.archiveSidebarAppsCantUpdate(applications))
         }
     }
 }
