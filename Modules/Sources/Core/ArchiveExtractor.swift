@@ -34,24 +34,46 @@ final actor ArchiveExtractor {
     /// Moves an extracted item into place: `FileManager.moveItem`, unless a
     /// test watches where the moves run.
     private let moveItem: @Sendable (_ from: URL, _ to: URL) throws -> Void
+    /// Moves an item that was replaced to the Trash, or a test's stand-in for
+    /// it, and tells where it is now.
+    private let trashItem: @Sendable (URL) throws -> URL?
     /// Whether what is extracted goes over what is there, for the tool's -y,
     /// rather than beside it under a free name: see `place`.
     private let replaces: Bool
+    /// What the user chose for names taken in the destination. An item nobody
+    /// was asked about gets a free name.
+    private let answers: [NameConflict.Answer]
+    /// Whether the user has cancelled: asked before each item is moved into the
+    /// destination, and before one replaces what is there.
+    private let isCancelled: @Sendable () -> Bool
+    /// An item dated between this and now has the date of its extraction, not
+    /// one of the archive. Two seconds off, as FAT rounds them.
+    private let started = Date(timeIntervalSinceNow: -2)
 
     init(
         archiveEngineSelector: ArchiveEngineSelectorProtocol,
         passwordResolver: @escaping ArchivePasswordResolver,
         onTempDirectoryCreated: (@Sendable (URL) -> Void)? = nil,
         replacing: Bool = false,
+        answers: [NameConflict.Answer] = [],
+        isCancelled: @escaping @Sendable () -> Bool = { false },
         moveItem: @escaping @Sendable (_ from: URL, _ to: URL) throws -> Void = {
             try FileManager.default.moveItem(at: $0, to: $1)
+        },
+        trashItem: @escaping @Sendable (URL) throws -> URL? = {
+            var trashed: NSURL?
+            try FileManager.default.trashItem(at: $0, resultingItemURL: &trashed)
+            return trashed as URL?
         }
     ) {
         self.archiveEngineSelector = archiveEngineSelector
         self.passwordResolver = passwordResolver
         self.onTempDirectoryCreated = onTempDirectoryCreated
         self.replaces = replacing
+        self.answers = answers
+        self.isCancelled = isCancelled
         self.moveItem = moveItem
+        self.trashItem = trashItem
     }
 
     /// Moves the given set of extracted temporary files to another destination.
@@ -91,9 +113,11 @@ final actor ArchiveExtractor {
 
             let isDirectory = item.type == .directory || item.type == .virtual
             let name = item.name
-            placed.append(try await runBlocking { @Sendable [self] in
-                try place(sourceURL, named: name, into: destination, isDirectory: isDirectory)
-            })
+            let answer = answers.first { $0.conflict.itemID == id }
+            let url = try await runBlocking { @Sendable [self] in
+                try place(sourceURL, named: name, into: destination, isDirectory: isDirectory, answer: answer)
+            }
+            placed.append(url)
         }
         return placed
     }
@@ -102,12 +126,25 @@ final actor ArchiveExtractor {
     /// one is taken; or, when the extraction replaces, over what is there of
     /// the same kind: a file in place of a file or a link, a folder merged
     /// into a folder. A link is replaced itself, never followed, and nothing
-    /// is merged into one.
+    /// is merged into one. When the name is taken, the user's `answer` goes
+    /// first, for as long as what they were asked about is there.
     /// - Returns: where it is now
-    nonisolated private func place(_ item: URL, named name: String, into destination: URL, isDirectory: Bool) throws -> URL {
+    nonisolated private func place(
+        _ item: URL, named name: String, into destination: URL, isDirectory: Bool, answer: NameConflict.Answer? = nil
+    ) throws -> URL {
+        if isCancelled() { throw CancellationError() }
         let there = destination.appending(component: name)
         // lstat: a link is not the folder it points to
         let existing = (try? FileManager.default.attributesOfItem(atPath: there.path))?[.type] as? FileAttributeType
+        if let answer, let identity = NameConflict.Identity(of: there), identity == answer.conflict.identity {
+            if answer.choice == .merge, isDirectory, existing == .typeDirectory, !SmartExtraction.isPackage(name) {
+                try merge(item, into: there)
+                return there
+            }
+            if answer.choice == .replace {
+                return try replace(there, with: item, isDirectory: isDirectory, onlyIf: identity)
+            }
+        }
         if replaces, let existing, (existing == .typeDirectory) == isDirectory {
             if isDirectory {
                 try moveOut(allItems(in: item), into: there)
@@ -125,6 +162,147 @@ final actor ArchiveExtractor {
         let target = destination.appending(component: SmartExtraction.freeName(name, in: destination, isDirectory: isDirectory))
         try moveItem(item, target)
         return target
+    }
+
+    /// Moves what is in `folder` into `other`. Where both have an item of the
+    /// same name, folders are merged too, and of anything else the newer one
+    /// stays, as in Finder. A file and a folder both stay, side by side.
+    nonisolated private func merge(_ folder: URL, into other: URL) throws {
+        let type = { (url: URL) in
+            (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+        }
+        // last: the free name one gets can be that of another item in `folder`
+        var sideBySide: [(item: URL, isDirectory: Bool)] = []
+        try moveOut(allItems(in: folder)) { item, isDirectory in
+            if isCancelled() { throw CancellationError() }
+            let name = item.lastPathComponent
+            let there = other.appending(component: name)
+            guard let existing = type(there) else {
+                return try place(item, named: name, into: other, isDirectory: isDirectory)
+            }
+            if (existing == .typeDirectory) != isDirectory {
+                sideBySide.append((item, isDirectory))
+                return item
+            }
+            if isDirectory, !SmartExtraction.isPackage(name) {
+                try merge(item, into: there)
+            } else if isNewer(item, than: there, areFolders: isDirectory), let identity = NameConflict.Identity(of: there) {
+                return try replace(there, with: item, isDirectory: isDirectory, onlyIf: identity)
+            }
+            return there
+        }
+        for (item, isDirectory) in sideBySide {
+            _ = try place(item, named: item.lastPathComponent, into: other, isDirectory: isDirectory)
+        }
+    }
+
+    /// Moves `folder`, filled out of sight in `destination`, to the taken `name`
+    /// it was to have, as the user chose. Merged, it stays, empty or with the
+    /// older items not taken over.
+    /// - Returns: where what was in it is now
+    func settle(_ folder: URL, as name: String, in destination: URL, answer: NameConflict.Answer) async throws -> URL {
+        try await runBlocking { @Sendable [self] in
+            try place(folder, named: name, into: destination, isDirectory: true, answer: answer)
+        }
+    }
+
+    /// Deletes a folder filled out of sight: the job failed, or merging it left
+    /// some of it over.
+    func discard(_ folder: URL) async {
+        try? await runBlocking { _ = try? FileManager.default.removeItem(at: folder) }
+    }
+
+    /// Whether `item`, just extracted, is newer than `other`. One the archive
+    /// has no date for has that of its extraction, which tells nothing: an app
+    /// in a zip that lists only files. Then what is in it is compared.
+    nonisolated private func isNewer(_ item: URL, than other: URL, areFolders: Bool) -> Bool {
+        let attributes = { (url: URL) in try? FileManager.default.attributesOfItem(atPath: url.path) }
+        guard let itemDate = attributes(item)?[.modificationDate] as? Date,
+              let otherDate = attributes(other)?[.modificationDate] as? Date else { return false }
+        // later than now is the archive's own again: its clock was ahead, or in
+        // a time zone further east
+        let extraction = started...Date()
+        if !extraction.contains(itemDate) { return itemDate > otherDate }
+        guard areFolders else { return false }
+        // of its files: a folder in it can have the date of its extraction too
+        let datesInside = { (folder: URL) in
+            (try? FileManager.default.subpathsOfDirectory(atPath: folder.path))?
+                .compactMap { attributes(folder.appending(path: $0)) }
+                .filter { $0[.type] as? FileAttributeType != .typeDirectory }
+                .compactMap { $0[.modificationDate] as? Date } ?? []
+        }
+        guard let newest = datesInside(item).filter({ !extraction.contains($0) }).max() else { return false }
+        // whatever was changed in the other one while this was extracted counts
+        return newest > datesInside(other).max() ?? otherDate
+    }
+
+    /// Puts `item` in the place of `there`, which goes to the Trash. On a
+    /// volume without a Trash it is deleted, as Finder does. When anything
+    /// fails, `there` stays.
+    /// - Parameter identity: what the user was asked about. If another item has
+    ///   taken its place, both stay.
+    /// - Returns: where `item` is now
+    nonisolated private func replace(
+        _ there: URL, with item: URL, isDirectory: Bool, onlyIf identity: NameConflict.Identity
+    ) throws -> URL {
+        let files = FileManager.default
+        // Beside it first, a copy when the item is on another volume: what is
+        // there goes only once the new one is all there. Hidden, and under a
+        // short name: one with a number can be too long.
+        let folder = there.deletingLastPathComponent()
+        let beside = folder.appending(component: ".MacPacker-\(UUID().uuidString)")
+        do {
+            try moveItem(item, beside)
+        } catch {
+            try? files.removeItem(at: beside)
+            throw error
+        }
+
+        // that can have taken minutes
+        if isCancelled() {
+            try? files.removeItem(at: beside)
+            throw CancellationError()
+        }
+        let now = NameConflict.Identity(of: there)
+        guard now == nil || now == identity else {
+            let free = folder.appending(component: SmartExtraction.freeName(
+                there.lastPathComponent, in: folder, isDirectory: isDirectory))
+            do {
+                try moveItem(beside, free)
+            } catch {
+                try? files.removeItem(at: beside)
+                throw error
+            }
+            return free
+        }
+
+        var old: URL?
+        var deletesOld = false
+        do {
+            if now != nil {
+                do {
+                    old = try trashItem(there)
+                } catch CocoaError.featureUnsupported {
+                    // aside first, so that it is never gone without the new one there
+                    let aside = folder.appending(component: ".MacPacker-\(UUID().uuidString)")
+                    try files.moveItem(at: there, to: aside)
+                    old = aside
+                    deletesOld = true
+                }
+            }
+            try moveItem(beside, there)
+        } catch {
+            if let old { try? files.moveItem(at: old, to: there) }
+            if (try? files.attributesOfItem(atPath: there.path)) != nil {
+                try? files.removeItem(at: beside)
+            } else {
+                // the only one left, as the old one could not come back
+                try? files.moveItem(at: beside, to: there)
+            }
+            throw error
+        }
+        if deletesOld, let old { try files.removeItem(at: old) }
+        return there
     }
 
     /// Extracts a single batch into a newly created temp directory.
@@ -406,32 +584,65 @@ final actor ArchiveExtractor {
         }
 
         if let containerName {
-            return [try place(staging, named: containerName, into: destination, isDirectory: true)]
+            return [try place(
+                staging, named: containerName, into: destination, isDirectory: true, answer: answer(named: containerName))]
         }
         return try moveOut(allItems(in: staging), into: destination)
     }
 
+    /// The user's answer about an item of a whole archive, or the folder smart
+    /// extraction makes.
+    nonisolated func answer(named name: String) -> NameConflict.Answer? {
+        answers.first { $0.conflict.itemID == nil && $0.conflict.name == name }
+    }
+
     /// Moves `items` into `destination` the way `place` does: each under a
     /// name still free there, or over what is there when the extraction
-    /// replaces.
+    /// replaces or the user chose so.
+    /// - Returns: where they are now
+    @discardableResult
+    nonisolated func moveOut(_ items: [URL], into destination: URL) throws -> [URL] {
+        try moveOut(items) { item, isDirectory in
+            let name = item.lastPathComponent
+            return try place(item, named: name, into: destination, isDirectory: isDirectory, answer: answer(named: name))
+        }
+    }
+
+    /// Has `move` move each of `items`, all from one folder.
     ///
     /// A volume without native extended attributes (exFAT, FAT, some SMB
     /// shares) keeps an item's attributes in a `._` file beside it, and a move
     /// takes that file along. The sandbox marks everything the app writes, so
     /// there every item has one (#465). Items go first, then the `._` names
-    /// still there: one that is gone went along with its item.
-    /// - Returns: where they are now
+    /// still there: one that is gone went along with its item. One whose item
+    /// is still there, merged or older than what it met, stays with it: in the
+    /// destination it would be taken for the attributes of the other item.
     @discardableResult
-    nonisolated func moveOut(_ items: [URL], into destination: URL) throws -> [URL] {
+    nonisolated private func moveOut(
+        _ items: [URL], by move: (_ item: URL, _ isDirectory: Bool) throws -> URL
+    ) throws -> [URL] {
         let isDotUnderscore = { (item: URL) in item.lastPathComponent.hasPrefix("._") }
+        // lstat, so that a broken symlink still counts as there
+        let isThere = { (item: URL) in (try? FileManager.default.attributesOfItem(atPath: item.path)) != nil }
         var placed: [URL] = []
         for item in items.filter({ !isDotUnderscore($0) }) + items.filter(isDotUnderscore) {
-            // lstat, so that a broken symlink still counts as there
-            guard (try? FileManager.default.attributesOfItem(atPath: item.path)) != nil else { continue }
+            guard isThere(item) else { continue }
+            if !replaces, isDotUnderscore(item), Self.holdsAttributes(item),
+               isThere(item.deletingLastPathComponent().appending(component: String(item.lastPathComponent.dropFirst(2)))) {
+                continue
+            }
             let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-            placed.append(try place(item, named: item.lastPathComponent, into: destination, isDirectory: isDirectory))
+            placed.append(try move(item, isDirectory))
         }
         return placed
+    }
+
+    /// Whether a `._` file is what its name says, an AppleDouble file: any file
+    /// can be called that.
+    private static func holdsAttributes(_ file: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 4)) == Data([0x00, 0x05, 0x16, 0x07])
     }
 
     /// Everything in `directory`. Foundation's listings leave out every name

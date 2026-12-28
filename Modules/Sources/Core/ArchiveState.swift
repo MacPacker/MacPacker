@@ -2502,6 +2502,53 @@ extension ArchiveState {
         return topLevel.allSatisfy { selectedIDs.contains($0.id) }
     }
 
+    /// The folder named after the archive that smart extraction puts `items`
+    /// into, or everything when nil; nil when they go without one.
+    private func containerName(for items: [ArchiveItem]?, smart: Bool) -> String? {
+        guard smart, items.map(coversWholeArchive) ?? true, SmartExtraction.needsContainer(entries) else { return nil }
+        if items != nil { return url.map { archiveTypeDetector.getNameWithoutExtension(for: $0) } ?? "Archive" }
+        return root.flatMap { ArchiveSupportUtilities().findHandlerAndUrl(for: $0, in: entries) }
+            .map { archiveTypeDetector.getNameWithoutExtension(for: $0.1) }
+    }
+
+    /// What in `destination` has the name of something that extracting `items`,
+    /// or everything when nil, would put there: to ask the user about, and pass
+    /// the answers to `extract`.
+    public func nameConflicts(
+        extracting items: [ArchiveItem]?, to destination: URL, smart: Bool
+    ) async -> [NameConflict] {
+        var incoming: [(name: String, id: UUID?, isFolder: Bool, date: Date?)] = []
+        if let container = containerName(for: items, smart: smart) {
+            incoming = [(container, nil, true, nil)]
+        } else {
+            // of a folder and something in it only the folder arrives, but of
+            // an archive opened in place and something in it both; what is
+            // not saved yet is not in the file the whole archive comes from
+            let selected = items.map { Set($0.map(\.id)) }
+            incoming = (items ?? entries.values.filter { $0.type != .root && $0.diskURL == nil })
+                .filter { item in
+                    guard let selected else { return item.parent == nil || item.parent == root?.id }
+                    return !pathUp(from: item).dropFirst().prefix { $0.archiveTypeId == nil }.contains { selected.contains($0.id) }
+                }
+                .map { ($0.name, items == nil ? nil : $0.id, $0.isFolder, $0.modificationDate) }
+        }
+        // the destination can be a network volume
+        return await Task.detached { [incoming] in
+            Sandbox.accessSync(url: destination) {
+                // most volumes don't tell `A.txt` from `a.txt`
+                let tellsCase = (try? destination.resourceValues(
+                    forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?.volumeSupportsCaseSensitiveNames == true
+                var asked: Set<String> = []
+                return incoming
+                    .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                    .filter { asked.insert(tellsCase ? $0.name : $0.name.lowercased()).inserted }
+                    .compactMap { NameConflict(
+                        name: $0.name, itemID: $0.id, isFolder: $0.isFolder, date: $0.date,
+                        isOnlyOne: incoming.count == 1, in: destination) }
+            }
+        }.value
+    }
+
     /// Extracts the given set of items to the given destination. This is usually triggered by the
     /// user from within the UI
     /// - Parameters:
@@ -2513,24 +2560,29 @@ extension ArchiveState {
     ///     passes `false`, everything else passes `Keys.smartExtractionEnabled()`.
     ///   - replacing: over what is there rather than beside it, for the
     ///     tool's -y: see `ArchiveExtractor.place`
+    ///   - answers: the user's answers to `nameConflicts`
     /// - Returns: the job, which ends with where what it extracted is now
     @discardableResult
     public func extract(
         items: [ArchiveItem],
         to destination: URL,
         smart: Bool,
-        replacing: Bool = false
+        replacing: Bool = false,
+        answers: [NameConflict.Answer] = []
     ) -> Task<[URL], Never> {
         updateStatus(.processing)
 
         let tempDirs = ExtractionTempDirectories()
+        let cancelFlag = ExtractionCancelFlag()
         let extractor = ArchiveExtractor(
             archiveEngineSelector: effectiveEngineSelector,
             passwordResolver: makePasswordResolver(),
             onTempDirectoryCreated: { url in
                 tempDirs.add(url)
             },
-            replacing: replacing
+            replacing: replacing,
+            answers: answers,
+            isCancelled: { cancelFlag.isCancelled }
         )
         let batchResolver = ArchiveBatchResolver()
 
@@ -2541,7 +2593,6 @@ extension ArchiveState {
             totalBytes: Self.plannedBytes(of: items)
         )
 
-        let cancelFlag = ExtractionCancelFlag()
         runningExtractions += 1
         let task = Task { () -> [URL] in
             defer { runningExtractions -= 1 }
@@ -2563,18 +2614,35 @@ extension ArchiveState {
                 defer { if didAccessDestination { scopedDestination.stopAccessingSecurityScopedResource() } }
 
                 var target = destination
-                if smart, coversWholeArchive(items), SmartExtraction.needsContainer(entries) {
-                    let archiveName = url.map { archiveTypeDetector.getNameWithoutExtension(for: $0) } ?? "Archive"
-                    target = destination.appending(
-                        component: SmartExtraction.folderName(archiveName, in: destination, merging: replacing))
+                var staging: URL?
+                let container = containerName(for: items, smart: smart)
+                let answer = container.flatMap(extractor.answer(named:))
+                if let container {
+                    // to replace or be merged into the one there: filled out of
+                    // the user's sight first, as a whole archive is
+                    let isHidden = answer.map { $0.choice != .keepBoth } ?? false
+                    target = destination.appending(component: isHidden
+                        ? ".MacPacker-\(UUID().uuidString)"
+                        : SmartExtraction.folderName(container, in: destination, merging: replacing))
                     try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+                    if isHidden { staging = target }
                 }
-                let result = try await extractor.extract(
-                    batches: batches,
-                    to: target,
-                    onProgress: makeEngineProgress(jobId: jobId, cancelFlag: cancelFlag)
-                )
-                tempDirectories.append(contentsOf: result.tempDirs)
+                let result: MultiExtractionResult
+                do {
+                    result = try await extractor.extract(
+                        batches: batches,
+                        to: target,
+                        onProgress: makeEngineProgress(jobId: jobId, cancelFlag: cancelFlag)
+                    )
+                    tempDirectories.append(contentsOf: result.tempDirs)
+                    if let staging, let container, let answer {
+                        target = try await extractor.settle(staging, as: container, in: destination, answer: answer)
+                    }
+                } catch {
+                    if let staging { await extractor.discard(staging) }
+                    throw error
+                }
+                if let staging { await extractor.discard(staging) }
                 placed = target == destination ? result.placed : [target]
                 progressCenter.finish(jobId, .done)
             } catch is CancellationError {
@@ -2609,10 +2677,13 @@ extension ArchiveState {
     /// - Parameters:
     ///   - destination: destination folder
     ///   - smart: see `extract(items:to:smart:)`
-    ///   - replacing: see `extract(items:to:smart:replacing:)`
+    ///   - replacing: see `extract(items:to:smart:replacing:answers:)`
+    ///   - answers: see `extract(items:to:smart:replacing:answers:)`
     /// - Returns: the job, which ends with where what it extracted is now
     @discardableResult
-    public func extract(to destination: URL, smart: Bool, replacing: Bool = false) -> Task<[URL], Never> {
+    public func extract(
+        to destination: URL, smart: Bool, replacing: Bool = false, answers: [NameConflict.Answer] = []
+    ) -> Task<[URL], Never> {
         isBusy = true
         updateStatus(.processing)
 
@@ -2647,14 +2718,14 @@ extension ArchiveState {
                 // Folder name from the archive file, extension stripped —
                 // compounds (tar.gz) and split parts included — so it matches
                 // the "Extract to …" folder naming.
-                let containerName = smart && SmartExtraction.needsContainer(entries)
-                    ? archiveTypeDetector.getNameWithoutExtension(for: archiveUrl)
-                    : nil
+                let containerName = containerName(for: nil, smart: smart)
 
                 let extractor = ArchiveExtractor(
                     archiveEngineSelector: effectiveEngineSelector,
                     passwordResolver: makePasswordResolver(),
-                    replacing: replacing
+                    replacing: replacing,
+                    answers: answers,
+                    isCancelled: { cancelFlag.isCancelled }
                 )
                 placed = try await extractor.extractAll(
                     archiveUrl,

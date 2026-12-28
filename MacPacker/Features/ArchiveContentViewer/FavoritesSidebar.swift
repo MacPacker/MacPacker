@@ -323,12 +323,8 @@ private struct FavoriteTable: NSViewRepresentable {
                 // Don't let smart extraction recreate a folder that disappeared.
                 guard await Task.detached(operation: { Favorites.exists(folder) }).value,
                       state.canReadArchive, state.root === root else { return }
-                if let items {
-                    guard items.allSatisfy({ state.entries[$0.id] === $0 }) else { return }
-                    state.extract(items: items, to: folder, smart: Keys.smartExtractionEnabled())
-                } else {
-                    state.extract(to: folder, smart: Keys.smartExtractionEnabled())
-                }
+                if let items, !items.allSatisfy({ state.entries[$0.id] === $0 }) { return }
+                await state.extractAsking(items, to: folder, in: table?.window)
             }
         }
     }

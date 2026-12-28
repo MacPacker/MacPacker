@@ -52,6 +52,35 @@
           },
           {
             "type": "feat",
+            "title": {
+                "en": "Replace, keep both or merge when a name is taken",
+                "zh-Hans": "遇到同名项目时可选择替换、保留两者或合并",
+                "fr": "Remplacer, garder les deux ou fusionner si un nom existe déjà",
+                "de": "Bei gleichem Namen ersetzen, beide behalten oder zusammenführen",
+                "it": "Sostituire, mantenere entrambi o unire se un nome esiste già",
+                "ja": "同じ名前の項目を置き換える、両方とも残す、または結合",
+                "fa": "جایگزینی، نگه‌داشتن هر دو یا ادغام هنگام تکراری بودن نام",
+                "pl": "Zastąp, pozostaw obie lub złącz, gdy nazwa jest zajęta",
+                "pt-BR": "Substituir, manter ambos ou combinar se o nome já existir",
+                "ru": "Замена, сохранение обоих или объединение при совпадении имён",
+                "uk": "Заміна, збереження обох або об’єднання, якщо назва зайнята",
+                "es-MX": "Reemplazar, conservar ambos o asociar si el nombre ya existe",
+                "ko": "이름이 같은 항목을 대치, 모두 유지 또는 병합",
+                "nl": "Vervang, bewaar beide of voeg samen bij dezelfde naam",
+                "tr": "Aynı adlı öğeyi değiştirme, ikisini de tutma veya birleştirme",
+                "vi": "Thay thế, giữ cả hai hoặc hợp nhất khi trùng tên",
+                "ar": "استبدال العنصر أو الاحتفاظ بالاثنين معًا أو الدمج عند تكرار الاسم",
+                "ca": "Substitueix, conserva ambdós o fusiona si el nom ja existeix",
+                "el": "Αντικατάσταση, διατήρηση αμφότερων ή συγχώνευση για ίδιο όνομα",
+                "nb": "Erstatt, behold begge eller slå sammen når navnet er i bruk",
+                "zh-TW": "名稱重複時可取代、兩者皆保留或合併",
+                "hi": "नाम पहले से होने पर बदलें, दोनों रखें या मिलाएँ",
+                "cs": "Nahradit, ponechat obě nebo sloučit při stejném názvu"
+            },
+            "issues": ["494"]
+          },
+          {
+            "type": "feat",
             "highlight": true,
             "title": {
                 "en": "Open any file in an archive with its default app",

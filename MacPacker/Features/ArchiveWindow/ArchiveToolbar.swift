@@ -200,12 +200,16 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
     @objc private func extractSelected(_ sender: Any?) {
         let state = archiveState
         let items = state.selectedItems
-        NSOpenPanel.chooseExtractionFolder { state.extract(items: items, to: $0, smart: Keys.smartExtractionEnabled()) }
+        NSOpenPanel.chooseExtractionFolder { [window] folder in
+            Task { await state.extractAsking(items, to: folder, in: window) }
+        }
     }
 
     @objc private func extractArchive(_ sender: Any?) {
         let state = archiveState
-        NSOpenPanel.chooseExtractionFolder { state.extract(to: $0, smart: Keys.smartExtractionEnabled()) }
+        NSOpenPanel.chooseExtractionFolder { [window] folder in
+            Task { await state.extractAsking(nil, to: folder, in: window) }
+        }
     }
 
     @objc private func testArchive(_ sender: Any?) {
