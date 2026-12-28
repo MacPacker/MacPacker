@@ -2420,16 +2420,11 @@ extension ArchiveState {
 
     /// Whether a row dragged out goes as the file itself, unpacked as the drag
     /// begins, rather than as a promise: an app (#477, see `DragOutFile`).
-    /// Told from the listing, as Finder tells an app: a folder whose name ends
-    /// in `.app`. Nothing is unpacked to find out. Not from an encrypted
-    /// archive, nor from one within it: its password would be asked for
-    /// mid-drag, with Finder's copy waiting. Such an app goes as a promise, as
-    /// before.
+    /// Not from an encrypted archive, nor from one within it: its password
+    /// would be asked for mid-drag, with Finder's copy waiting. Such an app
+    /// goes as a promise, as before.
     public func dragsOutAsFile(_ item: ArchiveItem) -> Bool {
-        // a folder's `ext` is empty; as a file, "app" is an application-file
-        isEncrypted != true && item.type != .file
-            && UTType(filenameExtension: (item.name as NSString).pathExtension, conformingTo: .directory)?
-            .conforms(to: .applicationBundle) == true
+        isEncrypted != true && item.isAppBundle
             && !pathUp(from: item).contains { encryptedNested.contains($0.id) }
     }
 

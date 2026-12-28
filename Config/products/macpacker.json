@@ -230,6 +230,35 @@
             "issues": ["233"]
           },
           {
+            "type": "feat",
+            "title": {
+                "en": "Apps in archives show an app icon",
+                "zh-Hans": "压缩包中的 App 显示 App 图标",
+                "fr": "Les apps d’une archive ont une icône d’app",
+                "de": "Apps in Archiven haben ein App-Symbol",
+                "it": "Le app negli archivi mostrano un’icona di app",
+                "ja": "アーカイブ内のアプリをアプリアイコンで表示",
+                "fa": "نمایش برنامه‌های داخل آرشیو با آیکون برنامه",
+                "pl": "Aplikacje w archiwach mają ikonę aplikacji",
+                "pt-BR": "Apps em arquivos compactados exibem ícone de app",
+                "ru": "Приложения в архивах показаны со значком приложения",
+                "uk": "Програми в архівах мають іконку програми",
+                "es-MX": "Las apps en archivos comprimidos muestran un ícono de app",
+                "ko": "아카이브 속 앱을 앱 아이콘으로 표시",
+                "nl": "Apps in archieven hebben een appsymbool",
+                "tr": "Arşivlerdeki uygulamalar uygulama simgesiyle görünür",
+                "vi": "Ứng dụng trong tệp nén hiển thị biểu tượng ứng dụng",
+                "ar": "ظهور التطبيقات داخل الأرشيف بأيقونة تطبيق",
+                "ca": "Les apps dels arxius mostren una icona d’app",
+                "el": "Οι εφαρμογές σε αρχεία εμφανίζουν εικονίδιο εφαρμογής",
+                "nb": "Apper i arkiver vises med appikon",
+                "zh-TW": "壓縮檔中的 App 顯示 App 圖像",
+                "hi": "आर्काइव के ऐप अब ऐप आइकॉन के साथ दिखते हैं",
+                "cs": "Aplikace v archivech mají ikonu aplikace"
+            },
+            "issues": []
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",

@@ -105,7 +105,7 @@ struct InspectorView: View {
             return workspace.icon(for: type ?? .archive)
         case 1:
             let item = archiveState.selectedItems[0]
-            if item.isFolder { return workspace.icon(for: .folder) }
+            if item.isFolder { return workspace.icon(for: item.isAppBundle ? .applicationBundle : .folder) }
             return workspace.icon(for: UTType(filenameExtension: (item.name as NSString).pathExtension) ?? .data)
         default:
             return NSImage(named: NSImage.multipleDocumentsName) ?? workspace.icon(for: .data)

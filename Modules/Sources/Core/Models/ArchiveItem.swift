@@ -51,6 +51,13 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
     /// synthesize because the archive carries no entry for it.
     public var isFolder: Bool { type == .directory || type == .virtual }
 
+    /// An app: a folder whose name ends in `.app`, as Finder tells one. The
+    /// name says it, so nothing is unpacked to find out.
+    public var isAppBundle: Bool {
+        isFolder && UTType(filenameExtension: (name as NSString).pathExtension, conformingTo: .directory)?
+            .conforms(to: .applicationBundle) == true
+    }
+
     /// Whether Finder hides it: a name that starts with a dot, like
     /// `.DS_Store`, or `Icon\r`, the invisible file that holds a folder's
     /// custom icon. The sidecars of `__MACOSX/` and `._name` never get this

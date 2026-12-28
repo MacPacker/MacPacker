@@ -95,7 +95,8 @@ extension ArchiveState {
 
     private func inspectorInfo(of item: ArchiveItem) -> InspectorInfo {
         let totals = totals(of: item)
-        let type = item.isFolder ? .folder : UTType(filenameExtension: (item.name as NSString).pathExtension)
+        let type = item.isAppBundle ? .applicationBundle
+            : item.isFolder ? .folder : UTType(filenameExtension: (item.name as NSString).pathExtension)
         return InspectorInfo(
             name: item.name,
             // Finder writes "Folder", the type "folder"
