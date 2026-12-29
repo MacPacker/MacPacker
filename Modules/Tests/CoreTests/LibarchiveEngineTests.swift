@@ -247,10 +247,10 @@ extension AllCoreTests {
             #expect(try files(in: out) == Self.reference(for: ending, in: dir))
         }
 
-        /// A tarball lrzip 0.6 wrote with each of its other compressors, and
-        /// with none, opens and extracts what the plain tar holds: lrzip picks
-        /// one per file, and MacPacker's lrzip, a newer one, reads them all.
-        @Test(arguments: ["bzip2", "gzip", "lzo", "none", "zpaq"])
+        /// A tarball lrzip 0.6 wrote with each of its other compressors but LZO,
+        /// and with none, opens and extracts what the plain tar holds: lrzip
+        /// picks one per file, and MacPacker's lrzip, a newer one, reads them.
+        @Test(arguments: ["bzip2", "gzip", "none", "zpaq"])
         func anLrzipTarballOfEveryMethodOpens(_ method: String) async throws {
             let archive = Bundle.module.url(forResource: "lrzip", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("method_\(method).tar.lrz")
@@ -263,6 +263,19 @@ extension AllCoreTests {
             let top = (state.root?.children ?? []).compactMap { state.entries[$0] }
             try await extract(top, from: state, to: out)
             #expect(try files(in: out) == Self.reference(for: "tar.lrz", in: dir))
+        }
+
+        /// A tarball `lrzip -l` wrote says why it doesn't open: MacPacker's
+        /// lrzip has no LZO for now (CLrzip/nolzo.c), and the file isn't damaged.
+        @Test func anLrzipTarballOfLzoSaysWhyItDoesNotOpen() async throws {
+            let archive = Bundle.module.url(forResource: "lrzip", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("method_lzo.tar.lrz")
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try? await state.openTask?.value
+            #expect(state.error == "method_lzo.tar.lrz is compressed with LZO, which MacPacker can't open.",
+                    "\(state.error ?? "opened")")
         }
 
         /// A tar whose paths start with `./`, as GNU tar writes them from `.`,

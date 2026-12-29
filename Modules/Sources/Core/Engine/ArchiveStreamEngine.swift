@@ -49,6 +49,10 @@ final actor ArchiveStreamEngine<Codec: FileCodec>: ArchiveEngine {
             log.notice("Stream opens damaged", context: ["file": url.lastPathComponent, "damage": damage.rawValue])
         } catch StreamCodecError.locked {
             throw Self.locked(url)
+        } catch StreamCodecError.unsupportedMethod(let method) {
+            log.notice("Stream is compressed with a method MacPacker lacks",
+                       context: ["file": url.lastPathComponent, "method": method])
+            throw ArchiveError.loadFailed("\(url.lastPathComponent) is compressed with \(method), which MacPacker can't open.")
         } catch {
             log.notice("Stream does not decode from its start", context: ["file": url.lastPathComponent])
             throw ArchiveError.loadFailed("\(url.lastPathComponent) is damaged or isn't the format its name says.")

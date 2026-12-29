@@ -32,6 +32,3 @@
 [submodule "Modules/Sources/CLrzip06/vendor/lrzip"]
 	path = Modules/Sources/CLrzip06/vendor/lrzip
 	url = https://github.com/ckolivas/lrzip.git
-[submodule "Modules/Sources/CLzo/vendor/lzo"]
-	path = Modules/Sources/CLzo/vendor/lzo
-	url = https://github.com/MacPacker/lzo.git

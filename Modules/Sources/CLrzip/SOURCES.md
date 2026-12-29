@@ -24,6 +24,11 @@ update both together.
 - `lrzip_main.c` -- includes `vendor/lrzip/main.c` as it is: `Package.swift`
   renames its `main` to `lrzip_main`, as SwiftPM takes any target with a
   `main.c` for a program. `include/CLrzip.h` declares it.
+- `nolzo.c`, `nolzo/lzo/` -- the three LZO functions lrzip calls, and LZO's
+  headers, without LZO: left out until its author's App Store permission is
+  in (#228). LZO is lrzip's for `lrzip -l`, which MacPacker never passes;
+  reading what `-l` wrote fails, and MacPacker says it is compressed with LZO.
+  `../CLrzip06/nolzo.c` compiles it for lrzip 0.660.
 - `commoncrypto.c` -- lrzip's MD5, AES and SHA-512 on Apple's CommonCrypto,
   in place of the copies lrzip carries: `md5.c` (GNU, copyright the Free
   Software Foundation) and `aes.c` and `sha4.c` (PolarSSL), so MacPacker ships
@@ -45,15 +50,13 @@ Left out: lrzip's `md5.c`, `aes.c` and `sha4.c` (see `commoncrypto.c`),
 `decompress_demo.c` and the rest of the LZMA SDK.
 
 lrzip tests whether a block is worth compressing with LZ4, which it takes from
-the `CLz4` target: LZ4 1.11.1, BSD-2-Clause (`../CLz4/SOURCES.md`). `lrzip -l`
-compresses with LZO, from the `CLzo` target: LZO 2.10, GPL-2.0-or-later
-(`../CLzo/SOURCES.md`).
+the `CLz4` target: LZ4 1.11.1, BSD-2-Clause (`../CLz4/SOURCES.md`).
 
 ## License
 
-lrzip and LZO are GPL-2.0-or-later. MacPacker runs the program they make as a
-separate program; this folder, with `../CLzo` and `../CLz4`, is its complete
-source, and `config/config.h` and `lrzip_main.c` how it is built.
+lrzip is GPL-2.0-or-later. MacPacker runs the program it makes as a separate
+program; this folder, with `../CLz4`, is its complete source, and
+`config/config.h` and `lrzip_main.c` how it is built.
 
 Con Kolivas allowed MacPacker to distribute lrzip through the App Store:
 `APP_STORE_PERMISSION.md` records where and how.

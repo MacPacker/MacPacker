@@ -13,7 +13,6 @@
 #define HAVE_LARGE_FILES 1
 #define HAVE_LIBBZ2 1
 #define HAVE_LIBLZ4 1
-#define HAVE_LIBLZO2 1
 #define HAVE_LIBM 1
 #define HAVE_LIBPTHREAD 1
 #define HAVE_LIBZ 1

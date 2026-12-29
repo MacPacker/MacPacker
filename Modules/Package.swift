@@ -681,15 +681,16 @@ let libarchiveSources: [String] = [
     "vendor/libarchive/libarchive/archive_write_set_options.c",
 ]
 
-// lrzip's own program, with the LZMA SDK it compresses with, and LZ4 and LZO
-// from CLz4 and CLzo: lrzip has no library, and its code ends the process on
-// any error, so it runs as a program of its own. NOJIT: libzpaq's JIT writes
-// x86 code to run, which the hardened runtime forbids. commoncrypto.c stands
-// in for lrzip's md5.c, aes.c and sha4.c. Listed in Sources/CLrzip/SOURCES.md
-// too.
+// lrzip's own program, with the LZMA SDK it compresses with, and LZ4 from
+// CLz4: lrzip has no library, and its code ends the process on any error, so
+// it runs as a program of its own. NOJIT: libzpaq's JIT writes x86 code to
+// run, which the hardened runtime forbids. commoncrypto.c stands in for
+// lrzip's md5.c, aes.c and sha4.c, and nolzo.c for LZO, left out until its App
+// Store permission is in (#228). Listed in Sources/CLrzip/SOURCES.md too.
 let lrzipSources: [String] = [
     "commoncrypto.c",
     "lrzip_main.c",
+    "nolzo.c",
     "vendor/lrzip/filters.c",
     "vendor/lrzip/gcm.c",
     "vendor/lrzip/libzpaq/libzpaq.cpp",
@@ -723,6 +724,7 @@ let lrzipSources: [String] = [
 let lrzip06Sources: [String] = [
     "commoncrypto.c",
     "lrzip_main.c",
+    "nolzo.c",
     "vendor/lrzip/libzpaq/libzpaq.cpp",
     "vendor/lrzip/lrzip.c",
     "vendor/lrzip/lzma/C/7zCrc.c",
@@ -743,7 +745,7 @@ let lrzip06Sources: [String] = [
 // both lrzip versions
 let lrzipSettings: [String] = ["HAVE_CONFIG_H", "NDEBUG", "NOJIT", "unix", "_REENTRANT", "_LARGEFILE_SOURCE"]
 let lrzipHeaderPaths: [String] = [
-    "config", "vendor/lrzip", "vendor/lrzip/lzma/C", "../CLzo/vendor/lzo/include", "../CLz4/vendor/lz4/lib",
+    "config", "vendor/lrzip", "vendor/lrzip/lzma/C", "../CLrzip/nolzo", "../CLz4/vendor/lz4/lib",
 ]
 let lrzipCSettings: [CSetting] = lrzipSettings.map { .define($0) }
     + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
@@ -751,14 +753,6 @@ let lrzipCSettings: [CSetting] = lrzipSettings.map { .define($0) }
 let lrzipCxxSettings: [CXXSetting] = lrzipSettings.map { .define($0) }
     + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
     + lrzipHeaderPaths.map { .headerSearchPath($0) } + [.unsafeFlags(["-w", "-fno-modules"])]
-
-// LZO 2.10's LZO1X, the one algorithm lrzip uses, from the MacPacker/lzo
-// mirror of its release. Listed in Sources/CLzo/SOURCES.md too.
-let lzoSources: [String] = [
-    "vendor/lzo/src/lzo1x_1.c",
-    "vendor/lzo/src/lzo1x_d2.c",
-    "vendor/lzo/src/lzo_init.c",
-]
 
 // LZ4's own library, from the lz4 submodule: the LZ4 engine reads .lz4 files
 // with its frame API, lrzip compresses with its block API. Listed in
@@ -950,7 +944,7 @@ let package = Package(
         // process on any error, so it runs as a process of its own (`LrzipCodec`)
         .target(
             name: "CLrzip",
-            dependencies: ["CLz4", "CLzo"],
+            dependencies: ["CLz4"],
             path: "Sources/CLrzip",
             sources: lrzipSources,
             cSettings: lrzipCSettings,
@@ -963,7 +957,7 @@ let package = Package(
         // versions read
         .target(
             name: "CLrzip06",
-            dependencies: ["CLz4", "CLzo"],
+            dependencies: ["CLz4"],
             path: "Sources/CLrzip06",
             sources: lrzip06Sources,
             cSettings: lrzipCSettings,
@@ -971,12 +965,6 @@ let package = Package(
             linkerSettings: [.linkedLibrary("z"), .linkedLibrary("bz2")]
         ),
         .executableTarget(name: "lrzip06", dependencies: ["CLrzip06"], path: "Sources/lrzip06"),
-        .target(
-            name: "CLzo",
-            path: "Sources/CLzo",
-            sources: lzoSources,
-            cSettings: [.headerSearchPath("vendor/lzo/include"), .unsafeFlags(["-w", "-fno-modules"])]
-        ),
         .target(
             name: "CLz4",
             path: "Sources/CLz4",

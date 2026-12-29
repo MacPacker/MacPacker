@@ -94,7 +94,7 @@ extension AllCoreTests {
             "compressed/hello world.txt.zst", "defaultArchives/defaultArchive.tar.lz",
             "defaultArchives/defaultArchive.tlz", "defaultArchives/defaultArchive.tar.lrz",
             "compressed/hello world.txt.lrz", "lrzip/method_bzip2.tar.lrz", "lrzip/method_gzip.tar.lrz",
-            "lrzip/method_lzo.tar.lrz", "lrzip/method_none.tar.lrz", "lrzip/method_zpaq.tar.lrz",
+            "lrzip/method_none.tar.lrz", "lrzip/method_zpaq.tar.lrz",
         ])
         func theStoredSizeIsTheSizeOfTheFileInside(_ path: String) throws {
             _ = builtLrzip

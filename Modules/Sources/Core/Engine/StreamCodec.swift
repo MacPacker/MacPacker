@@ -26,6 +26,9 @@ enum StreamCodecError: Error {
     case locked
     /// The library refused, for a reason of its own (memory, a parameter).
     case library(String)
+    /// The stream is compressed with a method the library was built without,
+    /// which it names.
+    case unsupportedMethod(String)
 }
 
 /// A compressed file format, one file in it, read and written by one library:

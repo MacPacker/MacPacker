@@ -6,7 +6,8 @@
 //  no library, and its code ends the process on any error, so MacPacker runs
 //  lrzip's own programs — built from the vendored sources, shipped inside the
 //  app — as processes of their own: a damaged file ends that process, never
-//  MacPacker's. lrzip 0.7.3 reads every lrzip file and writes 0.7 ones; lrzip
+//  MacPacker's. lrzip 0.7.3 reads every lrzip file but what `lrzip -l` wrote,
+//  as LZO is left out for now (CLrzip/nolzo.c), and writes 0.7 ones; lrzip
 //  0.660 writes the 0.6 files older lrzip versions read. The app sandbox they
 //  run in is the app's.
 //
@@ -127,6 +128,8 @@ enum LrzipCodec: FileCodec {
         }
         // asked for on stdin, which is empty
         if said.contains("passphrase") { throw StreamCodecError.locked }
+        // what `lrzip -l` wrote: nolzo.c says so
+        if said.contains("has no LZO") { throw StreamCodecError.unsupportedMethod("LZO") }
         if said.contains("MD5 CHECK FAILED") || said.contains("Stored:") { throw StreamCodecError.damaged(.checksum) }
         if said.contains("Partial read") || said.contains("Failed to read") { throw StreamCodecError.damaged(.endsEarly) }
         throw StreamCodecError.damaged(.other)

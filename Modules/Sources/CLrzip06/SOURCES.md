@@ -31,6 +31,8 @@ compiles; update both together.
 - `commoncrypto.c` -- includes `../CLrzip/commoncrypto.c`: lrzip's MD5, AES and
   SHA-512 on Apple's CommonCrypto, in place of lrzip's `md5.c`, `aes.c` and
   `sha4.c`, compiled against this lrzip's headers.
+- `nolzo.c` -- includes `../CLrzip/nolzo.c`: the three LZO functions lrzip
+  calls, without LZO, as for lrzip 0.7.3.
 - `vendor/lrzip/*.c` -- the program and its compressor: `lrzip.c`, `runzip.c`,
   `rzip.c`, `stream.c`, `util.c`
 - `vendor/lrzip/libzpaq/libzpaq.cpp`
@@ -46,15 +48,15 @@ Left out: lrzip's `md5.c`, `aes.c` and `sha4.c` (see `commoncrypto.c`),
 `decompress_demo.c`, `7zCrcT8.c` (the assembly build's) and the rest of the
 LZMA SDK.
 
-lrzip tests whether a block is worth compressing with LZ4 (`../CLz4`), and
-`lrzip -l` compresses with LZO (`../CLzo`).
+lrzip tests whether a block is worth compressing with LZ4 (`../CLz4`). LZO,
+which `lrzip -l` compresses with, is left out for now (`nolzo.c`).
 
 ## License
 
-lrzip and LZO are GPL-2.0-or-later. MacPacker runs the program they make as a
-separate program; this folder, with `../CLrzip/commoncrypto.c`, `../CLzo` and
-`../CLz4`, is its complete source, and `config/config.h` and `lrzip_main.c`
-how it is built.
+lrzip is GPL-2.0-or-later. MacPacker runs the program it makes as a separate
+program; this folder, with `../CLrzip/commoncrypto.c`, `../CLrzip/nolzo.c`,
+`../CLrzip/nolzo` and `../CLz4`, is its complete source, and `config/config.h`
+and `lrzip_main.c` how it is built.
 
 Con Kolivas allowed MacPacker to distribute lrzip through the App Store:
 `../CLrzip/APP_STORE_PERMISSION.md` records where and how.
