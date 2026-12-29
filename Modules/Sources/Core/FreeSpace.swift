@@ -28,8 +28,14 @@ enum FreeSpace {
             byVolume[volume, default: (0, folder)].bytes += need.bytes
         }
         for (_, need) in byVolume {
-            let values = try? need.at.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeNameKey])
-            guard let free = values?.volumeAvailableCapacityForImportantUsage, free < need.bytes else { continue }
+            let values = try? need.at.resourceValues(forKeys: [
+                .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeNameKey])
+            // The room for an important write counts what the startup disk can
+            // purge. Other disks, external drives and disk images, say 0 there:
+            // their room is the plain free capacity.
+            let readings = [values?.volumeAvailableCapacityForImportantUsage,
+                            values?.volumeAvailableCapacity.map(Int64.init)].compactMap { $0 }
+            guard let free = readings.max(), free < need.bytes else { continue }
             return (ByteCountFormatter.string(fromByteCount: need.bytes, countStyle: .file),
                     ByteCountFormatter.string(fromByteCount: max(free, 0), countStyle: .file),
                     values?.volumeName ?? need.at.lastPathComponent)

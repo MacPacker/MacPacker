@@ -486,6 +486,20 @@ extension AllCoreTests {
             #expect(!FreeSpace.isOutOfSpace(POSIXError(.EACCES)))
         }
 
+        /// A disk other than the startup disk, such as an external drive or a disk
+        /// image, has its room counted too: macOS gives 0 as the room for an
+        /// important write there.
+        @Test func aDiskImageHasRoom() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = dir.appendingPathComponent("roomy.dmg")
+            try run("/usr/bin/hdiutil", ["create", "-quiet", "-size", "16m", "-fs", "HFS+", "-volname", "Roomy", image.path])
+            let mount = dir.appendingPathComponent("Roomy")
+            try run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-mountpoint", mount.path, image.path])
+            defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-force", mount.path]) }
+            #expect(FreeSpace.shortfall([.init(bytes: 1 << 20, at: mount.appendingPathComponent("a.tar"))]) == nil)
+        }
+
         /// A change to an archive on a disk without room for its new copy is
         /// refused before anything is written: the message says how much it
         /// needs and on which disk, and the archive stays as it was.
