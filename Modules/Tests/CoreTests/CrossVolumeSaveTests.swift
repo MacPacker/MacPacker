@@ -131,6 +131,36 @@ extension AllCoreTests {
             #expect(try volume.visibleNames() == ["src", "test.zip", "added.txt"])
         }
 
+        /// A tarball, which libarchive writes, is saved in place on another drive
+        /// too: built on the archive's drive and swapped in, not moved across.
+        @MainActor @Test func aTarballOnAnotherDriveIsSavedInPlace() async throws {
+            let volume = try ScratchVolume()
+            defer { volume.detach() }
+            try #require(try volumeID(of: volume.mountPoint) != volumeID(of: FileManager.default.temporaryDirectory))
+
+            let src = volume.mountPoint.appendingPathComponent("src")
+            try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
+            try "keep".write(to: src.appendingPathComponent("keep.txt"), atomically: true, encoding: .utf8)
+            let archive = volume.mountPoint.appendingPathComponent("test.tar.gz")
+            try run("/usr/bin/tar", ["--no-mac-metadata", "-czf", archive.path, "keep.txt"], cwd: src)
+            let added = volume.mountPoint.appendingPathComponent("added.txt")
+            try "added".write(to: added, atomically: true, encoding: .utf8)
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            state.defaults = isolatedDefaults()
+            state.open(url: archive)
+            try await state.openTask?.value
+            #expect(state.canBeEdited)
+            #expect(await state.add(urls: [added]).value)
+            await state.save()?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+
+            // the Mac data of the file added aside, if it has any
+            let listing = try run("/usr/bin/tar", ["-tzf", archive.path])
+            #expect(Set(listing.split(separator: "\n").map(String.init).filter { !$0.hasPrefix("._") }) == ["keep.txt", "added.txt"])
+            #expect(try volume.visibleNames() == ["src", "test.tar.gz", "added.txt"])
+        }
+
         /// The engine gets a work file on the same drive as the archive, so
         /// that Core can swap it in with a rename. The engine never touches the
         /// original, and Core deletes the work folder afterwards.

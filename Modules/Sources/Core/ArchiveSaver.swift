@@ -372,9 +372,12 @@ final actor ArchiveSaver {
         // that fails leaves it as it was.
         let inPlace = self.source.map { FileManager.default.fileExists(atPath: target.path)
             && $0.standardizedFileURL == target.standardizedFileURL } ?? false
-        let output = inPlace
-            ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + target.lastPathComponent)
-            : target
+        // built on the archive's drive, so that swapping it in is a rename on
+        // an external drive too (#486)
+        let file = target
+        let work = inPlace ? try await runBlocking { try Self.workFolder(for: file) } : nil
+        defer { if let work { try? FileManager.default.removeItem(at: work) } }
+        let output = work?.appendingPathComponent(file.lastPathComponent) ?? file
         let written = compressed ? scratch.appendingPathComponent(Self.tarName(for: target)) : output
         let libarchiveFormat: Libarchive.Format = format == .iso
             ? .iso(volume: target.deletingPathExtension().lastPathComponent) : .tar
@@ -393,7 +396,7 @@ final actor ArchiveSaver {
                         written, to: output, as: format, level: level, lrzipVersion: lrzipVersion, progress: compressing)
                 }
             }
-            if inPlace { _ = try FileManager.default.replaceItemAt(target, withItemAt: output) }
+            if inPlace { try await runBlocking { try SafeFileReplacer.swap(file, with: output) } }
         } catch {
             try? FileManager.default.removeItem(at: output)
             throw error
