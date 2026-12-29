@@ -545,6 +545,53 @@ extension AllCoreTests {
             #expect(try files(in: out) == ["project/one.txt": Data("one\n".utf8), "project/sub/two.txt": Data("two\n".utf8)])
         }
 
+        /// Two names that differ only in case — the Linux kernel's source has
+        /// such — stay two files with their own contents in a copy as another
+        /// format, though the disk they are extracted to on the way takes them
+        /// for one.
+        @Test(arguments: [CompressionOptions.Format.zip, .sevenZ])
+        func namesThatDifferOnlyInCaseStayTwoFiles(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            for (folder, name, text) in [("one", "Readme.txt", "first"), ("two", "README.txt", "second")] {
+                let source = dir.appendingPathComponent(folder)
+                try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+                try text.write(to: source.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            }
+            let tar = dir.appendingPathComponent("cased.tar")
+            try run("/usr/bin/tar", ["--no-mac-metadata", "-cf", tar.path, "-s", ",^one/,,", "-s", ",^two/,,",
+                                     "-C", dir.path, "one/Readme.txt", "two/README.txt"])
+
+            let state = try await window(on: tar)
+            let copy = dir.appendingPathComponent("copy.\(format.rawValue)")
+            await state.save(to: copy, options: .init(format: format))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            let tool = try sevenZipTool()
+            #expect(try sevenZip(tool, ["e", "-so", "-ssc", copy.path, "Readme.txt"]) == "first")
+            #expect(try sevenZip(tool, ["e", "-so", "-ssc", copy.path, "README.txt"]) == "second")
+        }
+
+        /// A file the engine did not extract fails the save: written without
+        /// it, the copy would silently lack it. Only a `._` sidecar has none of
+        /// its own, folded by the engine into the file it belongs to.
+        @Test func aFileNotExtractedFailsTheSave() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let onDisk = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: onDisk, atomically: true, encoding: .utf8)
+            func file(_ path: String, _ index: UInt32) -> ArchiveItem {
+                ArchiveItem(index: index, name: (path as NSString).lastPathComponent, virtualPath: path, type: .file)
+            }
+            let delivered = file("a.txt", 0), sidecar = file("._a.txt", 1), lost = file("b.txt", 2)
+            let extracted = ArchiveExtractionResult(urlsByItemID: [delivered.id: onDisk])
+
+            let kept = try ArchiveSaver.additions(of: [delivered, sidecar], moved: [:], extracted: extracted)
+            #expect(kept.compactMap(\.addedPath) == ["a.txt"])
+            #expect(throws: ArchiveError.self) {
+                try ArchiveSaver.additions(of: [delivered, lost], moved: [:], extracted: extracted)
+            }
+        }
+
         /// An encrypted zip is not saved as a tarball, which has no password:
         /// it would come out for anybody to read. Nothing is written.
         @Test func anEncryptedZipIsNotWrittenInPlain() async throws {

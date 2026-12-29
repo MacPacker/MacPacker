@@ -458,12 +458,46 @@ final actor ArchiveSaver {
         let kept = listing.items.values
             .filter { $0.index.map { !removed.contains($0) } ?? false }
             .sorted { $0.index! < $1.index! }
-        let folder = scratch.appendingPathComponent("kept")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let extracted = kept.isEmpty ? ArchiveExtractionResult(urlsByItemID: [:]) : try await opened.engine.extract(
-            items: kept, from: opened.listed, to: folder, passwordResolver: passwordResolver,
-            onProgress: { done, total in progress(UInt64(max(done, 0)), UInt64(max(total, 0))) })
+        // The scratch disk ignores case and Unicode normalization, archive names
+        // don't: "Readme.txt" and "README.txt" would land on one file. Each
+        // name's first entry is extracted with the rest, its second with the
+        // other seconds into a folder of their own, and so on.
+        var seen: [String: Int] = [:]
+        var rounds: [[ArchiveItem]] = []
+        for item in kept {
+            let key = (item.virtualPath ?? item.name).precomposedStringWithCanonicalMapping.lowercased()
+            let round = seen[key, default: 0]
+            seen[key] = round + 1
+            if round == rounds.count { rounds.append([]) }
+            rounds[round].append(item)
+        }
+        var found: [UUID: URL] = [:]
+        let reported: ArchiveExtractionProgress = { done, total in progress(UInt64(max(done, 0)), UInt64(max(total, 0))) }
+        for (round, items) in rounds.enumerated() {
+            let folder = scratch.appendingPathComponent(round == 0 ? "kept" : "kept-\(round)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // ponytail: the few repeats a later round holds report no progress
+            let extracted = try await opened.engine.extract(
+                items: items, from: opened.listed, to: folder, passwordResolver: passwordResolver,
+                onProgress: round == 0 ? reported : nil)
+            found.merge(extracted.urlsByItemID) { _, new in new }
+        }
+        let result = try Self.additions(of: kept, moved: moved, extracted: ArchiveExtractionResult(urlsByItemID: found))
+        log.info("Source extracted to be written anew", context: [
+            "engine": opened.engineType.configId, "kept": "\(result.count)", "added": "\(added.count)"
+        ])
+        return result + added
+    }
+
+    /// The entries kept, as files and folders to add from where `extracted`
+    /// put them, each at its own path or where `moved` takes it. A file that
+    /// isn't there fails the save, which would lose it; only a `._` sidecar the
+    /// engine folded into the file it belongs to travels with that file.
+    static func additions(
+        of kept: [ArchiveItem], moved: [UInt32: String], extracted: ArchiveExtractionResult
+    ) throws -> [ArchiveUpdateItem] {
         let fm = FileManager.default
+        let paths = Set(kept.compactMap(\.virtualPath))
         var result: [ArchiveUpdateItem] = []
         for item in kept {
             guard let index = item.index, let path = moved[index] ?? item.virtualPath else { continue }
@@ -473,15 +507,24 @@ final actor ArchiveSaver {
                 result.append(.addDirectory(archivePath: path, diskPath: disk, modificationDate: item.modificationDate,
                                             posixPermissions: mode))
             } else if let disk, (try? fm.attributesOfItem(atPath: disk.path)) != nil {
-                // a `._` sidecar the engine took into its file is gone: it travels with that file
                 result.append(.addFile(archivePath: path, diskPath: disk, modificationDate: item.modificationDate,
                                        posixPermissions: mode))
+            } else if !isFoldedSidecar(item.virtualPath ?? path, among: paths) {
+                log.error("A kept entry was not extracted", context: ["index": "\(index)"])
+                throw ArchiveError.saveRefused("\(path) could not be read from the archive, so saving would lose it.")
             }
         }
-        log.info("Source extracted to be written anew", context: [
-            "engine": opened.engineType.configId, "kept": "\(result.count)", "added": "\(added.count)"
-        ])
-        return result + added
+        return result
+    }
+
+    /// Whether `path` is the `._` sidecar of a file in `paths`, beside it or
+    /// in the `__MACOSX` folder Finder writes them to.
+    private static func isFoldedSidecar(_ path: String, among paths: Set<String>) -> Bool {
+        var parts = path.split(separator: "/").map(String.init)
+        guard let name = parts.last, name.hasPrefix("._") else { return false }
+        parts[parts.count - 1] = String(name.dropFirst(2))
+        if parts.first == "__MACOSX" { parts.removeFirst() }
+        return paths.contains(parts.joined(separator: "/"))
     }
 
     /// Before anything is written: refused, with what it needs and what there
