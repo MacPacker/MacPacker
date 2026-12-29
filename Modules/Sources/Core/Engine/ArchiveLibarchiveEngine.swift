@@ -65,7 +65,7 @@ final actor ArchiveLibarchiveEngine: ArchiveEngine {
                 modificationDate: entry.modified,
                 posixPermissions: Int(entry.mode))
             items[item.id] = item
-            total += entry.size
+            total = total.addingClamped(entry.size)
         }
         paths[url] = Dictionary(uniqueKeysWithValues: entries.map { ($0.index, $0.path) })
         statusContinuation?.yield(.done)

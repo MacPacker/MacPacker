@@ -547,24 +547,26 @@ final actor ArchiveSaver {
             needs.append(.init(bytes: bytes, at: inPlace ? scratch : target))
             if inPlace { needs.append(.init(bytes: bytes, at: target)) }
         }
-        let kept = extractsSource ? unpacked : listed
+        // added up clamped: a crafted archive states sizes past what 64 bits hold
+        let all = (extractsSource ? unpacked : listed).addingClamped(added)
+        let written = (extractsSource ? unpacked : archive).addingClamped(added)
         switch Writer(format) {
         case .sevenZip:
-            output((extractsSource ? unpacked : archive) + added)
+            output(written)
         case .libarchive where format == .iso:
             // libarchive keeps the data in a file of its own until the end
-            needs.append(.init(bytes: kept + added, at: scratch))
-            output(kept + added)
+            needs.append(.init(bytes: all, at: scratch))
+            output(all)
         case .libarchive where format.tarCompressor != nil && Self.pipedCompressor(for: format, level: 0) == nil:
             // the tar, for a compressor that reads a file of it
-            needs.append(.init(bytes: kept + added, at: scratch))
-            output((extractsSource ? unpacked : archive) + added)
+            needs.append(.init(bytes: all, at: scratch))
+            output(written)
         case .libarchive:
-            output(kept + added)
+            output(all)
         case .diskImage:
             // the volume, and the compressed image made from it
-            needs.append(.init(bytes: (kept + added) * 2, at: scratch))
-            output(kept + added)
+            needs.append(.init(bytes: all.addingClamped(all), at: scratch))
+            output(all)
         }
         if let short = FreeSpace.shortfall(needs) {
             log.notice("Save refused: not enough free space", context: [

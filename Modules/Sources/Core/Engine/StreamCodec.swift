@@ -328,7 +328,7 @@ enum ZstdCodec: StreamCodec {
                 guard content < UInt64.max - 1 else { return nil }
                 let length = ZSTD_findFrameCompressedSize(base + offset, buffer.count - offset)
                 guard ZSTD_isError(length) == 0, length > 0 else { return nil }
-                total += content
+                total = total.addingClamped(content)
                 offset += length
             }
             return Int64(clamping: total)
@@ -526,7 +526,7 @@ enum LzipCodec: StreamCodec {
             guard member >= 26, member <= UInt64(end) else { return nil }
             let start = end - Int(member)
             guard data[data.startIndex + start..<data.startIndex + start + 4] == Data("LZIP".utf8) else { return nil }
-            total += data.littleEndian64(at: end - 16)
+            total = total.addingClamped(data.littleEndian64(at: end - 16))
             end = start
         }
         return Int64(clamping: total)

@@ -25,7 +25,7 @@ enum FreeSpace {
         for need in needs where need.bytes > 0 {
             let folder = existingFolder(of: need.at)
             let volume = (try? folder.resourceValues(forKeys: [.volumeURLKey]).volume)?.path ?? folder.path
-            byVolume[volume, default: (0, folder)].bytes += need.bytes
+            byVolume[volume, default: (0, folder)].bytes = byVolume[volume]?.bytes.addingClamped(need.bytes) ?? need.bytes
         }
         for (_, need) in byVolume {
             let values = try? need.at.resourceValues(forKeys: [
@@ -80,5 +80,14 @@ enum FreeSpace {
             folder = folder.deletingLastPathComponent()
         }
         return folder
+    }
+}
+
+extension FixedWidthInteger {
+    /// `self + other`, or the most there can be where that doesn't fit: for
+    /// sizes an archive states, which a crafted one makes as large as it likes.
+    func addingClamped(_ other: Self) -> Self {
+        let (sum, overflow) = addingReportingOverflow(other)
+        return overflow ? (other < 0 ? .min : .max) : sum
     }
 }

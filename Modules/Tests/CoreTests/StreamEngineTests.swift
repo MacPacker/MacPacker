@@ -128,6 +128,26 @@ extension AllCoreTests {
             #expect(BrotliCodec.unpackedSize(of: fixture("defaultArchives/defaultArchive.tar.br")) == nil)
         }
 
+        /// Sizes a file states that add up past what 64 bits hold — two zstd
+        /// frames, two lzip members of 2^63 bytes each — are read as the most
+        /// there can be, not added up until the app crashes.
+        @Test func sizesPastWhatCanBeCountedAreTheMost() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let huge = withUnsafeBytes(of: (UInt64(1) << 63).littleEndian) { Data($0) }
+            // magic, 8 bytes of content size and a window, the size; an empty last block
+            let frame = Data([0x28, 0xB5, 0x2F, 0xFD, 0xC0, 0x38]) + huge + Data([0x01, 0x00, 0x00])
+            let zst = dir.appendingPathComponent("huge.zst")
+            try (frame + frame).write(to: zst)
+            #expect(ZstdCodec.unpackedSize(of: zst) == Int64.max)
+
+            var member = try Data(contentsOf: fixture("defaultArchives/defaultArchive.tar.lz"))
+            member.replaceSubrange(member.count - 16..<member.count - 8, with: huge)
+            let lz = dir.appendingPathComponent("huge.tar.lz")
+            try (member + member).write(to: lz)
+            #expect(LzipCodec.unpackedSize(of: lz) == Int64.max)
+        }
+
         /// A tarball whose tar would not fit on the disk is not opened: the
         /// message says how much it needs and how much is free. Each says it
         /// holds a petabyte: a zstd frame by its content size, an lzip member by

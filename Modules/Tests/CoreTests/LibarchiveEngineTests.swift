@@ -112,6 +112,35 @@ private func hardLinkedTar(in dir: URL) throws -> URL {
     return tar
 }
 
+/// A tar of sixteen GNU sparse files, `00.bin` to `15.bin`, each just below
+/// 2^60 bytes long by its header — the most libarchive takes — with one byte
+/// stored: what a crafted file can claim. Together they claim 2^64.
+private func hugeSparseTar() -> Data {
+    let size: UInt64 = (1 << 60) - 1
+    func bigEndian(_ value: UInt64, _ count: Int) -> [UInt8] {
+        (0..<count).reversed().map { $0 < 8 ? UInt8(truncatingIfNeeded: value >> (8 * UInt64($0))) : 0 }
+    }
+    func header(_ name: String) -> Data {
+        var h = [UInt8](repeating: 0, count: 512)
+        func put(_ bytes: [UInt8], at offset: Int) { h.replaceSubrange(offset..<offset + bytes.count, with: bytes) }
+        put(Array(name.utf8), at: 0)
+        for (field, offset) in [("0000644", 100), ("0000000", 108), ("0000000", 116), ("00000000001", 124),
+                                ("00000000000", 136), ("00000000001", 398)] {
+            put(Array(field.utf8) + [0], at: offset)
+        }
+        put(Array("S".utf8), at: 156)
+        put(Array("ustar  ".utf8) + [0], at: 257)
+        // its one run, the last byte, and its length unpacked, in base 256
+        put([0x80] + bigEndian(size - 1, 11), at: 386)
+        put([0x80] + bigEndian(size, 11), at: 483)
+        put(Array(repeating: 0x20, count: 8), at: 148)
+        put(Array(String(format: "%06o", h.reduce(0) { $0 + Int($1) }).utf8) + [0, 0x20], at: 148)
+        return Data(h)
+    }
+    let stored = Data("x".utf8) + Data(count: 511)
+    return (0..<16).reduce(Data()) { $0 + header(String(format: "%02d.bin", $1)) + stored } + Data(count: 1024)
+}
+
 /// What a change to a rich project must leave as it was, read from `root`,
 /// where another tool extracted it.
 private func expectRichProjectKept(at root: URL) throws {
@@ -183,6 +212,41 @@ extension AllCoreTests {
             try await extract([try entry("rich", in: state)], from: state, to: out)
             try expectRichProjectKept(at: out.appendingPathComponent("rich"))
             #expect(!FileManager.default.fileExists(atPath: out.appendingPathComponent("rich/._readme.txt").path))
+        }
+
+        /// A tar whose entries claim more than 64 bits can add up — sixteen
+        /// sparse files of 2^60 bytes, as a crafted one can — opens, its size
+        /// the most there can be, and doesn't crash the app.
+        @Test func entriesPastWhatCanBeCountedOpen() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let tar = dir.appendingPathComponent("huge.tar")
+            try hugeSparseTar().write(to: tar)
+
+            let listed = try await ArchiveLibarchiveEngine().loadArchive(url: tar, passwordResolver: { _ in nil })
+            #expect(listed.uncompressedSize == Int64.max)
+            let state = try await window(on: tar)
+            #expect(paths(in: state) == (0..<16).map { String(format: "%02d.bin", $0) })
+        }
+
+        /// A copy of that tar as a zip or a dmg, with a file added, extracts
+        /// its entries on the way: refused for want of room, not crashed adding
+        /// up what that needs.
+        @Test(arguments: [CompressionOptions.Format.zip, .dmg])
+        func aCopyOfEntriesPastWhatCanBeCountedIsRefused(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let tar = dir.appendingPathComponent("huge.tar")
+            try hugeSparseTar().write(to: tar)
+            let added = dir.appendingPathComponent("added.txt")
+            try "added\n".write(to: added, atomically: true, encoding: .utf8)
+
+            let state = try await window(on: tar)
+            #expect(await state.add(urls: [added]).value)
+            let copy = dir.appendingPathComponent("copy.\(format.rawValue)")
+            await state.save(to: copy, options: .init(format: format))?.value
+            #expect(state.saveError?.contains("free space") == true, "\(state.saveError ?? "saved")")
+            #expect(!FileManager.default.fileExists(atPath: copy.path))
         }
 
         /// An iso hdiutil made opens editable, loses a file, gains one, and is
