@@ -459,6 +459,29 @@ extension AllCoreTests {
             #expect(!FileManager.default.fileExists(atPath: image.path))
         }
 
+        /// A dmg written over another that doesn't make it there — here a drive
+        /// too small for it — leaves the one that was there as it was: with Save
+        /// As over the opened image, the only copy.
+        @Test func aDmgThatDoesNotFitLeavesTheOldOne() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let disk = dir.appendingPathComponent("tiny.dmg")
+            try run("/usr/bin/hdiutil", ["create", "-quiet", "-size", "6m", "-fs", "HFS+", "-volname", "Tiny", disk.path])
+            let mount = dir.appendingPathComponent("Tiny")
+            try run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-mountpoint", mount.path, disk.path])
+            defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-force", mount.path]) }
+            let image = mount.appendingPathComponent("old.dmg")
+            let old = Data("the image that was there".utf8)
+            try old.write(to: image)
+
+            #expect(throws: (any Error).self) {
+                try DiskImageWriter.write(
+                    [.addData(archivePath: "big.bin", data: noise(bytes: 8 << 20))], to: image, level: 5,
+                    scratch: dir.appendingPathComponent("scratch"), progress: { _, _ in true })
+            }
+            #expect(try Data(contentsOf: image) == old)
+        }
+
         /// A second tarball of the same name is numbered before its whole ending.
         @Test func aTarballsNumberGoesBeforeItsEnding() throws {
             let dir = try makeTempDir()

@@ -77,8 +77,13 @@ enum DiskImageWriter {
             highest = max(highest, percent)
             return progress(UInt64(highest / 100 * Double(size)), size)
         }
-        if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
-        try fm.moveItem(at: image, to: destination)
+        // over a file there, swapped in once it is all there: a move that fails
+        // halfway, on a full drive, leaves that file as it was
+        if fm.fileExists(atPath: destination.path) {
+            try SafeFileReplacer.swap(destination, with: image)
+        } else {
+            try fm.moveItem(at: image, to: destination)
+        }
     }
 
     /// What an item sets, else what its file on disk has: the date and the mode.
