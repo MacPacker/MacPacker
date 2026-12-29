@@ -123,6 +123,8 @@ public final class ArchiveOutlineController: NSViewController {
     private var scrolledAtSave = NSPoint.zero
     private var seenRereads = 0
     private var dragOut: ArchiveDragOut?
+    /// The apps the drag under way carries, unpacked as it goes (#477).
+    private var draggedFiles: [DragOutFile] = []
 
     public init(features: ArchiveOutlineFeatures) {
         self.features = features
@@ -170,6 +172,7 @@ public final class ArchiveOutlineController: NSViewController {
         outlineView.delegate = self
         outlineView.dataSource = self
         if features.contains(.dragOut) {
+            outlineView.setDraggingSourceOperationMask(.copy, forLocal: true)
             outlineView.setDraggingSourceOperationMask(.copy, forLocal: false)
         }
         if features.contains(.navigation) {
@@ -590,7 +593,8 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     public func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        guard features.contains(.dropTargets), let state, !(info.draggingSource is ArchiveOutlineView) else { return [] }
+        guard features.contains(.dropTargets), let state, !(info.draggingSource is ArchiveOutlineView),
+              !info.draggingPasteboard.holdsArchiveRow else { return [] }
         if !isDraggingOver { beginDragOver() }
         let proposed = item as? ArchiveItem
         let position = dropPosition(on: proposed, at: index)
@@ -742,17 +746,47 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         }
     }
 
+    /// AppKit supplies exactly the rows that got a pasteboard writer, after
+    /// filtering out children of dragged folders. A local drop can use them
+    /// without asking Finder's promise delegate to write each entry separately.
+    public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                            willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
+        self.outlineView.draggedItems = draggedItems.compactMap { $0 as? ArchiveItem }
+    }
+
     public func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
         guard features.contains(.dragOut), let state, let item = item as? ArchiveItem else { return nil }
         // a row inside a folder dragged along comes with the folder (#251 C4)
         let dragged = state.selectedItems.contains { $0 === item } ? state.selectedItems : [item]
         guard state.withoutNested(dragged).contains(where: { $0 === item }) else { return nil }
+        if state.dragsOutAsFile(item) {
+            do {
+                let file = try state.dragOutAsFile(item: item)
+                draggedFiles.append(file)
+                let writer = NSPasteboardItem()
+                writer.setString(file.url.absoluteString, forType: .fileURL)
+                writer.setData(Data(), forType: .archiveRow)
+                return writer
+            } catch {
+                PreviewLog.drag.error("An app could not be unpacked for the drag", context: ["error": error.localizedDescription])
+            }
+        }
         if dragOut?.state !== state { dragOut = ArchiveDragOut(state: state) }
         let type = (item.ext.isEmpty ? UTType.data : UTType(filenameExtension: item.ext))?.identifier
             ?? UTType.data.identifier
         let provider = NSFilePromiseProvider(fileType: type, delegate: dragOut!)
         provider.userInfo = item
         return provider
+    }
+
+    public func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        self.outlineView.draggedItems = []
+        endFileDrags(dropped: operation != [])
+    }
+
+    fileprivate func endFileDrags(dropped: Bool) {
+        for file in draggedFiles { file.dragEnded(dropped: dropped) }
+        draggedFiles = []
     }
 
     public func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
@@ -879,6 +913,26 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
 /// features allow.
 public final class ArchiveOutlineView: NSOutlineView, NSMenuItemValidation {
     weak var controller: ArchiveOutlineController?
+    fileprivate var draggedItems: [ArchiveItem] = []
+
+    /// Only the source window can resolve these entries and their password requests.
+    public func draggedItems(in state: ArchiveState) -> [ArchiveItem] {
+        controller?.state === state ? draggedItems : []
+    }
+
+    /// What a row is dragged as: a file promise or, for an app, the file
+    /// itself (#477). A view that takes rows registers for these.
+    public static let draggedTypes = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
+        + [.archiveRow]
+
+    /// The dragged rows, for a drop that MacPacker extracts itself. Apps are
+    /// unpacked for Finder as the drag starts (#477); these copies are deleted.
+    public func takeDraggedItems(in state: ArchiveState) -> [ArchiveItem] {
+        let items = draggedItems(in: state)
+        if !items.isEmpty { controller?.endFileDrags(dropped: false) }
+        return items
+    }
+
     nonisolated(unsafe) private var keyMonitor: Any?
 
     deinit {
@@ -1040,4 +1094,17 @@ final class ArchiveDragOut: NSObject, NSFilePromiseProviderDelegate, @unchecked 
 /// every column.
 final class DetailCellView: NSTableCellView {
     override var draggingImageComponents: [NSDraggingImageComponent] { [] }
+}
+
+extension NSPasteboard.PasteboardType {
+    /// On a row dragged out of an archive's list as the file itself, an app
+    /// (#477). MacPacker's own drop targets take file URLs: this one they
+    /// leave alone, as they leave rows dragged out as promises.
+    public static let archiveRow = NSPasteboard.PasteboardType("com.sarensx.MacPacker.archive-row")
+}
+
+extension NSPasteboard {
+    /// Whether the drag holds a row of an archive's list, from any window or
+    /// from Quick Look: no file to add, open or compress.
+    public var holdsArchiveRow: Bool { availableType(from: [.archiveRow]) != nil }
 }

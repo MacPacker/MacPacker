@@ -57,35 +57,81 @@ public struct FileChecksums: Equatable, Sendable {
         case nothingToCompare
     }
 
-    /// Looks for the file's checksums in `text`, in upper or lower case,
-    /// whatever surrounds them: a bare checksum, `SHA256 (x.iso) = …`,
-    /// `…  x.iso`, a whole SHA256SUMS.
-    public func verdict(on text: String) -> Verdict {
-        let lengths = Set(Kind.allCases.map(\.length))
-        let candidates = Set(
-            text.split { !($0.isASCII && $0.isHexDigit) }
-                .filter { lengths.contains($0.count) }
-                .map { $0.lowercased() }
-        )
-        guard !candidates.isEmpty else { return .nothingToCompare }
-        return Kind.allCases.first { values[$0].map(candidates.contains) == true }.map(Verdict.matches) ?? .noMatch
+    /// Looks for the file's checksums in `text`, the clipboard's for one.
+    /// - Parameter name: the file's name, which the text's lines may give.
+    public func verdict(on text: String, name: String) -> Verdict {
+        verdict(on: Self.entries(in: text), name: name)
+    }
+
+    /// What a text's `entries` say about this file. Where the text names the
+    /// file, only its own lines count; a file renamed since, `x (1).iso`, is
+    /// checked against all of them.
+    func verdict(on entries: [Entry], name: String) -> Verdict {
+        let own = entries.filter { $0.name == name }
+        let compared = own.isEmpty ? entries : own
+        guard !compared.isEmpty else { return .nothingToCompare }
+        return Kind.allCases.first { kind in compared.contains { $0.kind == kind && $0.digest == values[kind] } }
+            .map(Verdict.matches) ?? .noMatch
+    }
+
+    /// A checksum a text holds, and the file its line gives it to, if the
+    /// line names one.
+    struct Entry: Equatable, Sendable {
+        let kind: Kind
+        /// Lowercase hex.
+        let digest: String
+        let name: String?
+    }
+
+    /// The checksums in `text`, in upper or lower case. A line as `shasum` or
+    /// `md5` writes it gives its checksum to the file it names: `…  x.iso`,
+    /// `… *x.iso`, `SHA256 (x.iso) = …`. Anywhere else a checksum is a word of
+    /// its own, as in a page's `SHA-256: …`: hex digits inside a longer word,
+    /// a file's name, aren't one.
+    static func entries(in text: String) -> [Entry] {
+        func entry(_ word: Substring, name: Substring? = nil) -> Entry? {
+            var digest = word.trimmingCharacters(in: .alphanumerics.inverted)
+            if digest.lowercased().hasPrefix("0x") { digest.removeFirst(2) }
+            guard let kind = Kind.allCases.first(where: { $0.length == digest.count }),
+                  digest.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+            let file = name.map { (String($0).trimmingCharacters(in: .whitespaces) as NSString).lastPathComponent }
+            return Entry(kind: kind, digest: digest.lowercased(), name: file)
+        }
+        // built once: a literal in the loop would be compiled for every line
+        let gnu = #/\s*\\?([0-9A-Fa-f]+) [ *](.+)/#
+        let bsd = #/\s*[\w-]+ ?\((.+)\) ?= ?([0-9A-Fa-f]+)\s*/#
+        return text.split(whereSeparator: \.isNewline).flatMap { line -> [Entry?] in
+            if let sum = line.wholeMatch(of: gnu), let found = entry(sum.1, name: sum.2) {
+                return [found]
+            }
+            if let sum = line.wholeMatch(of: bsd), let found = entry(sum.2, name: sum.1) {
+                return [found]
+            }
+            return line.split { $0.isWhitespace || $0 == ":" || $0 == "=" }.map { entry($0) }
+        }.compactMap { $0 }
     }
 
     /// Reads `url` once for all of them.
     /// - Parameter progress: the part read so far, 0…1, in whole percent;
     ///   awaited, so nothing reported arrives after this returns
     ///
-    /// ponytail: one core does all five, 0.42 GB/s on an M4 Pro, where MD5
-    /// alone does 0.84. Hash each kind in a task of its own if big files feel
-    /// slow.
+    /// ponytail: one core does all five, at about half the speed of MD5 alone.
+    /// Hash each kind in a task of its own if big files feel slow.
     public static func of(
         _ url: URL,
         progress: @Sendable (Double) async -> Void = { _ in }
     ) async throws -> FileChecksums {
         try await Sandbox.access(url: url) {
-            let handle = try FileHandle(forReadingFrom: url)
+            // without blocking: a named pipe would wait in `open` for a writer,
+            // where no cancellation reaches it, and hold up the files after it
+            let fd = open(url.path, O_RDONLY | O_NONBLOCK)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             defer { try? handle.close() }
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw POSIXError(.EFTYPE) }
+            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK)
+            let size = Int(info.st_size)
 
             var crc = crc32(0, nil, 0)
             var md5 = Insecure.MD5()
@@ -144,40 +190,56 @@ public final class ChecksumsState: ObservableObject {
 
     public struct Row: Identifiable, Equatable, Sendable {
         public let url: URL
+        /// The file's folder when another file in the window has the same
+        /// name, as two can in Finder's search results; `nil` otherwise.
+        public let folder: String?
         public fileprivate(set) var status: Status
+        /// Worked out once the file is read: the window asks on every update.
+        fileprivate var verdict: FileChecksums.Verdict?
         public var id: URL { url }
     }
 
     @Published public private(set) var rows: [Row]
-    /// What the files are checked against: the clipboard's text, for Verify
-    /// Checksum from Clipboard; `nil` for Checksums.
-    public let expected: String?
+    /// What the files are checked against: the checksums in the clipboard's
+    /// text, read once for all of them, for Verify Checksum from Clipboard;
+    /// `nil` for Checksums.
+    private let expected: [FileChecksums.Entry]?
     private var work: Task<Void, Never>?
 
     public init(files: [URL], expected: String? = nil) {
-        rows = files.map { Row(url: $0, status: .reading(0)) }
-        self.expected = expected
+        let names = Dictionary(files.map { ($0.lastPathComponent, 1) }, uniquingKeysWith: +)
+        // the user's own home: in the sandbox NSHomeDirectory() is the container's
+        let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        rows = files.map { url in
+            var folder = url.deletingLastPathComponent().path
+            if folder == home || folder.hasPrefix(home + "/") { folder = "~" + folder.dropFirst(home.count) }
+            return Row(url: url, folder: names[url.lastPathComponent, default: 0] > 1 ? folder : nil, status: .reading(0))
+        }
+        self.expected = expected.map(FileChecksums.entries(in:))
     }
 
     /// Reads the files one after the other: a disk serves one reader faster
     /// than several.
     @discardableResult
     public func start() -> Task<Void, Never> {
-        let urls = rows.map(\.url)
+        let rows = rows
+        let expected = expected
         let work = Task { [weak self] in
-            for (index, url) in urls.enumerated() {
-                let status: Status
+            for (index, var row) in rows.enumerated() {
+                let url = row.url
+                row.status = .failed
                 do {
-                    status = .done(try await FileChecksums.of(url) { @MainActor part in
+                    let checksums = try await FileChecksums.of(url) { @MainActor part in
                         self?.rows[index].status = .reading(part)
-                    })
+                    }
+                    row.status = .done(checksums)
+                    row.verdict = expected.map { checksums.verdict(on: $0, name: url.lastPathComponent) }
                 } catch is CancellationError {
                     return
                 } catch {
                     log.error("Could not read a file's checksums", context: ["error": "\(error)"])
-                    status = .failed
                 }
-                self?.rows[index].status = status
+                self?.rows[index] = row
             }
         }
         self.work = work
@@ -191,7 +253,6 @@ public final class ChecksumsState: ObservableObject {
 
     /// `nil` while the row is read, and when nothing is to be checked.
     public func verdict(for row: Row) -> FileChecksums.Verdict? {
-        guard let expected, case .done(let checksums) = row.status else { return nil }
-        return checksums.verdict(on: expected)
+        row.verdict
     }
 }

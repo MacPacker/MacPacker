@@ -22,6 +22,7 @@ struct CommandLineSyntaxTests {
         (["t", "a.zip", "-bd"], ["test", "a.zip", "--no-progress"]),
         (["d", "a.zip", "docs/a.txt"], ["delete", "a.zip", "docs/a.txt"]),
         (["i"], ["formats"]),
+        (["h", "a.iso", "b.txt", "-bd"], ["checksum", "a.iso", "b.txt", "--no-progress"]),
         (["a", "-tzip", "-mx=9", "backup.zip", "Documents", "-r"], ["create", "--format", "zip", "--level", "9", "backup.zip", "Documents"]),
         (["a", "-mx9", "-mm=LZMA2", "-md=64m", "-mfb=64", "b.7z", "f"], ["create", "--level", "9", "--method", "lzma2", "--dictionary", "64m", "--word-size", "64", "b.7z", "f"]),
         (["a", "-m0=Deflate", "-mem=AES256", "b.zip", "f"], ["create", "--method", "deflate", "--encryption", "aes256", "b.zip", "f"]),
@@ -105,6 +106,7 @@ struct OptionParsingTests {
         (["create", "a.zip", "f", "g", "--contents"], "one folder"),
         (["create", "--each", "f", "--contents"], "one folder"),
         (["create", "a.zip", "f", "-l", "10"], "0 to 9"),
+        (["checksum"], "Missing expected argument"),
     ])
     func refused(args: [String], message: String) {
         #expect {
@@ -159,6 +161,13 @@ struct OptionParsingTests {
         let install = try parse(["skill", "install", "--agent", "general", "--agent", "claude"], as: Skill.Install.self)
         #expect(install.agents == ["general", "claude"])
         #expect(try parse(["skill", "uninstall", "--path", "x"], as: Skill.Uninstall.self).path == "x")
+    }
+
+    @Test func checksum() throws {
+        let checksum = try parse(["checksum", "a.iso", "b.txt", "--json", "-q", "--no-progress"], as: Checksum.self)
+        #expect(checksum.files == ["a.iso", "b.txt"])
+        #expect(checksum.json && checksum.output.quiet && checksum.output.noProgress)
+        #expect(try parse(["h", "a.iso"], as: Checksum.self).files == ["a.iso"])
     }
 }
 

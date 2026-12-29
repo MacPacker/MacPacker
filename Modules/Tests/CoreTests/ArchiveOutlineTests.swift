@@ -538,6 +538,262 @@ extension AllCoreTests {
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: docs) != nil)
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: top) != nil)
             #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: a) == nil, "the file comes a second time, beside its folder")
+
+            // AppKit starts the session with just the rows that got a promise.
+            // A sidebar drop belongs to this archive and to those exact rows.
+            let outline = list.outlineView
+            let session = NSDraggingSession()
+            let other = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            outline.dataSource?.outlineView?(outline, draggingSession: session, willBeginAt: .zero, forItems: [docs, top])
+            state.select([a])
+            #expect(outline.draggedItems(in: state).map(\.id) == [docs.id, top.id])
+            #expect(outline.draggedItems(in: other).isEmpty)
+            outline.dataSource?.outlineView?(outline, draggingSession: session, endedAt: .zero, operation: .copy)
+            #expect(outline.draggedItems(in: state).isEmpty)
+        }
+
+        /// Probe.app (Contents/Info.plist, Contents/MacOS/Probe) and notes.txt,
+        /// their contents encrypted with `password`, their names readable.
+        private func openAppArchive(in dir: URL, password: String? = nil) async throws -> ArchiveState {
+            let source = dir.appendingPathComponent("source")
+            for path in ["Probe.app/Contents/Info.plist", "Probe.app/Contents/MacOS/Probe", "notes.txt"] {
+                let url = source.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(path.utf8).write(to: url)
+            }
+            let archive = dir.appendingPathComponent("app.zip")
+            try run("/usr/bin/zip", (password.map { ["-P", $0] } ?? []) + ["-r", archive.path, "."], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let defaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.defaults = defaults
+            state.listDefaults = defaults
+            state.open(url: archive)
+            try await state.openTask?.value
+            return state
+        }
+
+        /// What a reader that coordinates, as Finder's copy does, finds at `url`.
+        private func coordinatedContents(of url: URL) async throws -> [String] {
+            // off the main thread, which the unpacking reports to
+            try await runBlocking { @Sendable in
+                var error: NSError?
+                var names: [String] = []
+                NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { url in
+                    names = (FileManager.default.subpaths(atPath: url.path) ?? []).sorted()
+                }
+                if let error { throw error }
+                return names
+            }
+        }
+
+        /// #477. An app dragged out goes as the file itself, for Finder to
+        /// copy, not as a promise: an app MacPacker put in place itself, macOS
+        /// runs from a random hidden copy. Finder turns down a drag whose file
+        /// isn't there yet, and copies only once the app is all there. Every
+        /// other row stays a promise.
+        @Test func anAppIsDraggedOutAsAFile() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let notes = try #require(state.childItems?.first { $0.name == "notes.txt" })
+
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: notes) is NSFilePromiseProvider)
+            let writer = try #require(list.outlineView(list.outlineView, pasteboardWriterForItem: app) as? NSPasteboardItem,
+                                      "the app goes as a promise")
+            let url = try #require(writer.string(forType: .fileURL).flatMap(URL.init(string:)))
+            #expect(url.lastPathComponent == "Probe.app")
+            #expect(FileManager.default.fileExists(atPath: url.path), "nothing there for Finder to see as the drag reaches it")
+            #expect(try await coordinatedContents(of: url) == ["Contents", "Contents/Info.plist", "Contents/MacOS", "Contents/MacOS/Probe"])
+        }
+
+        /// #477. MacPacker's own drop targets take file URLs, and an app row
+        /// goes out as one: they leave it alone, as they leave rows dragged
+        /// out as promises. Let go over its own window, the app was opened
+        /// as an archive, or added to the archive it came from.
+        @Test func anAppRowIsNoFileToDropIntoMacPacker() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let writer = try #require(list.outlineView(list.outlineView, pasteboardWriterForItem: app))
+            let row = FileDrag(writing: writer)
+            let (_, file) = try drag("dropped.txt", in: dir)
+
+            #expect(row.draggingPasteboard.holdsArchiveRow, "taken for a file from Finder")
+            #expect(!file.draggingPasteboard.holdsArchiveRow)
+            // a drag from Quick Look, too, comes with no source to tell by
+            #expect(list.outlineView(list.outlineView, validateDrop: row, proposedItem: nil, proposedChildIndex: 1) == [],
+                    "added to the archive it came from")
+            #expect(list.outlineView(list.outlineView, validateDrop: file, proposedItem: nil, proposedChildIndex: 1) == .copy)
+        }
+
+        /// #477. Unpacked as the drag began, an app of an encrypted archive
+        /// asked for its password mid-drag, and Finder's copy waited for the
+        /// answer, as did a quit. It goes as a promise, as before: the
+        /// password is asked for after the drop.
+        @Test func anAppOfAnEncryptedArchiveGoesAsAPromise() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir, password: "secret")
+            let list = makeList(.window, for: state)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: app) is NSFilePromiseProvider,
+                    "unpacked as the drag begins, behind a password prompt")
+        }
+
+        /// #500. The sidebar of favorite folders takes a row whatever it goes
+        /// out as: a promise, or, an app, the file itself (#477). Registered
+        /// for promises only, it let an app fall through to what takes folders
+        /// from Finder, and the drop did nothing.
+        @Test func theSidebarTakesAnAppRowLikeAnyOther() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+
+            for name in ["Probe.app", "notes.txt"] {
+                let item = try #require(state.childItems?.first { $0.name == name })
+                let row = FileDrag(writing: try #require(list.outlineView(list.outlineView, pasteboardWriterForItem: item)))
+                #expect(row.draggingPasteboard.availableType(from: ArchiveOutlineView.draggedTypes) != nil,
+                        "\(name) dropped on a favorite is not extracted")
+            }
+            let (_, file) = try drag("dropped.txt", in: dir)
+            #expect(file.draggingPasteboard.availableType(from: ArchiveOutlineView.draggedTypes) == nil,
+                    "a file from Finder is taken for a row")
+        }
+
+        /// #500, #477. Dropped on the sidebar, an app is extracted by
+        /// MacPacker itself: the copy unpacked from the drag's start, for
+        /// Finder, goes. Taken for dropped on Finder, it stayed until quit, and
+        /// the progress window showed the app twice.
+        @Test func anAppDroppedOnTheSidebarLeavesNoCopyForFinder() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let outline = list.outlineView
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let writer = try #require(list.outlineView(outline, pasteboardWriterForItem: app) as? NSPasteboardItem)
+            let copy = try #require(writer.string(forType: .fileURL).flatMap(URL.init(string:)))
+            #expect(try await coordinatedContents(of: copy).contains("Contents/MacOS/Probe"))
+            let session = NSDraggingSession()
+            list.outlineView(outline, draggingSession: session, willBeginAt: .zero, forItems: [app])
+
+            #expect(outline.takeDraggedItems(in: state).map(\.id) == [app.id])
+            list.outlineView(outline, draggingSession: session, endedAt: .zero, operation: .copy)
+
+            let folder = copy.deletingLastPathComponent()
+            #expect(try await eventually { !FileManager.default.fileExists(atPath: folder.path) }, "the copy for Finder is kept")
+        }
+
+        /// #477. An app inside an encrypted archive within the archive went
+        /// as a file: only the outer archive's flag was looked at. Its unpack,
+        /// which asks for no password mid-drag, was refused one and failed at
+        /// the drop, and it told an open on hover running meanwhile that its
+        /// archive wanted one, which then showed a lock. It goes as a promise,
+        /// as an app of an encrypted archive does.
+        @Test func anAppInsideAnEncryptedArchiveWithinGoesAsAPromise() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            for path in ["Probe.app/Contents/Info.plist", "Probe.app/Contents/MacOS/Probe", "Plain.app/Contents/Info.plist"] {
+                let url = source.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(path.utf8).write(to: url)
+            }
+            try run("/usr/bin/zip", ["-P", "secret", "-r", "inner.zip", "Probe.app"], cwd: source)
+            try run("/usr/bin/zip", ["-r", "plain.zip", "Plain.app"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", [outer.path, "inner.zip", "plain.zip"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let defaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.defaults = defaults
+            state.listDefaults = defaults
+            // the prompt as the archive within opens: cancelled, its names list all the same
+            state.passwordProvider = { _ in nil }
+            state.open(url: outer)
+            try await state.openTask?.value
+            let inner = try #require(state.childItems?.first { $0.name == "inner.zip" })
+            try await state.openInPlace(item: inner)
+            let app = try #require(state.displayedChildren(of: inner).first { $0.name == "Probe.app" })
+            let plain = try #require(state.childItems?.first { $0.name == "plain.zip" })
+            try await state.openInPlace(item: plain)
+            let plainApp = try #require(state.displayedChildren(of: plain).first { $0.name == "Plain.app" })
+            let list = makeList(.window, for: state)
+
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: app) is NSFilePromiseProvider,
+                    "unpacked as the drag begins, without the password it needs")
+            #expect(list.outlineView(list.outlineView, pasteboardWriterForItem: plainApp) is NSPasteboardItem,
+                    "an app in an archive within that needs none goes as the file still")
+        }
+
+        private actor PasswordAsks {
+            var count = 0
+            func add() { count += 1 }
+        }
+
+        /// #477. An app unpacked for a drag asks for no password, also where
+        /// one turns up unannounced, as in an encrypted archive inside: the
+        /// prompt came up mid-drag, Finder's copy waited for it, and a quit
+        /// while it waited never ended.
+        @Test func anAppUnpackedForADragAsksForNoPassword() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir, password: "secret")
+            let asks = PasswordAsks()
+            state.passwordProvider = { _ in
+                await asks.add()
+                return nil
+            }
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+
+            let drag = try state.dragOutAsFile(item: app)
+            await drag.work?.value
+
+            #expect(await asks.count == 0, "asked for the password mid-drag")
+            #expect(!FileManager.default.fileExists(atPath: drag.url.path), "an empty app left for Finder to copy")
+        }
+
+        /// #477. An app is unpacked as the drag begins, so every drag of it
+        /// unpacks it: dropped nowhere, what was unpacked goes as the drag
+        /// ends, not when the window closes.
+        @Test func anAppDroppedNowhereIsNotKept() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let drag = try state.dragOutAsFile(item: app)
+            await drag.work?.value
+            let folder = drag.url.deletingLastPathComponent()
+            #expect(FileManager.default.fileExists(atPath: drag.url.path))
+
+            drag.dragEnded(dropped: false)
+
+            #expect(try await eventually { !FileManager.default.fileExists(atPath: folder.path) }, "the unpacked app is kept")
+        }
+
+        /// #477. Finder copies the dropped app from where it was unpacked, and
+        /// when it does is Finder's affair: dropped while still unpacked, it
+        /// starts once the app is all there. The window closed right after
+        /// the drop leaves the app for that copy; it goes as the app quits.
+        @Test func closingTheWindowLeavesADroppedAppToFinder() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openAppArchive(in: dir)
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            let drag = try state.dragOutAsFile(item: app)
+
+            drag.dragEnded(dropped: true)
+            state.clean()
+            await state.cleanTask?.value
+            await drag.work?.value
+
+            #expect(try await coordinatedContents(of: drag.url) == ["Contents", "Contents/Info.plist", "Contents/MacOS", "Contents/MacOS/Probe"],
+                    "gone before Finder copied it")
         }
 
         /// #251 C. A row dragged out shows its icon and its name, as in
@@ -1408,12 +1664,17 @@ private final class FileDrag: NSObject, @preconcurrency NSDraggingInfo {
     /// Each drag its own, as AppKit numbers them.
     let draggingSequenceNumber: Int
 
-    init(_ file: URL) {
+    convenience init(_ file: URL) {
+        self.init(writing: file as NSURL)
+    }
+
+    /// What a drag out of a list carries, a row's own item.
+    init(writing item: NSPasteboardWriting) {
         Self.drags += 1
         draggingSequenceNumber = Self.drags
         draggingPasteboard = NSPasteboard(name: NSPasteboard.Name("ArchiveOutlineTests-\(UUID().uuidString)"))
         draggingPasteboard.clearContents()
-        draggingPasteboard.writeObjects([file as NSURL])
+        draggingPasteboard.writeObjects([item])
     }
 
     var draggingDestinationWindow: NSWindow? { nil }

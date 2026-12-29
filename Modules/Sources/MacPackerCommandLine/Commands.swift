@@ -14,7 +14,7 @@ struct MacPackerCommand: AsyncParsableCommand {
         abstract: "Open, extract, test and create archives — MacPacker on the command line.",
         discussion: """
         Short forms work too: macpacker x archive.7z -oOut -pSecret,
-        macpacker a -tzip -mx=9 backup.zip Documents, macpacker l, t, d.
+        macpacker a -tzip -mx=9 backup.zip Documents, macpacker l, t, d, h.
 
         Exit codes: 0 ok, 1 warning (not every entry could be checked),
         2 error, 7 command-line error, 255 cancelled.
@@ -23,7 +23,7 @@ struct MacPackerCommand: AsyncParsableCommand {
         // in; a build of the package itself is 0.0.0-dev, as the app's is
         version: EmbeddedSection.data(segment: "__TEXT", section: CommandLineTool.versionSection)
             .map { String(decoding: $0, as: UTF8.self) } ?? "0.0.0-dev",
-        subcommands: [List.self, Extract.self, Test.self, Create.self, Delete.self, Info.self, Formats.self, Skill.self]
+        subcommands: [List.self, Extract.self, Test.self, Create.self, Delete.self, Info.self, Checksum.self, Formats.self, Skill.self]
     )
 }
 
@@ -567,6 +567,62 @@ struct Info: AsyncParsableCommand {
         }
         if json { Console.json(archives.count == 1 ? all[0] : all) }
         if all.contains(where: { $0["error"] != nil }) { throw CommandFailure(message: "Not every archive could be read") }
+    }
+}
+
+// MARK: checksum
+
+/// The same checksums as the Checksums window (#233).
+struct Checksum: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Print the CRC-32, MD5, SHA-1, SHA-256 and SHA-512 of files.",
+        discussion: """
+        One read of each file gives all five. When one matches the checksum a
+        download page publishes, the download is complete and unchanged.
+        """,
+        aliases: ["h"])
+
+    @Argument(help: "The files.") var files: [String]
+    @Flag(help: "Print JSON.") var json = false
+    @OptionGroup var output: OutputOptions
+
+    func run() async throws {
+        output.apply()
+        let showsProgress = !output.noProgress && Console.stderrIsTTY && !Console.quiet
+        var report: [[String: Any]] = []
+        for (index, path) in files.enumerated() {
+            let url = URL(commandLinePath: path)
+            try requireExisting(url)
+            do {
+                var isFolder: ObjCBool = false
+                if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue {
+                    throw CommandFailure(message: "is a folder")
+                }
+                let checksums = try await FileChecksums.of(url) { part in
+                    if showsProgress { Console.status("\r\u{1B}[KReading \(url.lastPathComponent)" + String(format: "  %3.0f%%", part * 100)) }
+                }
+                if showsProgress { Console.status("\r\u{1B}[K") }
+                var object: [String: Any] = ["file": url.path, "result": "ok"]
+                // keyed by the case's name: crc32, md5, sha1, sha256, sha512
+                for kind in FileChecksums.Kind.allCases { object["\(kind)"] = checksums.values[kind] }
+                report.append(object)
+                if !json {
+                    if index > 0 { Console.info("") }
+                    Console.info(path)
+                    for kind in FileChecksums.Kind.allCases {
+                        Console.info("  " + kind.name.padding(toLength: 9, withPad: " ", startingAt: 0) + (checksums.values[kind] ?? ""))
+                    }
+                }
+            } catch {
+                if showsProgress { Console.status("\r\u{1B}[K") }
+                let reason = (error as? CommandFailure)?.message ?? error.localizedDescription
+                if !json { Console.error("\(path): \(reason)") }
+                report.append(["file": url.path, "result": "error", "error": reason])
+            }
+        }
+        if json { Console.json(report) }
+        // each file that failed said so already
+        if report.contains(where: { $0["result"] as? String == "error" }) { throw CommandFailure(message: "") }
     }
 }
 

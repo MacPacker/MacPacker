@@ -2,9 +2,9 @@
 //  ArchiveToolbar.swift
 //  MacPacker
 //
-//  The archive window's toolbar: AppKit's own, as the inspector's split runs
-//  through it (#478). SwiftUI's `.toolbar` doesn't reach the window from
-//  inside a split view controller.
+//  The archive window's toolbar: AppKit's own, as the sidebar's and the
+//  inspector's splits run through it (#478, #500). SwiftUI's `.toolbar` doesn't
+//  reach the window from inside a split view controller.
 //
 
 import AppKit
@@ -42,7 +42,8 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.archiveBack, .archiveAdd, .archiveDelete, .flexibleSpace,
+        [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator,
+         .archiveBack, .archiveAdd, .archiveDelete, .flexibleSpace,
          .archivePreview, .archiveExtractSelected, .archiveExtractArchive, .flexibleSpace,
          .archiveTest, .flexibleSpace, .archiveMore, .flexibleSpace, .archiveSearch,
          .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
@@ -97,6 +98,9 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
         case .archiveSearch:
             let item = NSSearchToolbarItem(itemIdentifier: id)
             item.visibilityPriority = .high
+            // narrower by the sidebar's button: beside an open search, as many of
+            // the others stay in the toolbar as without it
+            item.preferredWidthForSearchField -= 48
             let field = item.searchField
             field.setAccessibilityIdentifier(AccessibilityIdentifier.searchField)
             // as the user types, as Finder filters

@@ -10,6 +10,7 @@ import SwiftUI
 
 enum SettingsViewTab: Int, CaseIterable, Identifiable {
     case general
+    case sidebar
     case formats
     case advanced
     case permissions
@@ -35,6 +36,13 @@ struct SettingsView: View {
                     }
                     .tag(SettingsViewTab.general)
                 
+                SidebarSettingsView()
+                    .tabItem {
+                        Image(systemName: "sidebar.left")
+                        Text(.settingsSidebar)
+                    }
+                    .tag(SettingsViewTab.sidebar)
+
                 FormatSettingsView()
                     .tabItem {
                         Image(systemName: "doc.badge.gearshape")
@@ -94,7 +102,8 @@ struct SettingsView: View {
                 #endif
             }
         }
-        .frame(width: 640)
+        // the tabs' names fit side by side, in most languages
+        .frame(width: 720)
         .onAppear {
             NSApplication.shared.activate(ignoringOtherApps: true)
         }

@@ -19,6 +19,7 @@ import SwiftUI
 struct ArchiveCommands: Commands {
     /// Read so "Edit with …" names the editor anew once Settings change it.
     @AppStorage(Keys.textEditor) private var textEditor: String = ""
+    @AppStorage(Keys.showFavoritesSidebar) private var showSidebar = false
     @AppStorage(Keys.showsInspector) private var showsInspector = false
 
     @MainActor
@@ -77,8 +78,16 @@ struct ArchiveCommands: Commands {
             // archive list (ArchiveOutlineView.delete(_:)) — not a File command.
         }
 
-        // View ▸ Show Inspector, as in Pages and Keynote: every archive window's.
+        // View ▸ Show Sidebar and Show Inspector, as in Pages and Keynote: every
+        // archive window's.
         CommandGroup(after: .sidebar) {
+            Button {
+                showSidebar.toggle()
+            } label: {
+                Text(showSidebar ? .archiveSidebarHide : .archiveSidebarShow)
+            }
+            .keyboardShortcut("s", modifiers: [.control, .command])
+
             Button {
                 showsInspector.toggle()
             } label: {
