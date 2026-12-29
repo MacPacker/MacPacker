@@ -295,6 +295,9 @@ extension AllCoreTests {
             #expect(options.passwordNote == .builtInToolsCannotOpen)
             options.passwordConfirmation = "secreT"
             #expect(options.passwordNote == .problem(.mismatch), "the problem comes first")
+            options.passwordConfirmation = "secret"
+            options.format = .tarGz
+            #expect(options.passwordNote == nil, "a tar.gz takes no password, whatever the hidden fields hold")
             options.password = ""
             options.passwordConfirmation = ""
             #expect(options.passwordNote == nil, "nothing is encrypted")

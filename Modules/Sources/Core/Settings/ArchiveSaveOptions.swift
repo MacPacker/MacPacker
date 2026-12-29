@@ -173,6 +173,8 @@ public final class ArchiveSaveOptions: ObservableObject {
         switch format {
         case .zip: return encryption == .zipCrypto ? .zipCryptoIsWeak : .zipNamesStayReadable
         case .sevenZ: return .builtInToolsCannotOpen
+        // the other formats take no password
+        default: return nil
         }
     }
 
