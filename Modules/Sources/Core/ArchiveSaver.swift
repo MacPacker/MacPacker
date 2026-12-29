@@ -80,7 +80,7 @@ final actor ArchiveSaver {
             switch format {
             case .zip, .sevenZ, .wim: self = .sevenZip
             case .dmg: self = .diskImage
-            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarLrz, .iso: self = .libarchive
+            case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarSz, .tarLrz, .iso: self = .libarchive
             }
         }
 
@@ -351,8 +351,11 @@ final actor ArchiveSaver {
         let format = format
         let scratch = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let compressed = format.tarCompressor != nil
-        let steps: UInt64 = (extractsSource ? 1 : 0) + 1 + (compressed ? 1 : 0)
+        // a compressor that reads a pipe takes the tar as it is written, as
+        // `tar | gzip` runs; lrzip and 7-Zip's bzip2 and xz read a file of it
+        let piped = Self.pipedCompressor(for: format, level: Int(options.level))
+        let compressedAfter = format.tarCompressor != nil && piped == nil
+        let steps: UInt64 = (extractsSource ? 1 : 0) + 1 + (compressedAfter ? 1 : 0)
         var step: UInt64 = 0
         func nextStep() -> StreamProgress {
             defer { step += 1 }
@@ -378,16 +381,29 @@ final actor ArchiveSaver {
         let work = inPlace ? try await runBlocking { try Self.workFolder(for: file) } : nil
         defer { if let work { try? FileManager.default.removeItem(at: work) } }
         let output = work?.appendingPathComponent(file.lastPathComponent) ?? file
-        let written = compressed ? scratch.appendingPathComponent(Self.tarName(for: target)) : output
+        let written = compressedAfter ? scratch.appendingPathComponent(Self.tarName(for: target)) : output
         let libarchiveFormat: Libarchive.Format = format == .iso
             ? .iso(volume: target.deletingPathExtension().lastPathComponent) : .tar
         let writing = nextStep()
-        let compressing = compressed ? nextStep() : nil
+        let compressing = compressedAfter ? nextStep() : nil
         // left out of what is added, not of what the source keeps
         let bare = options.excludeMacData ? Set(items.compactMap(\.addedPath)) : []
         let (level, lrzipVersion, changesToWrite) = (options.level, options.lrzipVersion, changes)
         do {
             try await runBlocking { [source] in
+                if let piped {
+                    try runPiped(write: { fd in
+                        try Libarchive.write(
+                            libarchiveFormat, to: output, descriptor: fd, source: source, changes: changesToWrite,
+                            bare: bare, scratch: scratch, progress: writing)
+                    }, read: { fd in
+                        var input = StreamInput(pipe: fd)
+                        let stream = try StreamOutput(output)
+                        do { try piped(&input, stream) } catch { try? stream.close(); throw error }
+                        try stream.close()
+                    })
+                    return
+                }
                 try Libarchive.write(
                     libarchiveFormat, to: written, source: source, changes: changesToWrite,
                     bare: bare, scratch: scratch, progress: writing)
@@ -496,7 +512,8 @@ final actor ArchiveSaver {
             // libarchive keeps the data in a file of its own until the end
             needs.append(.init(bytes: kept + added, at: scratch))
             output(kept + added)
-        case .libarchive where format.tarCompressor != nil:
+        case .libarchive where format.tarCompressor != nil && Self.pipedCompressor(for: format, level: 0) == nil:
+            // the tar, for a compressor that reads a file of it
             needs.append(.init(bytes: kept + added, at: scratch))
             output((extractsSource ? unpacked : archive) + added)
         case .libarchive:
@@ -537,18 +554,42 @@ final actor ArchiveSaver {
         return stem + ".tar"
     }
 
+    /// What compresses `format`'s tar as it comes through a pipe: zlib, lzlib,
+    /// zstd, brotli, LZ4 and snappy, at `level`. nil for lrzip and 7-Zip's
+    /// bzip2 and xz, which read a file, and for a format with no stream. The
+    /// writer at the pipe's other end reports progress and stops for Cancel;
+    /// the compressor ends with its input.
+    static func pipedCompressor(
+        for format: CompressionOptions.Format, level: Int
+    ) -> ((inout StreamInput, StreamOutput) throws -> Void)? {
+        let level = min(max(level, 0), 9)
+        let goOn: StreamProgress = { _, _ in true }
+        return switch format {
+        case .tarGz: { try GzipWriter.encode(&$0, into: $1, level: level, progress: goOn) }
+        case .tarLz: { try LzipCodec.encode(&$0, into: $1, level: level, progress: goOn) }
+        case .tarZst: { try ZstdCodec.encode(&$0, into: $1, level: level, progress: goOn) }
+        case .tarBr: { try BrotliCodec.encode(&$0, into: $1, level: level, progress: goOn) }
+        case .tarLz4: { try Lz4Codec.encode(&$0, into: $1, level: level, progress: goOn) }
+        case .tarSz: { try SnappyCodec.encode(&$0, into: $1, level: level, progress: goOn) }
+        default: nil
+        }
+    }
+
     /// Compresses `tar` to `output` as `format`'s stream, by that stream's
-    /// library: 7-Zip a gzip, bzip2 or xz, lzlib an lzip, zstd, brotli and LZ4
-    /// their own, lrzip the program of the version picked.
-    private static func compress(
+    /// library: zlib a gzip, a block per core, 7-Zip a bzip2 or xz, lzlib an
+    /// lzip, zstd, brotli, LZ4 and snappy their own, lrzip the program of the
+    /// version picked.
+    static func compress(
         _ tar: URL, to output: URL, as format: CompressionOptions.Format, level: UInt32,
         lrzipVersion: CompressionOptions.LrzipVersion, progress: @escaping StreamProgress
     ) throws {
         switch format {
+        case .tarGz: try GzipWriter.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarLz: try LzipCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarZst: try ZstdCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarBr: try BrotliCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarLz4: try Lz4Codec.encode(tar, to: output, level: Int(level), progress: progress)
+        case .tarSz: try SnappyCodec.encode(tar, to: output, level: Int(level), progress: progress)
         case .tarLrz: try LrzipCodec.encode(tar, to: output, level: Int(level), version: lrzipVersion, progress: progress)
         default: try SevenZipArchive.compress(tar, to: output, as: format, level: level, progress: progress)
         }

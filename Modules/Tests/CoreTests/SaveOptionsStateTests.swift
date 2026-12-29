@@ -730,7 +730,7 @@ extension AllCoreTests {
                 state.defaults = isolatedDefaults()
                 state.defaults.set(on, forKey: Keys.excludeMacData)
                 let target = dir.appendingPathComponent("Photos.zip")
-                #expect(await state.compress([folder], to: target))
+                #expect(await state.compress([folder], to: target) != nil)
 
                 let paths = try systemEntries(target)
                 #expect(paths.contains("Photos/a.jpg"))

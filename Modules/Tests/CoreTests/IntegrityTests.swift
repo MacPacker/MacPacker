@@ -107,7 +107,7 @@ extension AllCoreTests {
             let dmg = dir.appendingPathComponent("written.dmg")
             let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             writer.defaults = isolatedDefaults()
-            #expect(await writer.compress([file], to: dmg), "\(writer.saveError ?? "")")
+            #expect(await writer.compress([file], to: dmg) != nil, "\(writer.saveError ?? "")")
 
             let job = try await test(dmg, engines: catalogEngines())
             #expect(job.state == .done)

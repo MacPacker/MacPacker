@@ -55,8 +55,9 @@ private func item(_ name: String, in state: ArchiveState) throws -> ArchiveItem 
 
 /// The tar inside a tarball macOS's tar isn't trusted with, decoded by a tool
 /// that is not MacPacker's: 7-Zip a zstd stream, macOS's Compression framework
-/// a brotli one, lrzip's own program, as there is no other, an lrzip one. Nil
-/// for any other tarball, which macOS's tar reads itself.
+/// a brotli one, lrzip's own program, as there is no other, an lrzip one, the
+/// decoder written from snappy's specifications a snappy one. Nil for any other
+/// tarball, which macOS's tar reads itself.
 private func decodedTar(_ archive: URL) throws -> URL? {
     let scratch = archive.deletingLastPathComponent()
     let tar = scratch.appendingPathComponent("unpacked-\(UUID().uuidString).tar")
@@ -70,6 +71,8 @@ private func decodedTar(_ archive: URL) throws -> URL? {
         try FileManager.default.moveItem(at: inner, to: tar)
     case .tarBr?:
         try appleDecode(brotli: archive, to: tar)
+    case .tarSz?:
+        try referenceSnappyDecode(Data(contentsOf: archive)).write(to: tar)
     default:
         return nil
     }
@@ -161,7 +164,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("project.\(format.rawValue)")
             let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             writer.defaults = isolatedDefaults()
-            #expect(await writer.compress([try makeProject(in: dir)], to: archive), "\(writer.saveError ?? "")")
+            #expect(await writer.compress([try makeProject(in: dir)], to: archive) != nil, "\(writer.saveError ?? "")")
 
             let state = try await opened(archive)
             #expect(state.canBeEdited, "\(format.rawValue) opens read-only")
@@ -204,7 +207,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("project.\(format.rawValue)")
             let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             writer.defaults = isolatedDefaults()
-            #expect(await writer.compress([try makeProject(in: dir)], to: archive), "\(writer.saveError ?? "")")
+            #expect(await writer.compress([try makeProject(in: dir)], to: archive) != nil, "\(writer.saveError ?? "")")
             let before = try listWithAnotherTool(archive)
 
             let state = try await opened(archive)

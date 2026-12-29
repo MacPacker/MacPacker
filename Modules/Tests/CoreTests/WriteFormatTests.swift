@@ -44,7 +44,8 @@ private func makeProject(in dir: URL) throws -> URL {
 /// Runs macOS's tar on `archive`, which tells a tarball's compression by its
 /// bytes. Where it reads none, another reader takes it off first: 7-Zip's
 /// command line a zstd, Apple's Compression framework a brotli, lrzip's own
-/// program — there is no other — an lrzip.
+/// program — there is no other — an lrzip, and a decoder written from snappy's
+/// specifications (`SnappyEngineTests`) a snappy.
 @discardableResult
 private func tar(_ args: [String], _ archive: URL) throws -> String {
     var tar = archive
@@ -59,6 +60,9 @@ private func tar(_ args: [String], _ archive: URL) throws -> String {
     case .tarLrz?:
         tar = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString).tar")
         try lrzip(["-d", "-f", "-o", tar.path, archive.path])
+    case .tarSz?:
+        tar = archive.deletingLastPathComponent().appendingPathComponent("tar-\(UUID().uuidString).tar")
+        try referenceSnappyDecode(Data(contentsOf: archive)).write(to: tar)
     default:
         break
     }
@@ -121,7 +125,7 @@ private func compress(_ items: [URL], to archive: URL, options: CompressionOptio
     state.defaults = isolatedDefaults()
     state.defaults.set(excludeMacData, forKey: Keys.excludeMacData)
     let written = await state.compress(items, to: archive, options: options)
-    #expect(written, "\(archive.lastPathComponent): \(state.error ?? state.saveError ?? "not written")")
+    #expect(written != nil, "\(archive.lastPathComponent): \(state.error ?? state.saveError ?? "not written")")
     return state
 }
 
@@ -251,7 +255,7 @@ extension AllCoreTests {
 
         /// The tarball is the tar, compressed by the codec its name says: each
         /// codec's own tool checks the outer layer, checksum included.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr, .tarLz4, .tarLrz])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarZst, .tarBr, .tarLz4, .tarSz, .tarLrz])
         func theCodecsOwnToolChecksTheTarball(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -270,13 +274,16 @@ extension AllCoreTests {
                 let swc = ArchiveEngineType.swc.makeEngine()
                 let items = try await swc.loadArchive(url: archive, passwordResolver: { _ in nil }).items.values
                 _ = try await swc.extract(items: Array(items), from: archive, to: dir, passwordResolver: { _ in nil })
+            // no snappy command line on macOS: the decoder written from its
+            // specifications checks each chunk's CRC-32C
+            case .tarSz: _ = try referenceSnappyDecode(Data(contentsOf: archive))
             default: #expect(try sevenZip(sevenZipTool(), ["t", archive.path]).contains("Everything is Ok"))
             }
         }
 
         /// Every level the options offer for a format is one its codec takes,
         /// and the highest packs smaller than the lowest.
-        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarLrz, .dmg])
+        @Test(arguments: [CompressionOptions.Format.tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarSz, .tarLrz, .dmg])
         func everyLevelOfferedIsWritten(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -293,7 +300,8 @@ extension AllCoreTests {
                 }
                 sizes[level] = try FileManager.default.attributesOfItem(atPath: archive.path)[.size] as? Int
             }
-            #expect(sizes[9]! < sizes[1]!, "\(sizes)")
+            let levels = CompressionOptions.levels(for: format)
+            #expect(sizes[levels.last!]! < sizes[levels.first!]!, "\(sizes)")
         }
 
         /// A password is refused, not dropped: the archive would be written in
@@ -307,7 +315,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("locked.\(format.rawValue)")
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             state.defaults = isolatedDefaults()
-            #expect(await !state.compress([file], to: archive, options: .init(format: format, password: "secret")))
+            #expect(await state.compress([file], to: archive, options: .init(format: format, password: "secret")) == nil)
             #expect((state.saveError ?? state.error)?.contains("password") == true, "\(state.saveError ?? state.error ?? "no error")")
             #expect(!FileManager.default.fileExists(atPath: archive.path))
         }
@@ -363,6 +371,78 @@ extension AllCoreTests {
             #expect(try FileManager.default.destinationOfSymbolicLink(atPath: root.appendingPathComponent("link.txt").path) == "readme.txt")
         }
 
+        /// brotli refers back as far as its command line does: for a file,
+        /// the least window that reaches across it, 16 MiB at most; through a
+        /// pipe, as a tar comes, 16 MiB. The library's own default is 4 MiB.
+        @Test(arguments: [(1_000, 10), (5 << 20, 23), (20 << 20, 24)] as [(Int, Int)])
+        func brotliHasItsCommandLinesWindow(size: Int, bits: Int) throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let plain = dir.appendingPathComponent("plain")
+            try Data(count: size).write(to: plain)
+            let packed = dir.appendingPathComponent("plain.br")
+            try BrotliCodec.encode(plain, to: packed, level: 5)
+            #expect(windowBits(of: try Data(contentsOf: packed)) == bits)
+
+            let piped = dir.appendingPathComponent("piped.br")
+            try runPiped(write: { fd in
+                let zeros = [UInt8](repeating: 0, count: size)
+                _ = zeros.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+            }, read: { fd in
+                var input = StreamInput(pipe: fd)
+                let output = try StreamOutput(piped)
+                try BrotliCodec.encode(&input, into: output, level: 5) { _, _ in true }
+                try output.close()
+            })
+            #expect(windowBits(of: try Data(contentsOf: piped)) == 24)
+        }
+
+        /// The window a brotli stream says it has, in its first bits (RFC 7932, 9.1).
+        private func windowBits(of stream: Data) -> Int {
+            let bits = UInt32(stream[0]) | UInt32(stream[1]) << 8
+            if bits & 1 == 0 { return 16 }
+            let n = Int(bits >> 1 & 7)
+            if n != 0 { return 17 + n }
+            let m = Int(bits >> 4 & 7)
+            return m == 0 ? 17 : 8 + m
+        }
+
+        /// Joliet, the names Windows reads, holds paths of 240 bytes at most, as
+        /// libarchive counts them. An iso of a deeper folder is written without
+        /// it instead of not at all, every name kept in Rock Ridge; one of short
+        /// paths has both.
+        @Test(arguments: [false, true])
+        func anIsoOfDeepPathsGoesWithoutJoliet(deep: Bool) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let project = dir.appendingPathComponent("project")
+            let name = String(repeating: deep ? "d" : "s", count: deep ? 60 : 10)
+            let folder = (0..<4).reduce(project) { url, _ in url.appendingPathComponent(name) }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try "deep\n".write(to: folder.appendingPathComponent("file.txt"), atomically: true, encoding: .utf8)
+            let image = dir.appendingPathComponent("project.iso")
+            _ = try await compress([project], to: image)
+
+            // 260 characters, or 60
+            let path = (["project"] + Array(repeating: name, count: 4) + ["file.txt"]).joined(separator: "/")
+            #expect(try sevenZipPaths(image).contains(path))
+            #expect(try hasJoliet(image) == !deep)
+        }
+
+        /// Whether `image` has Joliet's volume descriptor: a supplementary one,
+        /// with an escape sequence of UCS-2's.
+        private func hasJoliet(_ image: URL) throws -> Bool {
+            let data = try Data(contentsOf: image)
+            // the descriptors start at sector 16; 255 ends them
+            var offset = 16 * 2048
+            while offset + 2048 <= data.count, data[offset] != 255 {
+                if data[offset] == 2, data[offset + 88] == 0x25, data[offset + 89] == 0x2F,
+                   [0x40, 0x43, 0x45].contains(data[offset + 90]) { return true }
+                offset += 2048
+            }
+            return false
+        }
+
         /// A dmg stopped while it is compressed is not written, and hdiutil stops too.
         @Test func aStoppedDmgIsNotWritten() throws {
             let dir = try makeTempDir()
@@ -393,7 +473,7 @@ extension AllCoreTests {
             ("x.tar.gz", CompressionOptions.Format.tarGz), ("X.TGZ", .tarGz), ("x.tar.bz2", .tarBz2),
             ("x.tbz2", .tarBz2), ("x.tar.xz", .tarXz), ("x.txz", .tarXz), ("x.tar.lz", .tarLz), ("x.tlz", .tarLz),
             ("x.tar.zst", .tarZst), ("x.tzst", .tarZst),
-            ("x.tar.br", .tarBr), ("x.tbr", .tarBr), ("x.tar.lz4", .tarLz4), ("x.tlz4", .tarLz4), ("x.tar.lrz", .tarLrz),
+            ("x.tar.br", .tarBr), ("x.tbr", .tarBr), ("x.tar.lz4", .tarLz4), ("x.tlz4", .tarLz4), ("x.tar.sz", .tarSz), ("x.tar.lrz", .tarLrz),
             ("x.tar", .tar), ("x.wim", .wim), ("x.dmg", .dmg), ("X.ISO", .iso),
             ("x.jar", .zip), ("x.7z", .sevenZ),
         ])
@@ -418,7 +498,8 @@ extension AllCoreTests {
             #expect(options.volumeSizes.isEmpty)
             #expect(options.methods.isEmpty && options.dictionarySizes.isEmpty && options.wordSizes.isEmpty)
             #expect(options.levels.contains(options.level))
-            #expect(options.levels.count == ([.tar, .wim, .iso].contains(format) ? 1 : 5))
+            // snappy's two: its default, and smaller and slower
+            #expect(options.levels.count == ([.tar, .wim, .iso].contains(format) ? 1 : format == .tarSz ? 2 : 5))
         }
 
         /// An lzip file can hold several members, one after the other, as plzip

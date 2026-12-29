@@ -8,7 +8,9 @@
 //  7-Zip, XAD, libarchive, brotli, zstd, LZ4 and lzlib report their own version at
 //  runtime -- these tests catch those lookups silently breaking, each checked
 //  against the vendored copy's own header. lrzip runs as a program of its own:
-//  its version is written down, and checked against its source and the program. SWCompression reports nothing, so
+//  its version is written down, and checked against its source and the program.
+//  snappy's build writes its version into a header MacPacker writes in its
+//  place: checked against the release it comes from. SWCompression reports nothing, so
 //  its value is hardcoded and checked here against the pin it claims to mirror.
 //
 
@@ -58,6 +60,17 @@ extension AllCoreTests {
                     == "\(number / 1_000_000).\(number / 1000 % 1000).\(number % 1000)")
         }
 
+        /// zlib writes gzip, and opens nothing: no engine, but a library to
+        /// keep up to date all the same. Its version is the vendored one, not
+        /// macOS's older libz, which libarchive and XADMaster link.
+        @Test("zlib's version comes from the vendored submodule")
+        func zlibVersionMatchesVendoredSource() throws {
+            let version = try #require(try Self.numbers(
+                in: "Modules/Sources/CZlib/vendor/zlib/zlib.h",
+                /#define\s+ZLIB_VERSION\s+"([^"]+)"/).first)
+            #expect(GzipWriter.version == version)
+        }
+
         @Test("brotli's version comes from the vendored submodule")
         func brotliVersionMatchesVendoredSource() throws {
             let parts = try Self.numbers(
@@ -74,6 +87,14 @@ extension AllCoreTests {
                 /#define\s+ZSTD_VERSION_(?:MAJOR|MINOR|RELEASE)\s+(\d+)/)
             #expect(parts.count == 3)
             #expect(ArchiveEngineType.zstd.libraryVersion == parts.joined(separator: "."))
+        }
+
+        @Test("snappy's version comes from the vendored submodule")
+        func snappyVersionMatchesVendoredSource() throws {
+            let version = try #require(try Self.numbers(
+                in: "Modules/Sources/CSnappy/vendor/snappy/CMakeLists.txt",
+                /project\(Snappy VERSION (\d+\.\d+\.\d+)/).first)
+            #expect(ArchiveEngineType.snappy.libraryVersion == version)
         }
 
         @Test("LZ4's version comes from the vendored submodule")

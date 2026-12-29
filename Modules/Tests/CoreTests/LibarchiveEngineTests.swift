@@ -230,7 +230,7 @@ extension AllCoreTests {
         /// what another tool does, byte for byte.
         @Test(arguments: ["tar", "gtar", "tar.gz", "tgz", "tar.bz2", "tbz", "tbz2", "tar.xz", "txz",
                           "tar.lz", "tlz", "tar.zst", "tzst", "tar.br", "tbr", "tar.lrz", "tlrz",
-                          "tar.lzma", "tlzma", "tar.Z", "taz", "tar.lz4", "tlz4", "iso"])
+                          "tar.lzma", "tlzma", "tar.Z", "taz", "tar.lz4", "tlz4", "tar.sz", "iso"])
         func opensAndExtractsWhatTheFixtureHolds(_ ending: String) async throws {
             let archive = Self.folder.appendingPathComponent("defaultArchive.\(ending)")
             let state = try await window(on: archive)
@@ -289,7 +289,7 @@ extension AllCoreTests {
         /// A GNU tar and a tarball of every compression MacPacker writes, as
         /// other tools made them, are changed in place: macOS's tar finds the
         /// change and the rest.
-        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br", "tar.lz4", "tar.lrz"])
+        @Test(arguments: ["gtar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz", "tar.zst", "tar.br", "tar.lz4", "tar.sz", "tar.lrz"])
         func aFixtureIsChanged(_ ending: String) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -374,7 +374,7 @@ extension AllCoreTests {
             let archive = dir.appendingPathComponent("kept.\(format.rawValue)")
             let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             writer.defaults = isolatedDefaults()
-            #expect(await writer.compress([file], to: archive))
+            #expect(await writer.compress([file], to: archive) != nil)
             let before = try Data(contentsOf: archive)
 
             let state = try await window(on: archive)
@@ -385,6 +385,17 @@ extension AllCoreTests {
             await state.save()?.value
             #expect(state.saveError != nil, "saved without the file it was to add")
             #expect(try Data(contentsOf: archive) == before)
+        }
+
+        /// A save that fails says why: libarchive in its own words, which
+        /// name the entry or the limit, a compressor in a sentence that names
+        /// no library. Never "The operation couldn't be completed. (Core.…)".
+        @Test func aFailedSaveSaysWhy() {
+            #expect(LibarchiveError(nil, "Pathname too long").localizedDescription == "Pathname too long")
+            for error in [StreamCodecError.damaged(.other), .locked, .library("zstd could not start")] {
+                #expect(!error.localizedDescription.contains("Core."), "\(error.localizedDescription)")
+                #expect(!error.localizedDescription.contains("zstd"), "\(error.localizedDescription)")
+            }
         }
 
         /// A tarball inside a zip is changed like one on its own: the zip
@@ -439,7 +450,7 @@ extension AllCoreTests {
             let source = dir.appendingPathComponent("source.\(from.rawValue)")
             let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             writer.defaults = isolatedDefaults()
-            #expect(await writer.compress([project], to: source), "\(writer.saveError ?? "")")
+            #expect(await writer.compress([project], to: source) != nil, "\(writer.saveError ?? "")")
 
             let state = try await window(on: source)
             let copy = dir.appendingPathComponent("copy.\(to.rawValue)")
@@ -531,7 +542,7 @@ extension AllCoreTests {
             let archive = mount.appendingPathComponent("on-tiny.\(format.rawValue)")
             let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
             writer.defaults = isolatedDefaults()
-            #expect(await writer.compress([small], to: archive), "\(writer.saveError ?? "")")
+            #expect(await writer.compress([small], to: archive) != nil, "\(writer.saveError ?? "")")
             let before = try Data(contentsOf: archive)
 
             let state = try await window(on: archive)

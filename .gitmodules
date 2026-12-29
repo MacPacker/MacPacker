@@ -32,3 +32,9 @@
 [submodule "Modules/Sources/CLrzip06/vendor/lrzip"]
 	path = Modules/Sources/CLrzip06/vendor/lrzip
 	url = https://github.com/ckolivas/lrzip.git
+[submodule "Modules/Sources/CSnappy/vendor/snappy"]
+	path = Modules/Sources/CSnappy/vendor/snappy
+	url = https://github.com/google/snappy.git
+[submodule "Modules/Sources/CZlib/vendor/zlib"]
+	path = Modules/Sources/CZlib/vendor/zlib
+	url = https://github.com/madler/zlib.git

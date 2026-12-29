@@ -403,6 +403,20 @@
       ]
     },
     {
+      "id": "snappy",
+      "name": "Snappy File",
+      "kind": "compression",
+      "uti": ["com.google.snappy-archive"],
+      "extensions": ["sz"],
+      "mime": [],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "FF 06 00 00 73 4E 61 50 70 59", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "snappy", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "squashfs",
       "name": "SquashFS Disk Image",
       "kind": "image",
@@ -651,6 +665,13 @@
       "uti": ["org.tukaani.tar-lzma-archive"],
       "extensions": ["tlzma", "tar.lzma"],
       "components": ["tar","lzma"]
+    },
+    {
+      "id": "tar.sz",
+      "name": "Snappy Tar Archive",
+      "uti": [],
+      "extensions": ["tar.sz"],
+      "components": ["tar","snappy"]
     },
     {
       "id": "tar.xz",

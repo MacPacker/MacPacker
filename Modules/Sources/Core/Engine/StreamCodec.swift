@@ -2,33 +2,47 @@
 //  StreamCodec.swift
 //  Modules
 //
-//  One compressed stream, from one library: what a .br, .zst, .lz4 or .lz file
-//  is. Each codec is the door to its library — Google's brotli, Meta's zstd,
-//  LZ4's own, the lzip format's own lzlib — and an engine of its own
-//  (`ArchiveStreamEngine`).
+//  One compressed stream, from one library: what a .br, .zst, .lz4, .lz or .sz
+//  file is. Each codec is the door to its library — Google's brotli, Meta's
+//  zstd, LZ4's own, the lzip format's own lzlib, Google's snappy — and an
+//  engine of its own (`ArchiveStreamEngine`).
 //
 
 import CBrotli
 import CLz4
 import CLzlib
+import CSnappy
 import CZstd
 import Foundation
 
 /// Bytes of the input read so far, of how many. Returns `false` to stop.
 typealias StreamProgress = @Sendable (_ done: UInt64, _ total: UInt64) -> Bool
 
-enum StreamCodecError: Error {
+enum StreamCodecError: LocalizedError {
     /// The stream does not decode: cut short, a checksum that fails, or bytes
     /// that make no sense to the library.
     case damaged(ArchiveDamage)
     case cancelled
     /// The stream is encrypted, and MacPacker takes no password for its format.
     case locked
-    /// The library refused, for a reason of its own (memory, a parameter).
+    /// The library refused, for a reason of its own (memory, a parameter),
+    /// which names it: for the log, not for the message.
     case library(String)
     /// The stream is compressed with a method the library was built without,
     /// which it names.
     case unsupportedMethod(String)
+
+    /// What a save that fails with one of these shows: the engines map them to
+    /// messages of their own where they open and extract.
+    var errorDescription: String? {
+        switch self {
+        case .damaged: "The archive is damaged."
+        case .cancelled: "Cancelled."
+        case .locked: "The archive is locked with a password."
+        case .library: "The archive could not be compressed."
+        case .unsupportedMethod(let method): "The archive is compressed with \(method), which MacPacker can't read."
+        }
+    }
 }
 
 /// A compressed file format, one file in it, read and written by one library:
@@ -109,10 +123,13 @@ extension StreamCodec {
 /// The size every codec reads and writes in.
 private let chunkSize = 1 << 16
 
-/// A file read front to back in chunks.
+/// A file read front to back in chunks, or what a pipe brings.
 struct StreamInput {
     private let fd: Int32
+    /// What there is to read; 0 for a pipe, which doesn't say.
     let size: UInt64
+    /// Whether `size` is known: a file's is, a pipe's isn't.
+    let knowsSize: Bool
     private(set) var consumed: UInt64 = 0
 
     init(_ url: URL) throws {
@@ -120,6 +137,15 @@ struct StreamInput {
         guard fd >= 0 else { throw CocoaError.error(.fileReadNoSuchFile, url: url) }
         var status = stat()
         size = fstat(fd, &status) == 0 ? UInt64(max(status.st_size, 0)) : 0
+        knowsSize = true
+    }
+
+    /// The read end of a pipe, read until the writer closes its end. The
+    /// caller closes it.
+    init(pipe fd: Int32) {
+        self.fd = fd
+        size = 0
+        knowsSize = false
     }
 
     /// Fills `buffer` as far as the file goes: fewer bytes than it holds, the
@@ -243,6 +269,7 @@ enum BrotliCodec: StreamCodec {
         // brotli's highest, 11, its command line's default
         let qualities: [UInt32] = [1, 1, 3, 4, 5, 6, 8, 9, 10, 11]
         guard BrotliEncoderSetParameter(state, BROTLI_PARAM_QUALITY, qualities[level]) != 0,
+              BrotliEncoderSetParameter(state, BROTLI_PARAM_LGWIN, window(for: input)) != 0,
               BrotliEncoderSetParameter(state, BROTLI_PARAM_SIZE_HINT, UInt32(min(input.size, 1 << 30))) != 0
         else { throw StreamCodecError.library("brotli refused the settings") }
 
@@ -266,6 +293,19 @@ enum BrotliCodec: StreamCodec {
                 try output.write(outBuffer.prefix(outBuffer.count - availableOut))
             }
         }
+    }
+}
+
+extension BrotliCodec {
+    /// The window brotli's command line compresses with (`DEFAULT_LGWIN` in
+    /// its brotli.c): 16 MiB, or for a file the least that reaches across it.
+    /// The library's own default, 4 MiB, packs a big tar 10 % larger.
+    static func window(for input: StreamInput) -> UInt32 {
+        guard input.knowsSize else { return 24 }
+        var bits: UInt32 = 10
+        // how far back a window of `bits` reaches: BROTLI_MAX_BACKWARD_LIMIT
+        while (UInt64(1) << bits) - 16 < input.size && bits < 24 { bits += 1 }
+        return bits
     }
 }
 
@@ -342,8 +382,12 @@ enum ZstdCodec: StreamCodec {
         for result in [
             ZSTD_CCtx_setParameter(context, ZSTD_c_compressionLevel, levels[level]),
             ZSTD_CCtx_setParameter(context, ZSTD_c_checksumFlag, 1),
+            // a thread per core, as the zstd command line's -T0
+            ZSTD_CCtx_setParameter(context, ZSTD_c_nbWorkers, Int32(ProcessInfo.processInfo.activeProcessorCount)),
             // the size in the frame header, as the zstd command line writes it
-            ZSTD_CCtx_setPledgedSrcSize(context, input.size),
+            // for a file; from a pipe, as `tar | zstd`, there is none
+            // (ZSTD_CONTENTSIZE_UNKNOWN)
+            ZSTD_CCtx_setPledgedSrcSize(context, input.knowsSize ? input.size : UInt64.max),
         ] where ZSTD_isError(result) != 0 {
             throw StreamCodecError.library(String(cString: ZSTD_getErrorName(result)))
         }
@@ -524,7 +568,27 @@ enum LzipCodec: StreamCodec {
         }
     }
 
+    /// Members as plzip cuts them, compressed at once, one per core, as many
+    /// as memory allows: lzlib itself runs on one. A member is twice the
+    /// dictionary, at least 1 MiB; each holds its CRC and its sizes.
     static func encode(_ input: inout StreamInput, into output: StreamOutput, level: Int, progress: StreamProgress) throws {
+        try encode(&input, into: output, level: level, membersPerBatch: nil, progress: progress)
+    }
+
+    /// `membersPerBatch` is for the tests, whose batches must not depend on
+    /// the cores and the memory of the Mac they run on.
+    static func encode(_ source: URL, to destination: URL, level: Int, membersPerBatch: Int) throws {
+        var input = try StreamInput(source)
+        defer { input.close() }
+        let output = try StreamOutput(destination)
+        try encode(&input, into: output, level: level, membersPerBatch: membersPerBatch) { _, _ in true }
+        try output.close()
+    }
+
+    private static func encode(
+        _ input: inout StreamInput, into output: StreamOutput, level: Int, membersPerBatch: Int?,
+        progress: StreamProgress
+    ) throws {
         // lzip's own levels: dictionary size and match length limit, -0 to -9.
         // 7-Zip's Normal (5) is lzip's default, -6.
         let lzipLevel = [1, 1, 2, 3, 4, 6, 6, 7, 8, 9][level]
@@ -532,36 +596,190 @@ enum LzipCodec: StreamCodec {
             (65535, 16), (1 << 20, 5), (3 << 19, 6), (1 << 21, 8), (3 << 20, 12),
             (1 << 22, 20), (1 << 23, 36), (1 << 24, 68), (3 << 23, 132), (1 << 25, 273),
         ]
-        var (dictionary, matchLength) = settings[lzipLevel]
-        // as lzip does: no bigger a dictionary than the file
-        if input.size < UInt64(dictionary) {
-            dictionary = max(Int32(input.size), LZ_min_dictionary_size())
-        }
-        guard let encoder = LZ_compress_open(dictionary, matchLength, UInt64(Int64.max)),
-              LZ_compress_errno(encoder) == LZ_ok else {
-            throw StreamCodecError.library("lzlib could not start")
-        }
-        defer { LZ_compress_close(encoder) }
+        let (dictionary, matchLength) = settings[lzipLevel]
+        let memberSize = max(2 * Int(dictionary), 1 << 20)
+        // lzlib's encoder takes about 11 times its dictionary; with the member
+        // and what it becomes, a quarter of the memory at most
+        let perMember = 11 * Int(dictionary) + 2 * memberSize
+        let members = membersPerBatch ?? max(1, min(ProcessInfo.processInfo.activeProcessorCount,
+                                                    Int(ProcessInfo.processInfo.physicalMemory / 4) / perMember))
+        // each member's worker writes only its own slot: shared, unsafe,
+        // without a race
+        nonisolated(unsafe) let plain = UnsafeMutableRawBufferPointer.allocate(
+            byteCount: members * memberSize, alignment: 16)
+        nonisolated(unsafe) let packed = UnsafeMutableBufferPointer<[UInt8]?>.allocate(capacity: members)
+        packed.initialize(repeating: nil)
+        defer { plain.deallocate(); packed.deinitialize(); packed.deallocate() }
 
-        try withBuffers { inBuffer, outBuffer in
-            var ended = false
+        var first = true
+        while true {
+            let read = try input.read(into: plain)
+            // an empty file is one empty member
+            let count = first ? max(1, (read + memberSize - 1) / memberSize) : (read + memberSize - 1) / memberSize
+            first = false
+            DispatchQueue.concurrentPerform(iterations: count) { i in
+                let length = min(memberSize, read - i * memberSize)
+                packed[i] = member(UnsafeRawBufferPointer(rebasing: plain[i * memberSize ..< i * memberSize + length]),
+                                   dictionary: dictionary, matchLength: matchLength)
+            }
+            for i in 0..<count {
+                guard let bytes = packed[i] else { throw StreamCodecError.library("lzlib failed to compress") }
+                try bytes.withUnsafeBytes { try output.write($0) }
+                packed[i] = nil
+            }
+            guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
+            if read < plain.count { return }
+        }
+    }
+
+    /// One lzip member of `data`, or nil when lzlib fails.
+    private static func member(_ data: UnsafeRawBufferPointer, dictionary: Int32, matchLength: Int32) -> [UInt8]? {
+        // as lzip does: no bigger a dictionary than what it holds
+        let dictionary = max(min(dictionary, Int32(clamping: data.count)), LZ_min_dictionary_size())
+        guard let encoder = LZ_compress_open(dictionary, matchLength, UInt64(Int64.max)),
+              LZ_compress_errno(encoder) == LZ_ok else { return nil }
+        defer { LZ_compress_close(encoder) }
+        var bytes: [UInt8] = []
+        var chunk = [UInt8](repeating: 0, count: 1 << 16)
+        var offset = 0
+        var finished = false
+        while true {
+            let room = min(data.count - offset, Int(LZ_compress_write_size(encoder)))
+            if room > 0 {
+                guard LZ_compress_write(encoder, data.baseAddress!.assumingMemoryBound(to: UInt8.self) + offset,
+                                        Int32(room)) >= 0 else { return nil }
+                offset += room
+            }
+            if offset == data.count && !finished {
+                LZ_compress_finish(encoder)
+                finished = true
+            }
+            let encoded = LZ_compress_read(encoder, &chunk, Int32(chunk.count))
+            guard encoded >= 0 else { return nil }
+            bytes += chunk[..<Int(encoded)]
+            if LZ_compress_finished(encoder) == 1 { return bytes }
+        }
+    }
+}
+
+// MARK: - Snappy
+
+/// Google's snappy, in the framing format snzip, Keka and most tools write as
+/// `.sz`: chunks of at most 64 KiB, each with the CRC-32C of what it holds,
+/// compressed or stored as it is. The format has no end marker and no size:
+/// a stream cut between two chunks reads as whole.
+enum SnappyCodec: StreamCodec {
+    static var version: String {
+        let v = csnappy_version()
+        return "\(v >> 16).\((v >> 8) & 0xFF).\(v & 0xFF)"
+    }
+
+    static let tarAliases: Set<String> = []
+
+    /// The most one chunk holds, unpacked.
+    private static let chunkData = 1 << 16
+
+    /// The CRC-32C of `bytes`, masked as the format stores it.
+    private static func maskedCRC(_ bytes: UnsafeRawBufferPointer) -> UInt32 {
+        let crc = csnappy_crc32c(bytes.baseAddress, bytes.count)
+        return ((crc >> 15) | (crc << 17)) &+ 0xA282_EAD8
+    }
+
+    static func decode(_ input: inout StreamInput, into output: StreamOutput?, progress: StreamProgress) throws {
+        // room for a chunk's data: what 64 KiB compress to at worst
+        try withBuffers(4 + snappy_max_compressed_length(chunkData), chunkData) { inBuffer, outBuffer in
+            var first = true
             while true {
-                let room = min(inBuffer.count, Int(LZ_compress_write_size(encoder)))
-                if room > 0 && !ended {
-                    let read = try input.read(into: UnsafeMutableRawBufferPointer(rebasing: inBuffer[..<room]))
-                    guard LZ_compress_write(encoder, inBuffer.bytes, Int32(read)) >= 0 else {
-                        throw StreamCodecError.library("lzlib failed to compress")
+                let read = try input.read(into: UnsafeMutableRawBufferPointer(rebasing: inBuffer[..<4]))
+                if read == 0 && !first { return }
+                guard read == 4 else { throw StreamCodecError.damaged(.endsEarly) }
+                let type = inBuffer[0]
+                let length = Int(inBuffer[1]) | Int(inBuffer[2]) << 8 | Int(inBuffer[3]) << 16
+                // a snappy stream starts with its identifier
+                guard !first || type == 0xFF else { throw StreamCodecError.damaged(.other) }
+                first = false
+                switch type {
+                case 0x00, 0x01, 0xFF:
+                    guard length <= inBuffer.count, type == 0xFF ? length == 6 : length >= 4 else {
+                        throw StreamCodecError.damaged(.other)
                     }
-                    if read < room {
-                        ended = true
-                        LZ_compress_finish(encoder)
+                    let body = UnsafeMutableRawBufferPointer(rebasing: inBuffer[..<length])
+                    guard try input.read(into: body) == length else { throw StreamCodecError.damaged(.endsEarly) }
+                    // the identifier again: streams put one after another
+                    if type == 0xFF {
+                        guard body.elementsEqual("sNaPpY".utf8) else { throw StreamCodecError.damaged(.other) }
+                        break
                     }
-                    guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
+                    let crc = UInt32(body[0]) | UInt32(body[1]) << 8 | UInt32(body[2]) << 16 | UInt32(body[3]) << 24
+                    let payload = UnsafeRawBufferPointer(rebasing: body[4...])
+                    var data = payload
+                    if type == 0x00 {
+                        // more than 64 KiB in one chunk is as damaged as the rest
+                        var size = outBuffer.count
+                        guard snappy_uncompress(
+                            payload.baseAddress?.assumingMemoryBound(to: CChar.self), payload.count,
+                            outBuffer.baseAddress?.assumingMemoryBound(to: CChar.self), &size) == SNAPPY_OK
+                        else { throw StreamCodecError.damaged(.other) }
+                        data = outBuffer.prefix(size)
+                    } else if payload.count > chunkData {
+                        throw StreamCodecError.damaged(.other)
+                    }
+                    guard maskedCRC(data) == crc else { throw StreamCodecError.damaged(.checksum) }
+                    try output?.write(data)
+                case 0x02...0x7F:
+                    // reserved, not to be skipped: a later format than this one reads
+                    throw StreamCodecError.damaged(.other)
+                default:
+                    // padding, and what may be skipped
+                    var left = length
+                    while left > 0 {
+                        let piece = UnsafeMutableRawBufferPointer(rebasing: inBuffer[..<min(left, inBuffer.count)])
+                        guard try input.read(into: piece) == piece.count else { throw StreamCodecError.damaged(.endsEarly) }
+                        left -= piece.count
+                    }
                 }
-                let encoded = LZ_compress_read(encoder, outBuffer.bytes, Int32(outBuffer.count))
-                guard encoded >= 0 else { throw StreamCodecError.library("lzlib failed to compress") }
-                try output.write(outBuffer.prefix(Int(encoded)))
-                if LZ_compress_finished(encoder) == 1 { return }
+                guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
+            }
+        }
+    }
+
+    /// Chunks of 64 KiB, each compressed unless that saves less than an
+    /// eighth of it, as Go's snappy writes them: stored, it reads faster.
+    static func encode(_ input: inout StreamInput, into output: StreamOutput, level: Int, progress: StreamProgress) throws {
+        // snappy's two levels: 1, its default, and 2, smaller and slower, for
+        // Maximum (7) and Ultra (9)
+        let snappyLevel: Int32 = level >= 7 ? 2 : 1
+        // the stream identifier: a chunk of type 0xFF holding "sNaPpY"
+        let identifier: [UInt8] = [0xFF, 0x06, 0x00, 0x00, 0x73, 0x4E, 0x61, 0x50, 0x70, 0x59]
+        try identifier.withUnsafeBytes { try output.write($0) }
+        // the chunk's header and checksum, 8 bytes, then the data
+        try withBuffers(chunkData, 8 + snappy_max_compressed_length(chunkData)) { inBuffer, outBuffer in
+            while true {
+                let read = try input.read(into: inBuffer)
+                if read > 0 {
+                    let data = inBuffer.prefix(read)
+                    var size = outBuffer.count - 8
+                    guard snappy_compress_with_level(
+                        data.baseAddress?.assumingMemoryBound(to: CChar.self), read, snappyLevel,
+                        (outBuffer.baseAddress! + 8).assumingMemoryBound(to: CChar.self), &size) == SNAPPY_OK
+                    else { throw StreamCodecError.library("snappy failed to compress") }
+                    let stored = size >= read - read / 8
+                    let length = 4 + (stored ? read : size)
+                    let crc = maskedCRC(data)
+                    let header: [UInt8] = [
+                        stored ? 0x01 : 0x00, UInt8(length & 0xFF), UInt8(length >> 8 & 0xFF), UInt8(length >> 16),
+                        UInt8(crc & 0xFF), UInt8(crc >> 8 & 0xFF), UInt8(crc >> 16 & 0xFF), UInt8(crc >> 24),
+                    ]
+                    outBuffer.copyBytes(from: header)
+                    if stored {
+                        try output.write(outBuffer.prefix(8))
+                        try output.write(data)
+                    } else {
+                        try output.write(outBuffer.prefix(8 + size))
+                    }
+                }
+                guard progress(input.consumed, input.size) else { throw StreamCodecError.cancelled }
+                if read < inBuffer.count { break }
             }
         }
     }

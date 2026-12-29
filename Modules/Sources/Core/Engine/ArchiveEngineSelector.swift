@@ -7,7 +7,6 @@
 
 import Foundation
 import Swift7zip
-import XADMaster
 import tb
 
 private let log = tb.Logger(subsystem: "app.MacPacker", category: "engine")
@@ -22,6 +21,7 @@ public enum ArchiveEngineType: String, CaseIterable, Identifiable, Sendable, Cod
     case libarchive = "libarchive"
     case lrzip = "lrzip"
     case lz4 = "LZ4"
+    case snappy = "Snappy"
     
     public var id: Self { self }
 }
@@ -38,6 +38,7 @@ extension ArchiveEngineType {
         case "libarchive": self = .libarchive
         case "lrzip": self = .lrzip
         case "lz4": self = .lz4
+        case "snappy": self = .snappy
         default:     return nil
         }
     }
@@ -54,6 +55,7 @@ extension ArchiveEngineType {
         case .libarchive: "libarchive"
         case .lrzip: "lrzip"
         case .lz4: "lz4"
+        case .snappy: "snappy"
         }
     }
 
@@ -90,6 +92,9 @@ extension ArchiveEngineType {
             LrzipCodec.version
         case .lz4:
             Lz4Codec.version
+        case .snappy:
+            // the one snappy's build writes down: it has no function for it
+            SnappyCodec.version
         }
     }
 }
@@ -107,6 +112,7 @@ extension ArchiveEngineType {
         case .libarchive: ArchiveLibarchiveEngine()
         case .lrzip:    ArchiveStreamEngine<LrzipCodec>()
         case .lz4:      ArchiveStreamEngine<Lz4Codec>()
+        case .snappy:   ArchiveStreamEngine<SnappyCodec>()
         }
     }
 }

@@ -11,13 +11,19 @@
 import CArchive
 import Foundation
 import Swift7zip
+import tb
 
-struct LibarchiveError: Error, CustomStringConvertible {
+private let log = tb.Logger(subsystem: "app.MacPacker", category: "engine")
+
+/// What libarchive said went wrong, in its own words, which name the entry or
+/// the limit and never the library: what a failed save shows.
+struct LibarchiveError: LocalizedError, CustomStringConvertible {
     let message: String
     /// The archive ended before it should have: cut short.
     let truncated: Bool
 
     var description: String { message }
+    var errorDescription: String? { message }
 
     init(_ archive: OpaquePointer?, _ fallback: String) {
         let text = archive.flatMap { archive_error_string($0) }.map { String(cString: $0) } ?? fallback
@@ -65,7 +71,7 @@ enum Libarchive {
         ///   read in; their bytes as they are when nil. A pax record's are UTF-8
         ///   whatever this says.
         init(_ url: URL, tarNames: String? = nil) throws {
-            guard let handle = archive_read_new() else { throw LibarchiveError(nil, "libarchive could not start") }
+            guard let handle = archive_read_new() else { throw LibarchiveError(nil, "Not enough memory") }
             self.handle = handle
             archive_read_support_format_tar(handle)
             archive_read_support_format_iso9660(handle)
@@ -221,7 +227,7 @@ enum Libarchive {
     ) throws -> [UInt32: URL] {
         try inUTF8 {
             let reader = try Reader(url)
-            guard let disk = archive_write_disk_new() else { throw LibarchiveError(nil, "libarchive could not start") }
+            guard let disk = archive_write_disk_new() else { throw LibarchiveError(nil, "Not enough memory") }
             defer { archive_write_free(disk) }
             // Nothing written through a link, nor above `folder`: every path below
             // is relative to it, and no part of it a link to anywhere else. Its own
@@ -306,12 +312,35 @@ enum Libarchive {
     /// `source` is read by libarchive, the engine that numbered its entries.
     /// What is added at a path in `bare` carries no tags, icons or other
     /// extended attributes; everything else keeps its own.
+    /// With `descriptor`, a pipe's write end, the archive goes there, and
+    /// `destination` only names it.
     static func write(
-        _ format: Format, to destination: URL, source: URL?, changes: [ArchiveUpdateItem],
+        _ format: Format, to destination: URL, descriptor: Int32? = nil, source: URL?, changes: [ArchiveUpdateItem],
         bare: Set<String> = [], scratch: URL, progress: StreamProgress
     ) throws {
+        do {
+            try write(format, to: destination, descriptor: descriptor, source: source, changes: changes,
+                      bare: bare, scratch: scratch, joliet: true, progress: progress)
+        } catch let error as LibarchiveError where error.message.hasPrefix("The regulation of Joliet extensions") {
+            // Joliet, the names Windows reads, holds paths of 240 bytes at most:
+            // a deeper folder's iso goes without it. Rock Ridge keeps every
+            // name all the same, and Windows reads the iso's own shorter ones.
+            // ponytail: written twice to find out; scan the paths first if a
+            // second pass ever costs too much
+            log.notice("iso written again without Joliet: a path is too long for it", context: [
+                "file": destination.lastPathComponent
+            ])
+            try write(format, to: destination, descriptor: descriptor, source: source, changes: changes,
+                      bare: bare, scratch: scratch, joliet: false, progress: progress)
+        }
+    }
+
+    private static func write(
+        _ format: Format, to destination: URL, descriptor: Int32?, source: URL?, changes: [ArchiveUpdateItem],
+        bare: Set<String>, scratch: URL, joliet: Bool, progress: StreamProgress
+    ) throws {
         try inUTF8 {
-            guard let archive = archive_write_new() else { throw LibarchiveError(nil, "libarchive could not start") }
+            guard let archive = archive_write_new() else { throw LibarchiveError(nil, "Not enough memory") }
             defer { archive_write_free(archive) }
             switch format {
             case .tar:
@@ -323,11 +352,20 @@ enum Libarchive {
                 // level 3: files over 4 GB; Joliet's long names, 103 characters;
                 // Rock Ridge strict: each mode as it is, not made "useful"
                 let name = String(volume.map { ",=".contains($0) ? "_" : $0 }.prefix(32))
-                guard archive_write_set_options(archive, "iso9660:iso-level=3,iso9660:joliet=long,"
+                guard archive_write_set_options(archive, "iso9660:iso-level=3,"
+                        + (joliet ? "iso9660:joliet=long," : "iso9660:!joliet,")
                         + "iso9660:rockridge=strict,iso9660:volume-id=\(name)") >= ARCHIVE_WARN
                 else { throw LibarchiveError(archive, "The iso could not be set up") }
             }
-            guard archive_write_open_filename(archive, destination.path) == ARCHIVE_OK else {
+            let opened: Int32
+            if let descriptor {
+                // the last block unpadded, as into a file: the same bytes
+                archive_write_set_bytes_in_last_block(archive, 1)
+                opened = archive_write_open_fd(archive, descriptor)
+            } else {
+                opened = archive_write_open_filename(archive, destination.path)
+            }
+            guard opened == ARCHIVE_OK else {
                 throw LibarchiveError(archive, "\(destination.lastPathComponent) could not be created")
             }
 
@@ -411,7 +449,7 @@ enum Libarchive {
         _ item: ArchiveUpdateItem, to archive: OpaquePointer, macMetadata keepsMetadata: Bool, scratch: URL,
         advanced: (UInt64) -> Bool
     ) throws {
-        guard let entry = archive_entry_new() else { throw LibarchiveError(nil, "libarchive could not start") }
+        guard let entry = archive_entry_new() else { throw LibarchiveError(nil, "Not enough memory") }
         defer { archive_entry_free(entry) }
 
         func dated(_ date: Date?) {

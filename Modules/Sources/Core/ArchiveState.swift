@@ -117,6 +117,11 @@ public class ArchiveState: ObservableObject {
     private var openingInPlace: Task<Void, Never>?
     /// What stops the open in place under way, from the status bar's Cancel.
     private var inPlaceCancel: ExtractionCancelFlag?
+    /// What stops the save under way, from the status bar's Cancel.
+    private var saveCancel: ExtractionCancelFlag?
+
+    /// The window closed while it saved: `clean()` once the save is over.
+    private var closesAfterSave = false
 
     /// Number of real items in the archive (files + directories across all
     /// levels), excluding the synthetic `<root>` node that `entries` also holds.
@@ -463,8 +468,16 @@ extension ArchiveState {
     }
     
     /// Closing the window or the Quick Look preview: a load still running
-    /// stops, so it can't bring its files back after they are gone.
+    /// stops, so it can't bring its files back after they are gone. A save
+    /// goes on: the window closed, its changes are written all the same.
     public func clean() {
+        // A save goes on: the window was closed to keep the changes. Emptied
+        // now, the save read an archive with no file and no changes, and wrote
+        // that over the one it had (#228).
+        if isSaving {
+            closesAfterSave = true
+            return
+        }
         cancelCurrentOperation()
         forgetEdits()
         reset()
@@ -503,9 +516,12 @@ extension ArchiveState {
             inPlaceCancel.cancel()
             return
         }
-        // A save can't be stopped halfway, and the archive is open: the reset
-        // below emptied the window while the save went on (#251 G6).
-        if isSaving { return }
+        // A save: stopped, the archive left as it was and the changes still
+        // to save. The reset below would empty the window (#251 G6).
+        if isSaving {
+            saveCancel?.cancel()
+            return
+        }
 
         openTask?.cancel()
 
@@ -958,12 +974,13 @@ extension ArchiveState {
         }
     }
 
-    /// How a save ended.
+    /// How a save ended: written, to the file it names.
     private enum SaveOutcome {
-        case written
+        case written(URL)
         case failed
         case cancelled
     }
+
 
     /// Makes this fresh state a new archive at `destination` holding `items`,
     /// written in one go: Quick Compress and the Finder's compress entries.
@@ -977,15 +994,16 @@ extension ArchiveState {
     ///   progress center like an extraction: the progress window comes up once
     ///   it takes long enough, can cancel it, and stays up to say why it failed;
     ///   and the app asks before it quits in the middle of it.
-    /// - Returns: whether the archive was written. When it was not, `error` says
-    ///   why — unless it was cancelled.
+    /// - Returns: the file written — the first volume, when it was split — or
+    ///   `nil`. Then `error` says why, unless it was cancelled. The archive isn't
+    ///   read again: no window shows it.
     @discardableResult
     public func compress(
         _ items: [URL],
         to destination: URL,
         options: CompressionOptions? = nil,
         showingProgress: Bool = false
-    ) async -> Bool {
+    ) async -> URL? {
         create()
 
         let cancel = ExtractionCancelFlag()
@@ -1003,7 +1021,8 @@ extension ArchiveState {
 
         var outcome = SaveOutcome.failed
         if await add(urls: items, cancel: cancel).value {
-            outcome = await startSave(to: destination, options: options, job: job, cancel: cancel)?.value ?? .failed
+            outcome = await startSave(
+                to: destination, options: options, job: job, cancel: cancel, reopening: false)?.value ?? .failed
         } else if cancel.isCancelled {
             outcome = .cancelled
         }
@@ -1015,7 +1034,8 @@ extension ArchiveState {
             case .failed: progressCenter.finish(job, .failed(error ?? ""))
             }
         }
-        return outcome == .written
+        if case .written(let file) = outcome { return file }
+        return nil
     }
 
     /// Removes the given items (files or folders, including everything below
@@ -1273,7 +1293,9 @@ extension ArchiveState {
         showingProgress: Bool = false
     ) -> Task<Void, Never>? {
         guard showingProgress, let target = destination ?? url else {
-            guard let saving = startSave(to: destination, options: options, job: nil, cancel: nil) else { return nil }
+            // a cancel flag in every case: a window's Save can be cancelled too
+            guard let saving = startSave(
+                to: destination, options: options, job: nil, cancel: ExtractionCancelFlag()) else { return nil }
             return Task { _ = await saving.value }
         }
         let cancel = ExtractionCancelFlag()
@@ -1301,11 +1323,14 @@ extension ArchiveState {
     /// - Parameters:
     ///   - job: the progress center's job the write reports its bytes to, if it has one
     ///   - cancel: set to stop the write; what it had written by then is removed
+    ///   - reopening: whether the archive is read again once written, for the
+    ///     window to show it as the file now is
     private func startSave(
         to destination: URL?,
         options: CompressionOptions?,
         job: UUID?,
-        cancel: ExtractionCancelFlag?
+        cancel: ExtractionCancelFlag,
+        reopening: Bool = true
     ) -> Task<SaveOutcome, Never>? {
         guard !isSaving else {
             log.notice("Ignoring save — a save is already in progress")
@@ -1359,6 +1384,7 @@ extension ArchiveState {
 
         isSaving = true
         isBusy = true
+        saveCancel = cancel
         progress = 0
         updateStatus(.processing)
         updateStatusText(String(localized: "commonSaving", defaultValue: "Saving", bundle: .main))
@@ -1376,64 +1402,23 @@ extension ArchiveState {
             let outcome: SaveOutcome
             do {
                 let items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
+                // stopped before anything is written: nothing to remove
+                if cancel.isCancelled { throw SevenZipError.cancelled }
                 let saved = try await makeSaver(items).save()
                 diff.removeAll()
                 nestedDiffs.removeAll()
                 self.progress = nil
                 log.notice("Archive saved", context: ["target": target.lastPathComponent])
-
-                // The list where it was, found again by name: the reload makes
-                // every entry anew (#251 G7, C2).
-                let shown = selectedItem.flatMap(namesFromTop(of:))
-                let selected = selectedItems.compactMap(namesFromTop(of:))
-                // And the archives inside that were open, outer ones first,
-                // with their passwords: the folder shown, the selection and
-                // the rows open may lie in them.
-                let openInside = entries.values
-                    .filter { $0.type != .root && $0.archiveTypeId != nil && $0.children != nil }
-                    .compactMap { inner in
-                        namesFromTop(of: inner).map { (names: $0, password: inner.url.flatMap { passwords[$0] }) }
-                    }
-                    .sorted { $0.names.count < $1.names.count }
-
-                // reload from disk so entries and indices reflect the file
-                let engines = pinnedEngines
-                let chosenEncoding = chosenNameEncoding
-                let readEncoding = nameEncoding
-                open(url: saved.url)
-                // Known already — reopening must not ask again. Set after open(),
-                // which starts by forgetting every password, and before the first
-                // await, so the load has not asked yet.
-                if let password = saved.password {
-                    passwords[saved.url] = password
+                if reopening && !closesAfterSave {
+                    await reload(after: saved)
+                } else {
+                    // nobody looks at it: written is done
+                    self.isBusy = false
+                    updateStatusText(nil)
+                    updateStatus(.done)
                 }
-                // Likewise the engine: it is still the archive the window opened,
-                // whatever Settings have said since.
-                pinnedEngines = engines
-                chosenNameEncoding = chosenEncoding
-                _ = try? await openTask?.value
-                // Fewer names can tell a different story, while no byte of them
-                // changed: `文档` alone reads as Korean.
-                // ponytail: for this window. Opened anew, that is what it reads as.
-                if let readEncoding, let nameEncoding, nameEncoding != readEncoding {
-                    readNames(as: readEncoding)
-                    _ = try? await openTask?.value
-                }
-                // Opened again without a prompt: one whose password isn't
-                // known stays closed, and the window stays above it.
-                for inner in openInside {
-                    guard let item = entry(atNamesFromTop: inner.names), item.children == nil else { continue }
-                    try? await openInPlace(item: item, askingForPassword: false, cancel: nil, password: inner.password)
-                }
-                if let shown, !shown.isEmpty, let folder = entry(atNamesFromTop: shown), folder.isFolder || folder.children != nil {
-                    selectedItem = folder
-                    loadChildren()
-                }
-                selectedItems = selected.compactMap(entry(atNamesFromTop:))
-                rereadsAfterSave += 1
-                isReloadNeeded = true
                 self.isSaving = false
-                outcome = .written
+                outcome = .written(saved.url)
             } catch SevenZipError.cancelled {
                 // Stopped on request, and nothing half-written is left behind:
                 // not a failure, and what was pending still is.
@@ -1458,11 +1443,72 @@ extension ArchiveState {
                 updateStatus(.done)
                 outcome = .failed
             }
+            if saveCancel === cancel { saveCancel = nil }
             // saved in the editor meanwhile, and left alone until here, written
             // or not: a window that closes after its save would drop it
             _ = await takeBackEdits()?.value
+            if closesAfterSave {
+                closesAfterSave = false
+                clean()
+            }
             return outcome
         }
+    }
+
+    /// Reads the archive just saved again, for the window to show it as the
+    /// file now is: where it was, its selection, and the archives inside
+    /// that were open.
+    private func reload(after saved: ArchiveSaver.Saved) async {
+        // The list where it was, found again by name: the reload makes
+        // every entry anew (#251 G7, C2).
+        let shown = selectedItem.flatMap(namesFromTop(of:))
+        let selected = selectedItems.compactMap(namesFromTop(of:))
+        // And the archives inside that were open, outer ones first,
+        // with their passwords: the folder shown, the selection and
+        // the rows open may lie in them.
+        let openInside = entries.values
+            .filter { $0.type != .root && $0.archiveTypeId != nil && $0.children != nil }
+            .compactMap { inner in
+                namesFromTop(of: inner).map { (names: $0, password: inner.url.flatMap { passwords[$0] }) }
+            }
+            .sorted { $0.names.count < $1.names.count }
+
+        // reload from disk so entries and indices reflect the file
+        let engines = pinnedEngines
+        let chosenEncoding = chosenNameEncoding
+        let readEncoding = nameEncoding
+        open(url: saved.url)
+        // Known already — reopening must not ask again. Set after open(),
+        // which starts by forgetting every password, and before the first
+        // await, so the load has not asked yet.
+        if let password = saved.password {
+            passwords[saved.url] = password
+        }
+        // Likewise the engine: it is still the archive the window opened,
+        // whatever Settings have said since.
+        pinnedEngines = engines
+        chosenNameEncoding = chosenEncoding
+        _ = try? await openTask?.value
+        // Fewer names can tell a different story, while no byte of them
+        // changed: `文档` alone reads as Korean.
+        // ponytail: for this window. Opened anew, that is what it reads as.
+        if let readEncoding, let nameEncoding, nameEncoding != readEncoding {
+            readNames(as: readEncoding)
+            _ = try? await openTask?.value
+        }
+        // Opened again without a prompt: one whose password isn't
+        // known stays closed, and the window stays above it.
+        for inner in openInside {
+            guard let item = entry(atNamesFromTop: inner.names), item.children == nil else { continue }
+            try? await openInPlace(item: item, askingForPassword: false, cancel: nil, password: inner.password)
+        }
+        if let shown, !shown.isEmpty, let folder = entry(atNamesFromTop: shown), folder.isFolder || folder.children != nil {
+            selectedItem = folder
+            loadChildren()
+        }
+        selectedItems = selected.compactMap(entry(atNamesFromTop:))
+        rereadsAfterSave += 1
+        isReloadNeeded = true
     }
     
     //

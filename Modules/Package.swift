@@ -770,6 +770,29 @@ let lzlibSources: [String] = [
     "vendor/lzlib/lzlib.c",
 ]
 
+// zlib, from the zlib submodule: deflate for the gzip writer, a block per core
+// as pigz does. Listed in Sources/CZlib/SOURCES.md too.
+let zlibSources: [String] = [
+    "vendor/zlib/adler32.c",
+    "vendor/zlib/crc32.c",
+    "vendor/zlib/deflate.c",
+    "vendor/zlib/trees.c",
+    "vendor/zlib/zutil.c",
+    "gzip_blocks.c",
+]
+
+// Google's snappy, from the snappy submodule: the Snappy engine, with the
+// CRC-32C its framing format needs and its version. Listed in
+// Sources/CSnappy/SOURCES.md too.
+let snappySources: [String] = [
+    "vendor/snappy/snappy.cc",
+    "vendor/snappy/snappy-c.cc",
+    "vendor/snappy/snappy-sinksource.cc",
+    "vendor/snappy/snappy-stubs-internal.cc",
+    "crc32c.c",
+    "version.cc",
+]
+
 let package = Package(
     name: "Modules",
     defaultLocalization: "en",
@@ -804,6 +827,8 @@ let package = Package(
                 "CBrotli",
                 "CLz4",
                 "CLzlib",
+                "CSnappy",
+                "CZlib",
                 "CZstd",
             ],
             resources: [
@@ -984,6 +1009,34 @@ let package = Package(
             ]
         ),
         .target(
+            name: "CZlib",
+            path: "Sources/CZlib",
+            sources: zlibSources,
+            publicHeadersPath: "include",
+            cSettings: [
+                // zlib's names prefixed: the system's zlib, which libarchive and
+                // XADMaster link, stays theirs
+                .define("Z_PREFIX"),
+                .headerSearchPath("vendor/zlib"),
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        .target(
+            name: "CSnappy",
+            path: "Sources/CSnappy",
+            sources: snappySources,
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ],
+            cxxSettings: [
+                // config.h and snappy-stubs-public.h, which snappy's build writes
+                .headerSearchPath("config"),
+                .define("HAVE_CONFIG_H", to: "1"),
+                .unsafeFlags(["-w", "-fno-modules", "-fno-exceptions", "-fno-rtti"]),
+            ]
+        ),
+        .target(
             name: "CZstd",
             path: "Sources/CZstd",
             sources: zstdSources,
@@ -993,6 +1046,8 @@ let package = Package(
                 // module built from the public header would ignore: -fno-modules.
                 // no x86-64 assembly: one decoder path, in C, for both slices
                 .define("ZSTD_DISABLE_ASM"),
+                // compression on every core (ZSTD_c_nbWorkers)
+                .define("ZSTD_MULTITHREAD"),
                 .headerSearchPath("vendor/zstd/lib"),
                 .headerSearchPath("vendor/zstd/lib/common"),
                 .unsafeFlags(["-w", "-fno-modules"]),
@@ -1047,6 +1102,10 @@ let package = Package(
                 "Core",
                 "ArchiveUI",
                 "FinderMenu",
+                // the CRC-32C, checked on its own
+                "CSnappy",
+                // zstd's worker threads, checked on their own
+                "CZstd",
                 .product(name: "tb", package: "TailBeatKit")
             ],
             resources: [

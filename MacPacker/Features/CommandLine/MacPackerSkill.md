@@ -69,9 +69,9 @@ fit fails on its own and the others still go through.
 `--for-windows` (zip without Mac-specific data), `--exclude-mac-data`,
 `--each` (one archive per input, with `-o <folder>`), `--contents` (a folder's
 contents without the folder itself). MacPacker writes zip, 7z, tar, the tarballs
-tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lz4 and tar.lrz, wim, iso and
-dmg, and adds to and removes from all of them but dmg; only zip and 7z take a
-password or volumes. Adding to
+tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lz4, tar.sz and tar.lrz, wim,
+iso and dmg, and adds to and removes from all of them but dmg; only zip and 7z
+take a password or volumes. Adding to
 an existing archive keeps its format and applies the options to what is added;
 an encrypted archive needs its password for that too.
 

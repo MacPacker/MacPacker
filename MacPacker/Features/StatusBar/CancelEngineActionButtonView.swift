@@ -24,6 +24,8 @@ struct CancelEngineActionButtonView: View {
                 }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(.commonCancel))
+        .accessibilityIdentifier("statusBar.cancel")
         .padding(.leading, 8)
         .padding(.trailing, 4)
     }
