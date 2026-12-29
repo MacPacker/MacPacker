@@ -124,6 +124,8 @@ enum Libarchive {
         let size: Int64
         let modified: Date?
         let mode: UInt16
+        /// For a hard link, the path it names, as the archive stores it.
+        let hardlink: Data?
     }
 
     static func entry(_ e: OpaquePointer, index: UInt32) -> Entry {
@@ -138,7 +140,35 @@ enum Libarchive {
                 ? Date(timeIntervalSince1970: TimeInterval(archive_entry_mtime(e))
                        + TimeInterval(archive_entry_mtime_nsec(e)) / 1e9)
                 : nil,
-            mode: UInt16(archive_entry_perm(e)))
+            mode: UInt16(archive_entry_perm(e)),
+            hardlink: (archive_entry_hardlink(e) ?? archive_entry_hardlink_utf8(e)).map { Data(bytes: $0, count: strlen($0)) })
+    }
+
+    /// For each hard link, by number, the entry that holds its data: the one
+    /// it names — the latest before it with that path — or, when that is a
+    /// link too, what that one links to.
+    static func linkRoots(_ entries: [Entry]) -> [UInt32: UInt32] {
+        var latest: [Data: UInt32] = [:]
+        var roots: [UInt32: UInt32] = [:]
+        for entry in entries {
+            if let link = entry.hardlink, let target = latest[link] {
+                roots[entry.index] = roots[target] ?? target
+            }
+            latest[entry.bytes] = entry.index
+        }
+        return roots
+    }
+
+    /// For each entry left out whose data a hard link that `keeps` needs: the
+    /// first such link. It takes the data, under its own name, where the entry
+    /// was; the other links name it.
+    static func heirs(roots: [UInt32: UInt32], keeps: (UInt32) -> Bool) -> [UInt32: UInt32] {
+        var heirs: [UInt32: UInt32] = [:]
+        for (link, root) in roots.sorted(by: { $0.key < $1.key })
+        where keeps(link) && !keeps(root) && heirs[root] == nil {
+            heirs[root] = link
+        }
+        return heirs
     }
 
     /// The bytes of an entry's path, as the archive stores them: libarchive
@@ -241,16 +271,25 @@ enum Libarchive {
                 return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
             } ?? folder
             var written: [UInt32: URL] = [:]
+            // a hard link picked without the file it names: the first one gets
+            // that file's data, under its own name, and the others link to it
+            let entries = indices == nil ? [] : try list(url)
+            let heirs = indices.map { picked in Self.heirs(roots: linkRoots(entries), keeps: picked.contains) } ?? [:]
+            let taken = Set(heirs.values)
             // where each entry went, by the path it is stored under: what a hard
             // link names, an entry before it
             var listedByStored: [String: String] = [:]
             var index: UInt32 = 0
             while let e = try reader.next() {
                 defer { index += 1 }
+                let heir = heirs[index]
+                // the entry this one comes out as: itself, or the link it is the data of
+                let named = heir ?? index
                 let stored = listedPath(entry(e, index: index).path)
-                let listed = listedPath(paths[index] ?? stored)
+                let listed = listedPath(paths[named] ?? heir.map { entries[Int($0)].path } ?? stored)
                 listedByStored[stored] = listed
-                guard indices?.contains(index) ?? true, !listed.isEmpty else { continue }
+                guard indices?.contains(index) ?? true || heir != nil, !taken.contains(index), !listed.isEmpty
+                else { continue }
                 let target = root.appendingPathComponent(listed)
                 archive_entry_copy_pathname(e, target.path)
                 if let link = archive_entry_hardlink(e) {
@@ -275,7 +314,7 @@ enum Libarchive {
                     throw LibarchiveError(disk, "\(listed) could not be extracted")
                 }
                 // under the folder as the caller named it
-                written[index] = folder.appendingPathComponent(listed)
+                written[named] = folder.appendingPathComponent(listed)
                 guard progress(reader.consumed, reader.size) else { throw StreamCodecError.cancelled }
             }
             // the dates and modes of folders, which writing into them changed
@@ -389,22 +428,38 @@ enum Libarchive {
             var addedDone: UInt64 = 0
             func report() -> Bool { progress((reader?.consumed ?? 0) + addedDone, total) }
 
-            if let reader {
-                // a hard link follows what it links to, when that moves
-                var movedPaths: [String: String] = [:]
+            if let reader, let source {
+                // A hard link names the entry that holds its data, which may
+                // move, or go: then the first link kept takes the data, under
+                // its own name, and the others name it. Nothing moved or gone,
+                // each still names what it did.
+                let entries = removed.isEmpty && moved.isEmpty ? [] : try list(source)
+                let roots = linkRoots(entries)
+                let heirs = heirs(roots: roots, keeps: { !removed.contains($0) })
+                let taken = Set(heirs.values)
+                // the path each entry written has now, by number
+                var written: [UInt32: Data] = [:]
                 var index: UInt32 = 0
                 while let e = try reader.next() {
                     defer { index += 1 }
-                    if removed.contains(index) { continue }
-                    if let path = moved[index] {
-                        let old = archive_entry_pathname(e).map { String(cString: $0) } ?? ""
+                    let heir = heirs[index]
+                    guard !taken.contains(index), !removed.contains(index) || heir != nil else { continue }
+                    // the entry this one is written as: itself, or the link it is the data of
+                    let named = heir ?? index
+                    if let path = moved[named] {
                         let isDirectory = archive_entry_filetype(e) == S_IFDIR
-                        movedPaths[old] = path
                         archive_entry_copy_pathname(e, isDirectory && !path.hasSuffix("/") ? path + "/" : path)
+                    } else if let heir {
+                        (entries[Int(heir)].bytes + [0]).withUnsafeBytes {
+                            archive_entry_copy_pathname(e, $0.baseAddress!.assumingMemoryBound(to: CChar.self))
+                        }
                     }
-                    if let link = archive_entry_hardlink(e).map({ String(cString: $0) }), let to = movedPaths[link] {
-                        archive_entry_copy_hardlink(e, to)
+                    if let root = roots[index], let to = written[root] {
+                        (to + [0]).withUnsafeBytes {
+                            archive_entry_copy_hardlink(e, $0.baseAddress!.assumingMemoryBound(to: CChar.self))
+                        }
                     }
+                    written[index] = pathBytes(e)
                     // written out whole: a sparse file comes back with its holes filled
                     archive_entry_sparse_clear(e)
                     try writeHeader(archive, e)

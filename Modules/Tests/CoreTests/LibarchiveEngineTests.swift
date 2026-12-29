@@ -46,7 +46,8 @@ private func paths(in state: ArchiveState) -> [String] {
 private func extract(_ items: [ArchiveItem], from state: ArchiveState, to folder: URL) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     await withCheckedContinuation { continuation in
-        state.onStatusChange = { if $0 == .done { continuation.resume() } }
+        // once: the window says done again after a later save
+        state.onStatusChange = { if $0 == .done { state.onStatusChange = nil; continuation.resume() } }
         state.extract(items: items, to: folder, smart: false)
     }
     #expect(state.error == nil, "\(state.error ?? "")")
@@ -95,6 +96,20 @@ private func makeRichProject(in dir: URL) throws -> URL {
     try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: project.appendingPathComponent("private").path)
     try run("/usr/bin/xattr", ["-w", "com.example.tag", "kept", project.appendingPathComponent("readme.txt").path])
     return project
+}
+
+/// A tar macOS's tar wrote of `a.txt` and two hard links to it, `b.txt` and
+/// `c.txt`: `a.txt` holds the data, each link only names it.
+private func hardLinkedTar(in dir: URL) throws -> URL {
+    let source = dir.appendingPathComponent("files")
+    try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+    try "a\n".write(to: source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+    for name in ["b.txt", "c.txt"] {
+        try FileManager.default.linkItem(at: source.appendingPathComponent("a.txt"), to: source.appendingPathComponent(name))
+    }
+    let tar = dir.appendingPathComponent("linked.tar")
+    try run("/usr/bin/tar", ["-cf", tar.path, "-C", source.path, "a.txt", "b.txt", "c.txt"])
+    return tar
 }
 
 /// What a change to a rich project must leave as it was, read from `root`,
@@ -339,6 +354,71 @@ extension AllCoreTests {
             #expect(try String(contentsOf: out.appendingPathComponent("c.txt"), encoding: .utf8) == "a\n")
             #expect(!FileManager.default.fileExists(atPath: out.appendingPathComponent("a.txt").path))
             #expect(try inode(out.appendingPathComponent("b.txt")) == inode(out.appendingPathComponent("c.txt")))
+        }
+
+        /// A file removed takes nothing from the hard links to it: the first
+        /// takes its data, and the other still links to that one.
+        @Test func aRemovedFileLeavesItsHardLinksTheirData() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let tar = try hardLinkedTar(in: dir)
+            let a = try #require(try Libarchive.list(tar).first { $0.path == "a.txt" })
+
+            let changed = dir.appendingPathComponent("out.tar")
+            try Libarchive.write(.tar, to: changed, source: tar, changes: [.remove(sourceIndex: a.index)],
+                                 scratch: dir, progress: { _, _ in true })
+            let out = dir.appendingPathComponent("out")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", changed.path])
+            #expect(!FileManager.default.fileExists(atPath: out.appendingPathComponent("a.txt").path))
+            #expect(try String(contentsOf: out.appendingPathComponent("b.txt"), encoding: .utf8) == "a\n")
+            #expect(try String(contentsOf: out.appendingPathComponent("c.txt"), encoding: .utf8) == "a\n")
+            #expect(try inode(out.appendingPathComponent("b.txt")) == inode(out.appendingPathComponent("c.txt")))
+        }
+
+        /// A file replaced — removed, and added again at the end — leaves the
+        /// hard links to it what they held, as replacing a file on a disk does.
+        @Test func aReplacedFileLeavesItsHardLinksTheOldData() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let tar = try hardLinkedTar(in: dir)
+            let a = try #require(try Libarchive.list(tar).first { $0.path == "a.txt" })
+            let newer = dir.appendingPathComponent("newer.txt")
+            try "new\n".write(to: newer, atomically: true, encoding: .utf8)
+
+            let changed = dir.appendingPathComponent("out.tar")
+            try Libarchive.write(.tar, to: changed, source: tar, changes: [
+                .remove(sourceIndex: a.index),
+                .addFile(archivePath: "a.txt", diskPath: newer, modificationDate: nil, posixPermissions: nil)
+            ], scratch: dir, progress: { _, _ in true })
+            let out = dir.appendingPathComponent("out")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            try run("/usr/bin/tar", ["-x", "-C", out.path, "-f", changed.path])
+            #expect(try String(contentsOf: out.appendingPathComponent("a.txt"), encoding: .utf8) == "new\n")
+            #expect(try String(contentsOf: out.appendingPathComponent("b.txt"), encoding: .utf8) == "a\n")
+            #expect(try String(contentsOf: out.appendingPathComponent("c.txt"), encoding: .utf8) == "a\n")
+            #expect(try inode(out.appendingPathComponent("b.txt")) == inode(out.appendingPathComponent("c.txt")))
+        }
+
+        /// A hard link dragged out on its own comes out with its data, not as
+        /// nothing; and a Save As without the file it links to keeps it too.
+        @Test func aHardLinkWithoutTheFileItLinksToKeepsItsData() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let tar = try hardLinkedTar(in: dir)
+
+            let state = try await window(on: tar)
+            let out = dir.appendingPathComponent("dragged")
+            try await extract([try entry("b.txt", in: state)], from: state, to: out)
+            #expect(try files(in: out) == ["b.txt": Data("a\n".utf8)])
+
+            state.remove(items: [try entry("a.txt", in: state)])
+            let zip = dir.appendingPathComponent("copy.zip")
+            await state.save(to: zip, options: .init(format: .zip))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            let copied = dir.appendingPathComponent("copied")
+            try sevenZip(sevenZipTool(), ["x", "-y", "-o\(copied.path)", zip.path])
+            #expect(try files(in: copied) == ["b.txt": Data("a\n".utf8), "c.txt": Data("a\n".utf8)])
         }
 
         /// Stopped partway — Quick Compress and the Finder's entries can be —
