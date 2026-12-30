@@ -2304,6 +2304,138 @@
         }
       }
     },
+    "archiveConflictApplyToAll": {
+      "comment": "Checkbox of the question when extracted items have the names of ones already in the chosen folder: the button pressed next answers it for all the remaining items too. Use Finder's words for it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply to All"
+          }
+        }
+      }
+    },
+    "archiveConflictFolder": {
+      "comment": "Question when an extracted item has the name of one that is already in the chosen folder, with the buttons Merge, Replace and Stop. Use the words macOS uses in Finder for the same question about copying (FinderKit, PE103), with “extracting” for “copying”. The placeholder is the item's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A folder named “%@” already exists in this location. Do you want to merge or replace it with the one you’re extracting?"
+          }
+        }
+      }
+    },
+    "archiveConflictFolderNewer": {
+      "comment": "Question when an extracted item has the name of one that is already in the chosen folder, with the buttons Merge, Replace and Stop. Use the words macOS uses in Finder for the same question about copying (FinderKit, PE101), with “extracting” for “copying”. The placeholder is the item's name. Here the folder that is there is newer than the extracted one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A newer folder named “%@” already exists in this location. Do you want to merge or replace it with the older one you’re extracting?"
+          }
+        }
+      }
+    },
+    "archiveConflictFolderOlder": {
+      "comment": "Question when an extracted item has the name of one that is already in the chosen folder, with the buttons Merge, Replace and Stop. Use the words macOS uses in Finder for the same question about copying (FinderKit, PE105), with “extracting” for “copying”. The placeholder is the item's name. Here the folder that is there is older than the extracted one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An older folder named “%@” already exists in this location. Do you want to merge or replace it with the newer one you’re extracting?"
+          }
+        }
+      }
+    },
+    "archiveConflictItem": {
+      "comment": "Question when an extracted item has the name of one that is already in the chosen folder, with the buttons Replace, Stop and Keep Both. Use the words macOS uses in Finder for the same question about copying (FinderKit, PE1.3), with “extracting” for “copying”. The placeholder is the item's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An item named “%@” already exists in this location. Do you want to replace it with the one you’re extracting?"
+          }
+        }
+      }
+    },
+    "archiveConflictItemNewer": {
+      "comment": "Question when an extracted item has the name of one that is already in the chosen folder, with the buttons Replace, Stop and Keep Both. Use the words macOS uses in Finder for the same question about copying (FinderKit, PE61.2), with “extracting” for “copying”. The placeholder is the item's name. Here the item that is there is newer than the extracted one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A newer item named “%@” already exists in this location. Do you want to replace it with the older one you’re extracting?"
+          }
+        }
+      }
+    },
+    "archiveConflictItemOlder": {
+      "comment": "Question when an extracted item has the name of one that is already in the chosen folder, with the buttons Replace, Stop and Keep Both. Use the words macOS uses in Finder for the same question about copying (FinderKit, PE63.2), with “extracting” for “copying”. The placeholder is the item's name. Here the item that is there is older than the extracted one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An older item named “%@” already exists in this location. Do you want to replace it with the newer one you’re extracting?"
+          }
+        }
+      }
+    },
+    "archiveConflictKeepBoth": {
+      "comment": "Button of the question when an extracted item has the name of one that is already in the chosen folder: the extracted item goes beside the one there, with a number in its name. Use the word Finder has on its button for the same question about copying.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Both"
+          }
+        }
+      }
+    },
+    "archiveConflictMerge": {
+      "comment": "Button of the question when an extracted item has the name of one that is already in the chosen folder: the items of the extracted folder go into the folder that is there. Use the word Finder has on its button for the same question about copying.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge"
+          }
+        }
+      }
+    },
+    "archiveConflictReplace": {
+      "comment": "Button of the question when an extracted item has the name of one that is already in the chosen folder: the extracted item takes the place of the one there, which goes to the Trash. Use the word Finder has on its button for the same question about copying.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        }
+      }
+    },
+    "archiveConflictStop": {
+      "comment": "Button of the question when an extracted item has the name of one that is already in the chosen folder: nothing is extracted at all. Use the word Finder has on its button for the same question about copying.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
     "archiveContentViewerAddHint": {
       "extractionState": "manual",
       "localizations": {

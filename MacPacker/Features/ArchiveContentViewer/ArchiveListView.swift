@@ -37,6 +37,7 @@ struct ArchiveListView: NSViewControllerRepresentable {
             .posixPermissions: String(localized: .columnPermissions),
         ]
         context.coordinator.state = state
+        context.coordinator.list = controller
         controller.contextMenu = context.coordinator.menu
         controller.state = state
         controller.onFileDrag = fileDragOverWindow
@@ -57,6 +58,7 @@ struct ArchiveListView: NSViewControllerRepresentable {
     @MainActor
     final class ContextMenu: NSObject, NSMenuDelegate {
         weak var state: ArchiveState?
+        weak var list: NSViewController?
 
         lazy var menu: NSMenu = {
             let menu = NSMenu()
@@ -151,7 +153,10 @@ struct ArchiveListView: NSViewControllerRepresentable {
             guard let state else { return }
             let items = state.selectedItems
             guard !items.isEmpty else { return }
-            NSOpenPanel.chooseExtractionFolder { state.extract(items: items, to: $0, smart: Keys.smartExtractionEnabled()) }
+            let window = list?.view.window
+            NSOpenPanel.chooseExtractionFolder { folder in
+                Task { await state.extractAsking(items, to: folder, in: window) }
+            }
         }
 
         @objc private func deleteSelection(_ sender: Any?) {

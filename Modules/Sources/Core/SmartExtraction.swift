@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import UniformTypeIdentifiers
 
 /// Bandizip-style smart extraction: decide whether extracting an archive into
 /// `destination` should go through a container folder named after the archive.
@@ -39,12 +40,13 @@ public enum SmartExtraction {
 
     /// `name` while nothing in `directory` has it, otherwise the first free one
     /// of `name 2`, `name 3`, …: how Archive Utility names a second copy. A
-    /// file's extension stays last (`notes 2.txt`, `archive 2.tar.gz`); a
+    /// file's extension stays last (`notes 2.txt`, `archive 2.tar.gz`), and so
+    /// does a package's, which is no app without it (`Itsycal 2.app`); any other
     /// folder's name is never split at a dot.
     ///
     /// Extraction never takes a name that is taken: what is already in the
-    /// destination stays as it was. Only the tool's -y replaces it, and
-    /// `folderName` is the folder for that.
+    /// destination stays as it was. Only the tool's -y replaces it, for which
+    /// `folderName` is the folder, and the user's answer to a `NameConflict`.
     public static func freeName(_ name: String, in directory: URL, isDirectory: Bool) -> String {
         // lstat, so that a broken symlink counts as taken too
         let isTaken = { (candidate: String) in
@@ -58,7 +60,7 @@ public enum SmartExtraction {
             ext = "\((base as NSString).pathExtension).\(ext)"
             base = (base as NSString).deletingPathExtension
         }
-        let keepsExtension = !isDirectory && !base.isEmpty && !ext.isEmpty
+        let keepsExtension = (!isDirectory || isPackage(name)) && !base.isEmpty && !ext.isEmpty
         let candidate = { (counter: Int) in
             keepsExtension ? "\(base) \(counter).\(ext)" : "\(name) \(counter)"
         }
@@ -67,6 +69,13 @@ public enum SmartExtraction {
             counter += 1
         }
         return candidate(counter)
+    }
+
+    /// Whether Finder shows a folder of that name as one item, an app say:
+    /// told by its extension, so also of one still in the archive.
+    static func isPackage(_ name: String) -> Bool {
+        UTType(filenameExtension: (name as NSString).pathExtension, conformingTo: .directory)?
+            .conforms(to: .package) == true
     }
 
     /// The folder `name` in `directory`, as extraction makes it: `name` itself
