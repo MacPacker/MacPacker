@@ -14,7 +14,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Analysis"
+            "value": "Anàlisi de l’arxiu comprimit"
           }
         },
         "cs": {
@@ -32,7 +32,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Analysis"
+            "value": "Ανάλυση συμπιεσμένου αρχείου"
           }
         },
         "en": {
@@ -92,7 +92,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Analysis"
+            "value": "Arkivanalyse"
           }
         },
         "pl": {
@@ -176,7 +176,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "A compression is still in progress"
+            "value": "Η συμπίεση βρίσκεται ακόμη σε εξέλιξη"
           }
         },
         "en": {
@@ -590,7 +590,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si surts ara, s'aturarà la compressió."
+            "value": "Si surts, la compressió s’aturarà."
           }
         },
         "cs": {
@@ -608,7 +608,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitting stops the compression."
+            "value": "Αν τερματίσετε την εφαρμογή, η συμπίεση θα διακοπεί."
           }
         },
         "en": {
@@ -734,7 +734,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si surts ara, s'aturarà l'extracció i poden quedar fitxers incomplets a la destinació."
+            "value": "Si surts ara, l’extracció s’aturarà i poden quedar arxius incomplets a la destinació."
           }
         },
         "cs": {
@@ -877,7 +877,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suprimeix els elements seleccionats de l'arxiu"
+            "value": "Elimina els ítems seleccionats de l’arxiu comprimit"
           }
         },
         "cs": {
@@ -1021,7 +1021,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit with %@"
+            "value": "Edita amb %@"
           }
         },
         "cs": {
@@ -1039,7 +1039,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit with %@"
+            "value": "Επεξεργασία με το %@"
           }
         },
         "en": {
@@ -1099,7 +1099,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit with %@"
+            "value": "Rediger med %@"
           }
         },
         "pl": {
@@ -1597,7 +1597,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obrir amb el %@"
+            "value": "Obre amb %@"
           }
         },
         "cs": {
@@ -1885,7 +1885,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixa anar els fitxers aquí per comprimir-los"
+            "value": "Deixa anar els arxius aquí per comprimir-los"
           }
         },
         "cs": {
@@ -2316,7 +2316,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afegeix fitxers o carpetes a l'arxiu"
+            "value": "Afegeix-hi arxius o carpetes"
           }
         },
         "cs": {
@@ -2460,7 +2460,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informació de l'arxiu"
+            "value": "Informació de l’arxiu comprimit"
           }
         },
         "cs": {
@@ -2748,7 +2748,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canvia la contrasenya a Opcions…"
+            "value": "Canvia la contrasenya a “Opcions”…"
           }
         },
         "cs": {
@@ -2826,7 +2826,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Endre passordet under Alternativer…"
+            "value": "Endre passordet under Alternativer …"
           }
         },
         "pl": {
@@ -2892,7 +2892,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una contrasenya de zip només pot contenir lletres de la A a la Z, dígits, espais i símbols habituals. El format 7z admet qualsevol contrasenya."
+            "value": "La contrasenya d’un ZIP només pot contenir lletres de la A a la Z, xifres, espais i símbols habituals. El format 7z admet qualsevol contrasenya."
           }
         },
         "cs": {
@@ -3036,7 +3036,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crea un arxiu nou"
+            "value": "Crea un arxiu comprimit nou"
           }
         },
         "cs": {
@@ -3180,7 +3180,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ can’t be changed"
+            "value": "No es pot modificar “%@”"
           }
         },
         "cs": {
@@ -3198,7 +3198,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ can’t be changed"
+            "value": "Δεν είναι δυνατή η τροποποίηση του «%@»"
           }
         },
         "en": {
@@ -3258,7 +3258,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ can’t be changed"
+            "value": "%@ kan ikke endres"
           }
         },
         "pl": {
@@ -3324,7 +3324,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ needs its password. Drop to enter it."
+            "value": "Cal la contrasenya de “%@”. Deixa anar l’arxiu per introduir-la."
           }
         },
         "cs": {
@@ -3342,7 +3342,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ needs its password. Drop to enter it."
+            "value": "Το «%@» απαιτεί κωδικό. Αποθέστε το αρχείο για να τον εισαγάγετε."
           }
         },
         "en": {
@@ -3402,7 +3402,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ needs its password. Drop to enter it."
+            "value": "%@ trenger passordet sitt. Slipp for å skrive det inn."
           }
         },
         "pl": {
@@ -3468,7 +3468,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tria on vols extreure els arxius"
+            "value": "Tria on vols extreure el contingut"
           }
         },
         "cs": {
@@ -3756,7 +3756,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filename Encoding"
+            "value": "Codificació dels noms d’arxiu"
           }
         },
         "cs": {
@@ -3774,7 +3774,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filename Encoding"
+            "value": "Κωδικοποίηση ονομάτων αρχείων"
           }
         },
         "en": {
@@ -3900,7 +3900,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detect Automatically"
+            "value": "Detecta-la automàticament"
           }
         },
         "cs": {
@@ -3918,7 +3918,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detect Automatically"
+            "value": "Αυτόματη ανίχνευση"
           }
         },
         "en": {
@@ -4044,7 +4044,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amb AES-256, una contrasenya de zip pot tenir com a màxim %lld caràcters."
+            "value": "Amb AES-256, la contrasenya d’un ZIP pot tenir %lld caràcters com a màxim."
           }
         },
         "cs": {
@@ -4188,7 +4188,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+            "value": "La Utilitat de Compressió i l’Explorador de Windows no poden obrir arxius 7z xifrats."
           }
         },
         "cs": {
@@ -4206,7 +4206,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+            "value": "Το Βοήθημα αρχειοθέτησης και η Εξερεύνηση των Windows δεν μπορούν να ανοίξουν κρυπτογραφημένα αρχεία 7z."
           }
         },
         "en": {
@@ -4266,7 +4266,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archive Utility and Windows Explorer can’t open encrypted 7z archives."
+            "value": "Arkivverktøyet og Windows Utforsker kan ikke åpne krypterte 7z-arkiver."
           }
         },
         "pl": {
@@ -4332,7 +4332,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "El xifratge ZipCrypto és fàcil de trencar. Tria'l només per a eines que no puguin obrir arxius amb AES-256."
+            "value": "El xifratge ZipCrypto és fàcil de trencar. Tria’l només per a eines que no puguin obrir arxius amb AES-256."
           }
         },
         "cs": {
@@ -4476,7 +4476,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "l'arxiu"
+            "value": "Arxiu comprimit nou"
           }
         },
         "cs": {
@@ -5052,7 +5052,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Xifra els noms dels fitxers"
+            "value": "Xifra els noms dels arxius"
           }
         },
         "cs": {
@@ -5196,7 +5196,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Els noms dels fitxers es poden llegir en un arxiu zip. El format 7z també permet xifrar-los."
+            "value": "En un ZIP, els noms dels arxius sempre es poden llegir. En un 7z, també els pots xifrar."
           }
         },
         "cs": {
@@ -5484,7 +5484,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave out Mac-specific data"
+            "value": "Exclou les dades específiques del Mac"
           }
         },
         "cs": {
@@ -5502,7 +5502,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave out Mac-specific data"
+            "value": "Παράλειψη δεδομένων που αφορούν μόνο το Mac"
           }
         },
         "en": {
@@ -5562,7 +5562,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave out Mac-specific data"
+            "value": "Utelat Mac-spesifikke data"
           }
         },
         "pl": {
@@ -6660,7 +6660,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Custom icons"
+            "value": "Icones personalitzades"
           }
         },
         "cs": {
@@ -6678,7 +6678,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Custom icons"
+            "value": "Προσαρμοσμένα εικονίδια"
           }
         },
         "en": {
@@ -6738,7 +6738,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Custom icons"
+            "value": "Tilpassede ikoner"
           }
         },
         "pl": {
@@ -6804,7 +6804,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download addresses"
+            "value": "Adreces de descàrrega"
           }
         },
         "cs": {
@@ -6822,7 +6822,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download addresses"
+            "value": "Διευθύνσεις λήψης"
           }
         },
         "en": {
@@ -6882,7 +6882,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download addresses"
+            "value": "Last ned adresser"
           }
         },
         "pl": {
@@ -6948,7 +6948,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": ".DS_Store files"
+            "value": "Arxius .DS_Store"
           }
         },
         "cs": {
@@ -6966,7 +6966,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": ".DS_Store files"
+            "value": "Αρχεία .DS_Store"
           }
         },
         "en": {
@@ -7026,7 +7026,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": ".DS_Store files"
+            "value": ".DS_Store-filer"
           }
         },
         "pl": {
@@ -7092,7 +7092,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resource forks and other extended attributes"
+            "value": "Branques de recursos i altres atributs estesos"
           }
         },
         "cs": {
@@ -7110,7 +7110,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resource forks and other extended attributes"
+            "value": "Κλάδοι πόρων και άλλα εκτεταμένα χαρακτηριστικά"
           }
         },
         "en": {
@@ -7170,7 +7170,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resource forks and other extended attributes"
+            "value": "Ressursgaffler og andre utvidede attributter"
           }
         },
         "pl": {
@@ -7236,7 +7236,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder tags"
+            "value": "Etiquetes del Finder"
           }
         },
         "cs": {
@@ -7254,7 +7254,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder tags"
+            "value": "Ετικέτες του Finder"
           }
         },
         "en": {
@@ -7314,7 +7314,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder tags"
+            "value": "Finder-tagger"
           }
         },
         "pl": {
@@ -7380,7 +7380,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hidden flags"
+            "value": "Marques que oculten els arxius"
           }
         },
         "cs": {
@@ -7398,7 +7398,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hidden flags"
+            "value": "Ενδείξεις απόκρυψης αρχείων"
           }
         },
         "en": {
@@ -7458,7 +7458,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hidden flags"
+            "value": "Skjulte flagg"
           }
         },
         "pl": {
@@ -7524,7 +7524,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "What is left out"
+            "value": "Què s’exclou"
           }
         },
         "cs": {
@@ -7542,7 +7542,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "What is left out"
+            "value": "Τι παραλείπεται"
           }
         },
         "en": {
@@ -7602,7 +7602,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "What is left out"
+            "value": "Det som er utelatt"
           }
         },
         "pl": {
@@ -7668,7 +7668,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "._ files and __MACOSX folders"
+            "value": "Arxius ._ i carpetes __MACOSX"
           }
         },
         "cs": {
@@ -7686,7 +7686,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "._ files and __MACOSX folders"
+            "value": "Αρχεία ._ και φάκελοι __MACOSX"
           }
         },
         "en": {
@@ -7746,7 +7746,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "._ files and __MACOSX folders"
+            "value": "._-filer og __MACOSX-mapper"
           }
         },
         "pl": {
@@ -8676,7 +8676,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vols desar els canvis que has fet a «%@»?"
+            "value": "Vols desar els canvis fets a “%@”?"
           }
         },
         "cs": {
@@ -9099,7 +9099,139 @@
       "comment": "Below “The Applications folder can’t be a favorite”: the reason, and what to do instead. Keep it clear that macOS sets this limit, not MacPacker: apps that any archiver extracts into that folder can’t update themselves, apps that the user drags there in Finder can. “There” is that folder, and the placeholder is its name as macOS shows it: the app is dragged from the archive's window to that folder in a Finder window.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El macOS no permet que les apps s’actualitzin si les extreus en aquesta carpeta. Obre la carpeta %@ al Finder i arrossega-hi les apps."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS lässt Apps nicht aktualisieren, wenn sie dorthin entpackt werden. Verschiebe sie stattdessen in den Ordner „%@“ im Finder."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το macOS δεν επιτρέπει στις εφαρμογές να ενημερώνονται αν τις αποσυμπιέσετε εκεί. Σύρετέ τες στον φάκελο «%@» στο Finder."
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このフォルダに展開したアプリは、macOSの制限によりアップデートできません。代わりに、Finderで開いた“%@”フォルダにドラッグしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS lar ikke apper oppdateres hvis du pakker dem ut der. Dra dem i stedet til %@-mappen i Finder."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS не позволяет приложениям обновляться, если распаковать их в эту папку. Вместо этого перетащите их в папку %@ в Finder."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS не дозволяє програмам оновлюватися, якщо їх розпакувати туди. Натомість перетягніть їх до папки %@ у Finder."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "macOS won’t let apps update if you extract them there. Drag them to the %@ folder in Finder instead."
@@ -9111,7 +9243,139 @@
       "comment": "Title of the message shown when the Applications folder is added to the favorites in the archive sidebar. The placeholder is the folder's name as macOS shows it.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pots afegir la carpeta %@ als favorits"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der %@ Ordner kann nicht als Favorit verwendet werden"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ο φάκελος «%@» δεν μπορεί να προστεθεί στα Αγαπημένα"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”フォルダはよく使う項目に追加できません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@-mappen kan ikke være en favoritt"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нельзя добавить папку %@ в избранное"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папку %@ не можна додати до обраного"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ folder can’t be a favorite"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "The %@ folder can’t be a favorite"
@@ -9123,10 +9387,142 @@
       "comment": "Section heading above favorite destination folders in the archive sidebar.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخرج إلى"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destinacions"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozbalit do"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entpacken nach "
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Αποσυμπίεση σε"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Extract To"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraer en"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract To"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraire vers"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसमें निष्कर्षित करें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estrai su"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展開先"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음에 압축 풀기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitpakken naar"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakk ut til"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozpakuj do"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extrair para"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распаковать в"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şuraya Çıkar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видобути до"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giải nén vào"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提取到"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取出放到"
           }
         }
       }
@@ -9135,10 +9531,142 @@
       "comment": "View menu item to hide the sidebar of favorite extraction folders.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إخفاء الشريط الجانبي"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta la barra lateral"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skrýt boční panel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seitenleiste ausblenden"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Απόκρυψη πλαϊνής στήλης"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Hide Sidebar"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar barra lateral"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Sidebar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer la barre latérale"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साइडबार छिपाएँ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi barra laterale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバーを非表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바 가리기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg navigatiekolom"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skjul sidepanel"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj pasek boczny"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar Barra Lateral"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть боковое меню"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kenar Çubuğunu Gizle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сховати бічну панель"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn thanh bên"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏边栏"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏側邊欄"
           }
         }
       }
@@ -9147,10 +9675,142 @@
       "comment": "Removes a favorite from the sidebar, leaving the folder on disk.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة من الشريط الجانبي"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina de la barra lateral"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odstranit z bočního panelu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus der Seitenleiste entfernen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Αφαίρεση από πλαϊνή στήλη"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Remove from Sidebar"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar de la barra lateral"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Sidebar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer de la barre latérale"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साइडबार से हटाएँ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi dalla barra laterale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバーから削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바에서 제거"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder uit navigatiekolom"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern fra sidepanel"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń z paska bocznego"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover da Barra Lateral"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить из бокового меню"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kenar Çubuğundan Sil"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вилучити з бічної панелі"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa khỏi thanh bên"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从边栏中移除"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從側邊欄裡移除"
           }
         }
       }
@@ -9159,10 +9819,142 @@
       "comment": "View menu item to show the sidebar of favorite extraction folders.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار الشريط الجانبي"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la barra lateral"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazit boční panel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seitenleiste einblenden"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εμφάνιση πλαϊνής στήλης"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Show Sidebar"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar barra lateral"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Sidebar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher la barre latérale"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साइडबार दिखाएँ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra barra laterale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバーを表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon navigatiekolom"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis sidepanel"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż pasek boczny"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar Barra Lateral"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать боковое меню"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kenar Çubuğunu Göster"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показати бічну панель"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị thanh bên"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示边栏"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示側邊欄"
           }
         }
       }
@@ -9180,7 +9972,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrong checksum"
+            "value": "La suma de verificació no coincideix"
           }
         },
         "cs": {
@@ -9198,7 +9990,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrong checksum"
+            "value": "Λανθασμένο άθροισμα ελέγχου"
           }
         },
         "en": {
@@ -9258,7 +10050,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrong checksum"
+            "value": "Feil sjekksum"
           }
         },
         "pl": {
@@ -9324,7 +10116,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damaged: %@"
+            "value": "Amb danys: %@"
           }
         },
         "cs": {
@@ -9342,7 +10134,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damaged: %@"
+            "value": "Φθορά δεδομένων: %@"
           }
         },
         "en": {
@@ -9402,7 +10194,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damaged: %@"
+            "value": "Skadet: %@"
           }
         },
         "pl": {
@@ -9507,13 +10299,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld file"
+                  "value": "%lld arxiu malmès"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "%lld arxius malmesos"
                 }
               }
             }
@@ -9573,13 +10365,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld file"
+                  "value": "%lld κατεστραμμένο αρχείο"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "%lld κατεστραμμένα αρχεία"
                 }
               }
             }
@@ -9759,13 +10551,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld file"
+                  "value": "Skadet: %lld fil"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Damaged: %lld files"
+                  "value": "Skadet: %lld filer"
                 }
               }
             }
@@ -9954,7 +10746,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "The archive ends early, so files may be missing."
+            "value": "Falta el final de l’arxiu comprimit. Pot ser que hi faltin arxius."
           }
         },
         "cs": {
@@ -9972,7 +10764,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "The archive ends early, so files may be missing."
+            "value": "Το συμπιεσμένο αρχείο είναι ημιτελές και ενδέχεται να λείπουν αρχεία."
           }
         },
         "en": {
@@ -10032,7 +10824,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "The archive ends early, so files may be missing."
+            "value": "Arkivet avsluttes tidlig, så filer kan mangle."
           }
         },
         "pl": {
@@ -10098,7 +10890,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "No s'han trobat errors"
+            "value": "No s’han trobat errors"
           }
         },
         "cs": {
@@ -10242,7 +11034,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't check: %@"
+            "value": "Sense comprovar: %@"
           }
         },
         "cs": {
@@ -10260,7 +11052,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't check: %@"
+            "value": "Αδυναμία ελέγχου: %@"
           }
         },
         "en": {
@@ -10320,7 +11112,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't check: %@"
+            "value": "Kan ikke sjekke: %@"
           }
         },
         "pl": {
@@ -10425,13 +11217,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld file"
+                  "value": "No s’ha pogut comprovar %lld arxiu"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld files"
+                  "value": "No s’han pogut comprovar %lld arxius"
                 }
               }
             }
@@ -10491,13 +11283,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld file"
+                  "value": "Δεν ήταν δυνατός ο έλεγχος %lld αρχείου"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld files"
+                  "value": "Δεν ήταν δυνατός ο έλεγχος %lld αρχείων"
                 }
               }
             }
@@ -10677,13 +11469,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld file"
+                  "value": "Kan ikke sjekke: %lld-fil"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Can't check: %lld files"
+                  "value": "Kan ikke sjekke: %lld-filer"
                 }
               }
             }
@@ -10872,7 +11664,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compression not supported"
+            "value": "Mètode de compressió no admès"
           }
         },
         "cs": {
@@ -10890,7 +11682,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compression not supported"
+            "value": "Η μέθοδος συμπίεσης δεν υποστηρίζεται"
           }
         },
         "en": {
@@ -10950,7 +11742,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compression not supported"
+            "value": "Komprimering støttes ikke"
           }
         },
         "pl": {
@@ -11016,7 +11808,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't read this file"
+            "value": "No es pot llegir aquest arxiu"
           }
         },
         "cs": {
@@ -11034,7 +11826,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't read this file"
+            "value": "Δεν είναι δυνατή η ανάγνωση του αρχείου"
           }
         },
         "en": {
@@ -11094,7 +11886,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't read this file"
+            "value": "Kan ikke lese denne filen"
           }
         },
         "pl": {
@@ -11124,7 +11916,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't read this file"
+            "value": "Не вдалося прочитати файл"
           }
         },
         "vi": {
@@ -11160,7 +11952,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doesn't match the clipboard"
+            "value": "No coincideix amb la suma del porta-retalls"
           }
         },
         "cs": {
@@ -11178,7 +11970,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doesn't match the clipboard"
+            "value": "Διαφέρει από την τιμή στο Πρόχειρο"
           }
         },
         "en": {
@@ -11238,7 +12030,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doesn't match the clipboard"
+            "value": "Samsvarer ikke med utklippstavlen"
           }
         },
         "pl": {
@@ -11268,7 +12060,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doesn't match the clipboard"
+            "value": "Не збігається з вмістом буфера обміну"
           }
         },
         "vi": {
@@ -11304,7 +12096,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Matches the clipboard"
+            "value": "Coincideix amb la suma del porta-retalls"
           }
         },
         "cs": {
@@ -11322,7 +12114,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Matches the clipboard"
+            "value": "Συμφωνεί με την τιμή στο Πρόχειρο"
           }
         },
         "en": {
@@ -11382,7 +12174,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Matches the clipboard"
+            "value": "Samsvarer med utklippstavlen"
           }
         },
         "pl": {
@@ -11412,7 +12204,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Matches the clipboard"
+            "value": "Збігається з вмістом буфера обміну"
           }
         },
         "vi": {
@@ -11448,7 +12240,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "No checksum on the clipboard"
+            "value": "No hi ha cap suma de verificació al porta-retalls"
           }
         },
         "cs": {
@@ -11466,7 +12258,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "No checksum on the clipboard"
+            "value": "Δεν υπάρχει άθροισμα ελέγχου στο Πρόχειρο"
           }
         },
         "en": {
@@ -11526,7 +12318,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "No checksum on the clipboard"
+            "value": "Ingen sjekksum på utklippstavlen"
           }
         },
         "pl": {
@@ -11556,7 +12348,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "No checksum on the clipboard"
+            "value": "У буфері обміну немає контрольної суми"
           }
         },
         "vi": {
@@ -11583,10 +12375,142 @@
       "comment": "Menu entry, in Finder's context menu and in the list of context menu entries in Settings: opens a window with the checksums of the selected files (CRC-32, MD5, SHA-1, SHA-256 and SHA-512), each with a button that copies it. A checksum is a short code computed from a file's contents; download pages publish them so that a download can be checked. The ellipsis says that it opens a window.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra les sumes de verificació…"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfsummen..."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Αθροίσματα ελέγχου…"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checksums…"
+            "value": "Checksums..."
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チェックサム…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sjekksummer …"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контрольные суммы…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контрольні суми…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksums..."
           }
         }
       }
@@ -11604,7 +12528,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checksums"
+            "value": "Sumes de verificació"
           }
         },
         "cs": {
@@ -11622,7 +12546,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checksums"
+            "value": "Αθροίσματα ελέγχου"
           }
         },
         "en": {
@@ -11682,7 +12606,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checksums"
+            "value": "Sjekksummer"
           }
         },
         "pl": {
@@ -11712,7 +12636,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checksums"
+            "value": "Контрольні суми"
           }
         },
         "vi": {
@@ -11739,7 +12663,139 @@
       "comment": "Menu entry, in Finder's context menu and in the list of context menu entries in Settings: checks whether the checksum the user copied, usually from the page the file was downloaded from, is one of the selected file's checksums, and shows whether it matches. Clipboard: use the name macOS gives it in this language.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprova la suma de verificació del porta-retalls"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfsumme aus der Zwischenablage verifizieren"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Επαλήθευση αθροίσματος ελέγχου από το Πρόχειρο"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップボードのチェックサムと照合"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekreft sjekksum fra utklippstavlen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить контрольную сумму из буфера обмена"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірити контрольну суму з буфера обміну"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Checksum from Clipboard"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Verify Checksum from Clipboard"
@@ -12480,7 +13536,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "General agents"
+            "value": "Agents d’ús general"
           }
         },
         "cs": {
@@ -12498,7 +13554,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "General agents"
+            "value": "Πράκτορες γενικής χρήσης"
           }
         },
         "en": {
@@ -12558,7 +13614,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "General agents"
+            "value": "Generelle agenter"
           }
         },
         "pl": {
@@ -12588,7 +13644,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "General agents"
+            "value": "Інші агенти"
           }
         },
         "vi": {
@@ -12624,7 +13680,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent Skills"
+            "value": "Habilitats per a agents"
           }
         },
         "cs": {
@@ -12642,7 +13698,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent Skills"
+            "value": "Δεξιότητες πρακτόρων"
           }
         },
         "en": {
@@ -12702,7 +13758,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent Skills"
+            "value": "Agentferdigheter"
           }
         },
         "pl": {
@@ -12732,7 +13788,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent Skills"
+            "value": "Навички ШІ-агентів"
           }
         },
         "vi": {
@@ -12768,7 +13824,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skills for %1$@ go in %2$@."
+            "value": "Les habilitats per a %1$@ s’instal·len a %2$@."
           }
         },
         "cs": {
@@ -12786,7 +13842,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skills for %1$@ go in %2$@."
+            "value": "Οι δεξιότητες για %1$@ αποθηκεύονται στον φάκελο «%2$@»."
           }
         },
         "en": {
@@ -12846,7 +13902,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skills for %1$@ go in %2$@."
+            "value": "Ferdigheter for %1$@ går inn i %2$@."
           }
         },
         "pl": {
@@ -12876,7 +13932,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skills for %1$@ go in %2$@."
+            "value": "Навички для %1$@ розміщуються в %2$@."
           }
         },
         "vi": {
@@ -12912,7 +13968,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a folder in your PATH."
+            "value": "Tria una carpeta del PATH."
           }
         },
         "cs": {
@@ -12930,7 +13986,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a folder in your PATH."
+            "value": "Επιλέξτε έναν φάκελο που περιλαμβάνεται στο PATH."
           }
         },
         "en": {
@@ -12990,7 +14046,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a folder in your PATH."
+            "value": "Velg en mappe i PATH-filen din."
           }
         },
         "pl": {
@@ -13020,7 +14076,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a folder in your PATH."
+            "value": "Виберіть папку з PATH."
           }
         },
         "vi": {
@@ -13056,7 +14112,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't install: %@"
+            "value": "No s’ha pogut instal·lar: %@"
           }
         },
         "cs": {
@@ -13074,7 +14130,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't install: %@"
+            "value": "Αδυναμία εγκατάστασης: %@"
           }
         },
         "en": {
@@ -13134,7 +14190,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't install: %@"
+            "value": "Kunne ikke installere: %@"
           }
         },
         "pl": {
@@ -13164,7 +14220,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't install: %@"
+            "value": "Не вдалося встановити: %@"
           }
         },
         "vi": {
@@ -13200,7 +14256,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't uninstall: %@"
+            "value": "No s’ha pogut desinstal·lar: %@"
           }
         },
         "cs": {
@@ -13218,7 +14274,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't uninstall: %@"
+            "value": "Αδυναμία απεγκατάστασης: %@"
           }
         },
         "en": {
@@ -13278,7 +14334,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't uninstall: %@"
+            "value": "Kunne ikke avinstallere: %@"
           }
         },
         "pl": {
@@ -13308,7 +14364,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't uninstall: %@"
+            "value": "Не вдалося видалити: %@"
           }
         },
         "vi": {
@@ -13344,7 +14400,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install…"
+            "value": "Instal·la…"
           }
         },
         "cs": {
@@ -13362,7 +14418,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install…"
+            "value": "Εγκατάσταση…"
           }
         },
         "en": {
@@ -13422,7 +14478,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install…"
+            "value": "Installer …"
           }
         },
         "pl": {
@@ -13452,7 +14508,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install…"
+            "value": "Встановити…"
           }
         },
         "vi": {
@@ -13488,7 +14544,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install Here"
+            "value": "Instal·la aquí"
           }
         },
         "cs": {
@@ -13506,7 +14562,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install Here"
+            "value": "Εγκατάσταση εδώ"
           }
         },
         "en": {
@@ -13566,7 +14622,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install Here"
+            "value": "Installer her"
           }
         },
         "pl": {
@@ -13596,7 +14652,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install Here"
+            "value": "Встановити тут"
           }
         },
         "vi": {
@@ -13632,7 +14688,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Managed by Homebrew"
+            "value": "Ho gestiona el Homebrew"
           }
         },
         "cs": {
@@ -13650,7 +14706,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Managed by Homebrew"
+            "value": "Διαχείριση από το Homebrew"
           }
         },
         "en": {
@@ -13710,7 +14766,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Managed by Homebrew"
+            "value": "Administrert av Homebrew"
           }
         },
         "pl": {
@@ -13740,7 +14796,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Managed by Homebrew"
+            "value": "Керується Homebrew"
           }
         },
         "vi": {
@@ -13776,7 +14832,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command-line tool"
+            "value": "Eina de línia d’ordres"
           }
         },
         "cs": {
@@ -13794,7 +14850,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command-line tool"
+            "value": "Εργαλείο γραμμής εντολών"
           }
         },
         "en": {
@@ -13854,7 +14910,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command-line tool"
+            "value": "Kommandolinjeverktøy"
           }
         },
         "pl": {
@@ -13884,7 +14940,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command-line tool"
+            "value": "Інструмент командного рядка"
           }
         },
         "vi": {
@@ -13920,7 +14976,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uninstall"
+            "value": "Desinstal·la"
           }
         },
         "cs": {
@@ -13938,7 +14994,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uninstall"
+            "value": "Απεγκατάσταση"
           }
         },
         "en": {
@@ -13998,7 +15054,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uninstall"
+            "value": "Avinstaller"
           }
         },
         "pl": {
@@ -14028,7 +15084,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uninstall"
+            "value": "Видалити"
           }
         },
         "vi": {
@@ -14064,7 +15120,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update"
+            "value": "Actualitza"
           }
         },
         "cs": {
@@ -14082,7 +15138,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update"
+            "value": "Ενημέρωση"
           }
         },
         "en": {
@@ -14142,7 +15198,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update"
+            "value": "Oppdatering"
           }
         },
         "pl": {
@@ -14172,7 +15228,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update"
+            "value": "Оновити"
           }
         },
         "vi": {
@@ -14208,7 +15264,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quant a %@"
+            "value": "Sobre %@"
           }
         },
         "cs": {
@@ -14640,7 +15696,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afegeix a un arxiu…"
+            "value": "Afegeix a un arxiu comprimit…"
           }
         },
         "cs": {
@@ -14718,7 +15774,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legg til i arkivet..."
+            "value": "Legg til i arkivet …"
           }
         },
         "pl": {
@@ -14784,7 +15840,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afegeix a «%@»"
+            "value": "Afegeix a “%@”"
           }
         },
         "cs": {
@@ -15216,7 +16272,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calculate"
+            "value": "Calcula"
           }
         },
         "cs": {
@@ -15234,7 +16290,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calculate"
+            "value": "Υπολογισμός"
           }
         },
         "en": {
@@ -15294,7 +16350,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calculate"
+            "value": "Kalkulere"
           }
         },
         "pl": {
@@ -15324,7 +16380,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calculate"
+            "value": "Обчислити"
           }
         },
         "vi": {
@@ -15504,7 +16560,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buida"
+            "value": "Esborra la llista"
           }
         },
         "cs": {
@@ -15647,7 +16703,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprimeix el contingut de «%@»"
+            "value": "Comprimeix el contingut de “%@”"
           }
         },
         "cs": {
@@ -15790,7 +16846,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprimeix a «%@»"
+            "value": "Comprimeix a “%@”"
           }
         },
         "cs": {
@@ -15934,7 +16990,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to \"%@\" for Windows"
+            "value": "Comprimeix a “%@” per al Windows"
           }
         },
         "cs": {
@@ -15952,7 +17008,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to \"%@\" for Windows"
+            "value": "Συμπίεση σε «%@» για Windows"
           }
         },
         "en": {
@@ -16012,7 +17068,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to \"%@\" for Windows"
+            "value": "Komprimer til «%@» for Windows"
           }
         },
         "pl": {
@@ -16078,7 +17134,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprimint"
+            "value": "S’està comprimint…"
           }
         },
         "cs": {
@@ -16654,7 +17710,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suprimeix"
+            "value": "Elimina"
           }
         },
         "cs": {
@@ -17374,7 +18430,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extreu l'arxiu"
+            "value": "Extreu-ho tot"
           }
         },
         "cs": {
@@ -17805,7 +18861,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extreu a «%@»"
+            "value": "Extreu a “%@”"
           }
         },
         "cs": {
@@ -17949,7 +19005,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'està extraient"
+            "value": "S’està extraient…"
           }
         },
         "cs": {
@@ -18237,7 +19293,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permet l'accés"
+            "value": "Permet l’accés"
           }
         },
         "cs": {
@@ -18669,7 +19725,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Info"
+            "value": "Informació"
           }
         },
         "cs": {
@@ -18687,7 +19743,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Info"
+            "value": "Πληροφορίες"
           }
         },
         "en": {
@@ -18777,7 +19833,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Info"
+            "value": "Досье"
           }
         },
         "vi": {
@@ -18852,13 +19908,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld element"
+                  "value": "%lld ítem"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld elements"
+                  "value": "%lld ítems"
                 }
               }
             }
@@ -19377,7 +20433,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finn ut mer…"
+            "value": "Finn ut mer …"
           }
         },
         "pl": {
@@ -19443,7 +20499,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "S’està carregant…"
           }
         },
         "cs": {
@@ -19461,7 +20517,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "Φόρτωση"
           }
         },
         "en": {
@@ -19521,7 +20577,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "Laster"
           }
         },
         "pl": {
@@ -19731,7 +20787,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arxiu nou"
+            "value": "Arxiu comprimit nou"
           }
         },
         "cs": {
@@ -19875,7 +20931,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finestra nova de %@"
+            "value": "Obre una finestra nova de %@"
           }
         },
         "cs": {
@@ -20306,7 +21362,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "D'acord"
+            "value": "D’acord"
           }
         },
         "cs": {
@@ -20594,7 +21650,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obre l'arxiu"
+            "value": "Obre l’arxiu comprimit"
           }
         },
         "cs": {
@@ -20737,7 +21793,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obre %lld arxius"
+            "value": "Obre %lld arxius comprimits"
           }
         },
         "cs": {
@@ -20881,7 +21937,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'està obrint..."
+            "value": "S’està obrint…"
           }
         },
         "cs": {
@@ -21169,7 +22225,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other…"
+            "value": "Una altra…"
           }
         },
         "cs": {
@@ -21187,7 +22243,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other…"
+            "value": "Άλλη εφαρμογή…"
           }
         },
         "en": {
@@ -21247,7 +22303,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Andre…"
+            "value": "Andre …"
           }
         },
         "pl": {
@@ -21457,7 +22513,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open this archive in MacPacker to enter the password."
+            "value": "Obre aquest arxiu comprimit amb el MacPacker per introduir la contrasenya."
           }
         },
         "cs": {
@@ -21475,7 +22531,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open this archive in MacPacker to enter the password."
+            "value": "Ανοίξτε το συμπιεσμένο αρχείο στο MacPacker για να εισαγάγετε τον κωδικό."
           }
         },
         "en": {
@@ -21535,7 +22591,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open this archive in MacPacker to enter the password."
+            "value": "Åpne dette arkivet i MacPacker for å skrive inn passordet."
           }
         },
         "pl": {
@@ -21601,7 +22657,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "«%@» està protegit amb contrasenya."
+            "value": "Cal una contrasenya per obrir “%@”."
           }
         },
         "cs": {
@@ -22177,7 +23233,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finestra de compressió ràpida"
+            "value": "Obre la finestra de compressió ràpida"
           }
         },
         "cs": {
@@ -22687,7 +23743,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lagre som…"
+            "value": "Lagre som …"
           }
         },
         "pl": {
@@ -22753,7 +23809,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving"
+            "value": "S’està desant…"
           }
         },
         "cs": {
@@ -22771,7 +23827,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving"
+            "value": "Αποθήκευση σε εξέλιξη"
           }
         },
         "en": {
@@ -22831,7 +23887,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving"
+            "value": "Sparing"
           }
         },
         "pl": {
@@ -23461,7 +24517,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Innstillinger…"
+            "value": "Innstillinger …"
           }
         },
         "pl": {
@@ -23518,10 +24574,142 @@
       "comment": "Reveals the selected folder in Finder. Keep Finder untranslated.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار في فايندر"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra al Finder"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazit ve Finderu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Finder zeigen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εμφάνιση στο Finder"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Show in Finder"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar en el Finder"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher dans le Finder"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder में दिखाएँ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nel Finder"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finderに表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder에서 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon in Finder"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis i Finder"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż w Finderze"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar no Finder"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать в Finder"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder’da Göster"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показати у Finder"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị trong Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在访达中显示"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示於Finder"
           }
         }
       }
@@ -23539,7 +24727,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comença"
+            "value": "Per començar"
           }
         },
         "cs": {
@@ -23827,7 +25015,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Test Archive"
+            "value": "Comprova l’arxiu comprimit"
           }
         },
         "cs": {
@@ -23905,7 +25093,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Test Archive"
+            "value": "Testarkiv"
           }
         },
         "pl": {
@@ -23971,7 +25159,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provant"
+            "value": "S’està comprovant…"
           }
         },
         "cs": {
@@ -24691,7 +25879,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "... informar d'un error"
+            "value": "… informar d’un error"
           }
         },
         "cs": {
@@ -24769,7 +25957,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "... heve en feil"
+            "value": "… heve en feil"
           }
         },
         "pl": {
@@ -24835,7 +26023,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "... enviar un correu a %@"
+            "value": "… enviar un correu a %@"
           }
         },
         "cs": {
@@ -24913,7 +26101,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "... sende en e-post til %@"
+            "value": "… sende en e-post til %@"
           }
         },
         "pl": {
@@ -24979,7 +26167,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "... demanar una funció"
+            "value": "… proposar una funció nova"
           }
         },
         "cs": {
@@ -25057,7 +26245,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "... be om en funksjon"
+            "value": "… be om en funksjon"
           }
         },
         "pl": {
@@ -25123,7 +26311,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ves aquí per..."
+            "value": "Ves aquí per…"
           }
         },
         "cs": {
@@ -25201,7 +26389,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gå hit for å ..."
+            "value": "Gå hit for å …"
           }
         },
         "pl": {
@@ -25267,7 +26455,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "No s'ha pogut exportar"
+            "value": "No s’han pogut exportar els registres"
           }
         },
         "cs": {
@@ -25411,7 +26599,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "No s'ha pogut obrir l'arxiu"
+            "value": "No s’ha pogut obrir l’arxiu comprimit"
           }
         },
         "cs": {
@@ -25843,7 +27031,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "No s'ha pogut desar l'arxiu"
+            "value": "No s’ha pogut desar l’arxiu comprimit"
           }
         },
         "cs": {
@@ -25987,7 +27175,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'ha cancel·lat. No es pot accedir a aquesta carpeta"
+            "value": "S’ha cancel·lat l’operació perquè no es pot accedir a la carpeta."
           }
         },
         "cs": {
@@ -26131,7 +27319,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escriu una ressenya a l'App Store"
+            "value": "Escriu una ressenya a l’App Store"
           }
         },
         "cs": {
@@ -26419,7 +27607,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uneix-te"
+            "value": "Uneix-t’hi"
           }
         },
         "cs": {
@@ -26851,7 +28039,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Marca amb una estrella"
+            "value": "Posa-hi una estrella"
           }
         },
         "cs": {
@@ -26995,7 +28183,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Marca el repositori amb una estrella a GitHub"
+            "value": "Marca el repositori amb una estrella al GitHub"
           }
         },
         "cs": {
@@ -27571,7 +28759,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hi ha arxius recents."
+            "value": "No hi ha arxius comprimits recents."
           }
         },
         "cs": {
@@ -28003,7 +29191,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compare with Clipboard"
+            "value": "Compara amb el porta-retalls"
           }
         },
         "cs": {
@@ -28021,7 +29209,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compare with Clipboard"
+            "value": "Σύγκριση με το Πρόχειρο"
           }
         },
         "en": {
@@ -28081,7 +29269,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compare with Clipboard"
+            "value": "Sammenlign med utklippstavlen"
           }
         },
         "pl": {
@@ -28111,7 +29299,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compare with Clipboard"
+            "value": "Порівняти з буфером обміну"
           }
         },
         "vi": {
@@ -28147,7 +29335,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Inspector"
+            "value": "Oculta l’inspector"
           }
         },
         "cs": {
@@ -28165,7 +29353,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Inspector"
+            "value": "Απόκρυψη Επιθεωρητή"
           }
         },
         "en": {
@@ -28225,7 +29413,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Inspector"
+            "value": "Skjul inspektør"
           }
         },
         "pl": {
@@ -28255,7 +29443,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Inspector"
+            "value": "Сховати інспектор"
           }
         },
         "vi": {
@@ -28291,7 +29479,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ratio"
+            "value": "Relació de compressió"
           }
         },
         "cs": {
@@ -28309,7 +29497,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ratio"
+            "value": "Λόγος συμπίεσης"
           }
         },
         "en": {
@@ -28369,7 +29557,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ratio"
+            "value": "Forhold"
           }
         },
         "pl": {
@@ -28399,7 +29587,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ratio"
+            "value": "Ступінь стиснення"
           }
         },
         "vi": {
@@ -28435,7 +29623,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Inspector"
+            "value": "Mostra l’inspector"
           }
         },
         "cs": {
@@ -28453,7 +29641,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Inspector"
+            "value": "Εμφάνιση Επιθεωρητή"
           }
         },
         "en": {
@@ -28513,7 +29701,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Inspector"
+            "value": "Vis inspektør"
           }
         },
         "pl": {
@@ -28543,7 +29731,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Inspector"
+            "value": "Показати інспектор"
           }
         },
         "vi": {
@@ -28579,7 +29767,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where"
+            "value": "Ubicació"
           }
         },
         "cs": {
@@ -28597,7 +29785,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where"
+            "value": "Τοποθεσία"
           }
         },
         "en": {
@@ -28657,7 +29845,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where"
+            "value": "Hvor"
           }
         },
         "pl": {
@@ -28687,7 +29875,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where"
+            "value": "Розташування"
           }
         },
         "vi": {
@@ -28867,7 +30055,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quant a"
+            "value": "Informació"
           }
         },
         "cs": {
@@ -29299,7 +30487,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Analyze Archive…"
+            "value": "Analitza un arxiu comprimit…"
           }
         },
         "cs": {
@@ -29317,7 +30505,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Analyze Archive…"
+            "value": "Ανάλυση συμπιεσμένου αρχείου…"
           }
         },
         "en": {
@@ -29377,7 +30565,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Analyze Archive…"
+            "value": "Analyser arkivet …"
           }
         },
         "pl": {
@@ -29443,7 +30631,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Formats d'arxiu"
+            "value": "Formats d’arxius comprimits"
           }
         },
         "cs": {
@@ -29731,7 +30919,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "El MacPacker tria el motor per a cada arxiu i en prova un altre si el primer no el pot llegir. Desactiva aquesta opció per triar els motors manualment."
+            "value": "El MacPacker tria un motor per a cada arxiu comprimit. Si no el pot llegir, en prova un altre. Desactiva aquesta opció si vols triar els motors."
           }
         },
         "cs": {
@@ -30019,7 +31207,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posició de la ruta de navegació"
+            "value": "Posició de la barra de ruta"
           }
         },
         "cs": {
@@ -30307,7 +31495,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buida la memòria cau"
+            "value": "Esborra la memòria cau"
           }
         },
         "cs": {
@@ -30847,7 +32035,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "CLI"
+            "value": "Командний рядок"
           }
         },
         "vi": {
@@ -31393,7 +32581,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Komprimer til......"
+            "value": "Komprimer til …"
           }
         },
         "pl": {
@@ -31471,7 +32659,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprimeix en zip"
+            "value": "Comprimeix en ZIP"
           }
         },
         "cs": {
@@ -31615,7 +32803,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprimeix en zip amb la data i l'hora"
+            "value": "Comprimeix en ZIP amb la data i l’hora"
           }
         },
         "cs": {
@@ -31759,7 +32947,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to zip for Windows"
+            "value": "Comprimeix en ZIP per al Windows"
           }
         },
         "cs": {
@@ -31777,7 +32965,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to zip for Windows"
+            "value": "Συμπίεση σε zip για Windows"
           }
         },
         "en": {
@@ -31837,7 +33025,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compress to zip for Windows"
+            "value": "Komprimer til zip for Windows"
           }
         },
         "pl": {
@@ -32047,7 +33235,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per definir el MacPacker com a aplicació per defecte per a un tipus de fitxer, fes clic amb el botó dret en un fitxer, selecciona «Obtén informació», tria el MacPacker a «Obre amb:» i fes clic a «Canvia'ls tots» per aplicar-ho a tots els arxius del mateix tipus."
+            "value": "Fes clic amb el botó dret en un arxiu del tipus que vulguis obrir amb el MacPacker i tria “Obtén informació”. A “Obre amb”, tria el MacPacker i fes clic a “Canvia‑ho tot…” perquè sigui l’app per omissió per a tots els arxius d’aquest tipus."
           }
         },
         "cs": {
@@ -32125,7 +33313,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slik gjør du MacPacker til standard for en filtype: Høyreklikk på en fil → «Hent info» → velg MacPacker under «Åpne med:» → klikk på «Endre alle…» for å bruke den på alle lignende arkiver."
+            "value": "Slik gjør du MacPacker til standard for en filtype: Høyreklikk på en fil → «Hent info» → velg MacPacker under «Åpne med:» → klikk på «Endre alle …» for å bruke den på alle lignende arkiver."
           }
         },
         "pl": {
@@ -32191,7 +33379,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estat per defecte i configuració dels motors"
+            "value": "App per omissió i configuració dels motors"
           }
         },
         "cs": {
@@ -32335,7 +33523,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit files with"
+            "value": "Edita els arxius amb"
           }
         },
         "cs": {
@@ -32353,7 +33541,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit files with"
+            "value": "Επεξεργασία αρχείων με"
           }
         },
         "en": {
@@ -32413,7 +33601,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit files with"
+            "value": "Rediger filer med"
           }
         },
         "pl": {
@@ -32479,7 +33667,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permet obrir i editar arxius"
+            "value": "Permet obrir i editar arxius comprimits"
           }
         },
         "cs": {
@@ -32767,7 +33955,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "El MacPacker inclou diversos motors per gestionar arxius. Es recomana el motor per defecte; els motors alternatius poden ajudar a resoldre problemes específics de cada format. Tingues en compte que la compatibilitat dels motors varia segons el format."
+            "value": "El MacPacker inclou diversos motors per gestionar arxius comprimits. Et recomanem el motor per omissió. Si tens problemes amb algun format, prova’n un altre. No tots els motors admeten els mateixos formats."
           }
         },
         "cs": {
@@ -33343,7 +34531,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inclou les unitats USB, les targetes de memòria i els recursos compartits de xarxa que apareixen a /Volumes."
+            "value": "Inclou les unitats USB, les targetes de memòria i els recursos compartits de xarxa, que apareixen a /Volumes."
           }
         },
         "cs": {
@@ -33487,7 +34675,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extreure arxius al obrir"
+            "value": "Descomprimeix els arxius en obrir-los"
           }
         },
         "cs": {
@@ -33505,7 +34693,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract archives on open"
+            "value": "Αποσυμπίεση αρχείων κατά το άνοιγμα"
           }
         },
         "en": {
@@ -33565,7 +34753,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract archives on open"
+            "value": "Pakk ut arkiver ved åpning"
           }
         },
         "pl": {
@@ -33709,7 +34897,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utdrag til…"
+            "value": "Utdrag til …"
           }
         },
         "pl": {
@@ -33919,7 +35107,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Format de fitxer"
+            "value": "Format d’arxiu"
           }
         },
         "cs": {
@@ -34063,7 +35251,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extensió del proveïdor d'arxius"
+            "value": "Extensió del proveïdor d’arxius"
           }
         },
         "cs": {
@@ -34207,7 +35395,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder Toolbar Icon"
+            "value": "Icona a la barra d’eines del Finder"
           }
         },
         "cs": {
@@ -34225,7 +35413,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder Toolbar Icon"
+            "value": "Εικονίδιο στη γραμμή εργαλείων του Finder"
           }
         },
         "en": {
@@ -34285,7 +35473,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finder Toolbar Icon"
+            "value": "Finder-verktøylinjeikon"
           }
         },
         "pl": {
@@ -34351,7 +35539,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "El macOS només permet que %@ obri i escrigui fitxers allà on li has donat permís. Per això, de tant en tant apareix un quadre de diàleg per demanar accés a una carpeta. El permís inclou tot el contingut de la carpeta que triïs. Si permets l'accés a aquestes dues carpetes, ja no caldrà que te'l demani."
+            "value": "El macOS només permet que %@ obri i escrigui arxius allà on li has donat permís. Per això, de tant en tant et demana accés a una carpeta. El permís inclou tot el contingut de la carpeta que triïs. Si dones accés a aquestes dues carpetes, ja no te’l demanarà més."
           }
         },
         "cs": {
@@ -34639,7 +35827,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carpeta d'inici"
+            "value": "Carpeta d’inici"
           }
         },
         "cs": {
@@ -34783,7 +35971,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inclou l'Escriptori, Documents, Descàrregues i tot el contingut de la teva carpeta d'inici."
+            "value": "Inclou l’escriptori, les carpetes Documents i Descàrregues i la resta del contingut de la carpeta d’inici."
           }
         },
         "cs": {
@@ -34927,7 +36115,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Com es defineix %@ com a aplicació per defecte?"
+            "value": "Com puc fer que %@ sigui l’app per omissió?"
           }
         },
         "cs": {
@@ -35503,7 +36691,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Defineix el MacPacker com a aplicació per defecte"
+            "value": "Defineix el MacPacker com a app per omissió"
           }
         },
         "cs": {
@@ -35647,7 +36835,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obre la Configuració del Sistema"
+            "value": "Obre la configuració del sistema"
           }
         },
         "cs": {
@@ -36079,7 +37267,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Quick Look cache"
+            "value": "Obre la memòria cau de la Vista ràpida"
           }
         },
         "cs": {
@@ -36097,7 +37285,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Quick Look cache"
+            "value": "Άνοιγμα προσωρινής μνήμης του Quick Look"
           }
         },
         "en": {
@@ -36157,7 +37345,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Quick Look cache"
+            "value": "Åpne Hurtigvisning-bufferen"
           }
         },
         "pl": {
@@ -36223,7 +37411,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Surt en tancar l'última finestra"
+            "value": "Surt en tancar l’última finestra"
           }
         },
         "cs": {
@@ -36367,7 +37555,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorda els arxius recents"
+            "value": "Recorda els arxius comprimits recents"
           }
         },
         "cs": {
@@ -36511,7 +37699,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra la carpeta de suport de l'aplicació"
+            "value": "Mostra la carpeta de suport de l’app"
           }
         },
         "cs": {
@@ -36655,7 +37843,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra els fitxers ocults"
+            "value": "Mostra els arxius ocults"
           }
         },
         "cs": {
@@ -36934,10 +38122,142 @@
       "comment": "Settings tab for choosing the favorite extraction folders shown in archive windows.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشريط الجانبي"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barra lateral"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boční panel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seitenleiste"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Πλαϊνή στήλη"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Sidebar"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barra lateral"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barre latérale"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साइडबार"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barra laterale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigatiekolom"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidepanel"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasek boczny"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barra Lateral"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Боковое меню"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kenar Çubuğu"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бічна панель"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thanh bên"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "边栏"
+          }
+        },
+        "zh-TW": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "側邊欄"
           }
         }
       }
@@ -36946,7 +38266,139 @@
       "comment": "Label beside the list of additional folders the user chose for the archive sidebar.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altres carpetes"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Ordner"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Άλλοι φάκελοι"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のフォルダ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andre mapper"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие папки"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інші папки"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other folders"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Other folders"
@@ -36958,7 +38410,139 @@
       "comment": "Label beside checkboxes for built-in destinations such as Desktop and Downloads.",
       "extractionState": "manual",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carpetes estàndard"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardordner"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Τυπικοί φάκελοι"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "es-mx": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準のフォルダ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "no": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmapper"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "pt-br": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стандартные папки"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стандартні папки"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard folders"
+          }
+        },
+        "zh-TW": {
           "stringUnit": {
             "state": "translated",
             "value": "Standard folders"
@@ -37123,7 +38707,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dona suport"
+            "value": "Aportacions"
           }
         },
         "cs": {
@@ -37267,7 +38851,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colored"
+            "value": "En color"
           }
         },
         "cs": {
@@ -37285,7 +38869,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colored"
+            "value": "Έγχρωμο"
           }
         },
         "en": {
@@ -37345,7 +38929,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colored"
+            "value": "Farget"
           }
         },
         "pl": {
@@ -37411,7 +38995,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies after Finder restarts."
+            "value": "El canvi s’aplicarà quan es reiniciï el Finder."
           }
         },
         "cs": {
@@ -37429,7 +39013,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies after Finder restarts."
+            "value": "Η αλλαγή θα εφαρμοστεί μετά την επανεκκίνηση του Finder."
           }
         },
         "en": {
@@ -37489,7 +39073,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies after Finder restarts."
+            "value": "Gjelder etter at Finder har startet på nytt."
           }
         },
         "pl": {
@@ -37555,7 +39139,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Line"
+            "value": "Contorn"
           }
         },
         "cs": {
@@ -37573,7 +39157,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Line"
+            "value": "Περίγραμμα"
           }
         },
         "en": {
@@ -37633,7 +39217,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Line"
+            "value": "Linje"
           }
         },
         "pl": {
@@ -37699,7 +39283,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coffee badge in the status bar"
+            "value": "Mostra la tassa de cafè a la barra d’estat"
           }
         },
         "cs": {
@@ -37717,7 +39301,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coffee badge in the status bar"
+            "value": "Εμφάνιση εικονιδίου καφέ στη γραμμή κατάστασης"
           }
         },
         "en": {
@@ -37777,7 +39361,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coffee badge in the status bar"
+            "value": "Kaffemerke i statuslinjen"
           }
         },
         "pl": {
@@ -37843,7 +39427,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Number of coffees"
+            "value": "Nombre de cafès"
           }
         },
         "cs": {
@@ -37861,7 +39445,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Number of coffees"
+            "value": "Αριθμός καφέδων"
           }
         },
         "en": {
@@ -37921,7 +39505,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Number of coffees"
+            "value": "Antall kaffekopper"
           }
         },
         "pl": {
@@ -37987,7 +39571,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is free for everyone. You can support its development with a coffee."
+            "value": "%@ és de franc per a tothom. Si ens convides a un cafè, ens ajudes a continuar desenvolupant l’app."
           }
         },
         "cs": {
@@ -38005,7 +39589,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is free for everyone. You can support its development with a coffee."
+            "value": "Το %@ είναι δωρεάν για όλους. Μπορείτε να στηρίξετε την ανάπτυξή του κερνώντας έναν καφέ."
           }
         },
         "en": {
@@ -38065,7 +39649,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is free for everyone. You can support its development with a coffee."
+            "value": "%@ er gratis for alle. Du kan støtte utviklingen med en kaffe."
           }
         },
         "pl": {
@@ -38275,7 +39859,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support %@…"
+            "value": "Dona suport a %@…"
           }
         },
         "cs": {
@@ -38293,7 +39877,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support %@…"
+            "value": "Υποστήριξη του %@…"
           }
         },
         "en": {
@@ -38353,7 +39937,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support %@…"
+            "value": "Støtt %@ …"
           }
         },
         "pl": {
@@ -38419,7 +40003,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "One-time support"
+            "value": "Aportació única"
           }
         },
         "cs": {
@@ -38437,7 +40021,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "One-time support"
+            "value": "Εφάπαξ υποστήριξη"
           }
         },
         "en": {
@@ -38497,7 +40081,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "One-time support"
+            "value": "Engangsstøtte"
           }
         },
         "pl": {
@@ -38563,7 +40147,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ / any"
+            "value": "%@ l’any"
           }
         },
         "cs": {
@@ -38707,7 +40291,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restaurar les compres"
+            "value": "Restaura les compres"
           }
         },
         "cs": {
@@ -38851,7 +40435,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "The App Store can't be reached."
+            "value": "No es pot connectar amb l’App Store."
           }
         },
         "cs": {
@@ -38869,7 +40453,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "The App Store can't be reached."
+            "value": "Δεν είναι δυνατή η σύνδεση στο App Store."
           }
         },
         "en": {
@@ -38929,7 +40513,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "The App Store can't be reached."
+            "value": "App Store kan ikke nås."
           }
         },
         "pl": {
@@ -39139,7 +40723,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yearly support"
+            "value": "Aportació anual"
           }
         },
         "cs": {
@@ -39157,7 +40741,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yearly support"
+            "value": "Ετήσια υποστήριξη"
           }
         },
         "en": {
@@ -39217,7 +40801,7 @@
         "no": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yearly support"
+            "value": "Årlig støtte"
           }
         },
         "pl": {
@@ -39571,7 +41155,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Properament"
+            "value": "Aviat"
           }
         },
         "cs": {
@@ -39715,7 +41299,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uneix-te a Discord"
+            "value": "Uneix-te al servidor del Discord"
           }
         },
         "cs": {
@@ -40147,7 +41731,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "La teva donació ajuda a continuar el desenvolupament."
+            "value": "Amb la teva aportació, podem continuar desenvolupant l’app."
           }
         },
         "cs": {

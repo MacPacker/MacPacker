@@ -520,7 +520,7 @@
                 "hi": "अनुवाद अपडेट",
                 "cs": "Aktualizace překladů"
             },
-            "issues": ["428"]
+            "issues": ["428", "524"]
           },
           {
             "type": "core",
