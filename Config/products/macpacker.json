@@ -230,65 +230,6 @@
             "issues": ["233"]
           },
           {
-            "type": "feat",
-            "highlight": true,
-            "title": {
-                "en": "Create and edit tar.gz, tar.zst, ISO and more",
-                "zh-Hans": "创建和编辑 tar.gz、tar.zst、ISO 等格式",
-                "fr": "Créer et modifier des tar.gz, tar.zst, ISO et plus",
-                "de": "tar.gz, tar.zst, ISO und mehr erstellen und bearbeiten",
-                "it": "Creare e modificare tar.gz, tar.zst, ISO e altro",
-                "ja": "tar.gz、tar.zst、ISO などの作成と編集",
-                "fa": "ساخت و ویرایش tar.gz، tar.zst، ISO و موارد دیگر",
-                "pl": "Tworzenie i edycja tar.gz, tar.zst, ISO i innych",
-                "pt-BR": "Criar e editar tar.gz, tar.zst, ISO e mais",
-                "ru": "Создание и изменение tar.gz, tar.zst, ISO и других",
-                "uk": "Створення й редагування tar.gz, tar.zst, ISO та інших",
-                "es-MX": "Crear y editar tar.gz, tar.zst, ISO y más",
-                "ko": "tar.gz, tar.zst, ISO 등 생성 및 편집",
-                "nl": "tar.gz, tar.zst, ISO en meer maken en bewerken",
-                "tr": "tar.gz, tar.zst, ISO ve diğerlerini oluşturma ve düzenleme",
-                "vi": "Tạo và chỉnh sửa tar.gz, tar.zst, ISO và nhiều hơn nữa",
-                "ar": "إنشاء ملفات tar.gz وtar.zst وISO وغيرها وتحريرها",
-                "ca": "Crea i edita tar.gz, tar.zst, ISO i més",
-                "el": "Δημιουργία και επεξεργασία tar.gz, tar.zst, ISO και άλλων",
-                "nb": "Opprett og rediger tar.gz, tar.zst, ISO og mer",
-                "zh-TW": "建立及編輯 tar.gz、tar.zst、ISO 等格式",
-                "hi": "tar.gz, tar.zst, ISO और अन्य बनाएँ व संपादित करें",
-                "cs": "Vytváření a úpravy tar.gz, tar.zst, ISO a dalších"
-            },
-            "issues": ["228"]
-          },
-          {
-            "type": "feat",
-            "title": {
-                "en": "Compress to tar.gz from Finder",
-                "zh-Hans": "从 Finder 压缩为 tar.gz",
-                "fr": "Compresser en tar.gz depuis le Finder",
-                "de": "Im Finder als tar.gz komprimieren",
-                "it": "Comprimere in tar.gz dal Finder",
-                "ja": "Finder から tar.gz に圧縮",
-                "fa": "فشرده‌سازی به tar.gz از Finder",
-                "pl": "Kompresja do tar.gz z poziomu Findera",
-                "pt-BR": "Compactar em tar.gz pelo Finder",
-                "ru": "Сжатие в tar.gz из Finder",
-                "uk": "Стиснення в tar.gz із Finder",
-                "es-MX": "Comprimir en tar.gz desde el Finder",
-                "ko": "Finder에서 tar.gz로 압축",
-                "nl": "Comprimeren naar tar.gz vanuit de Finder",
-                "tr": "Finder'dan tar.gz olarak sıkıştırma",
-                "vi": "Nén thành tar.gz từ Finder",
-                "ar": "الضغط إلى tar.gz من Finder",
-                "ca": "Comprimeix en tar.gz des del Finder",
-                "el": "Συμπίεση σε tar.gz από το Finder",
-                "nb": "Komprimer til tar.gz fra Finder",
-                "zh-TW": "從 Finder 壓縮成 tar.gz",
-                "hi": "Finder से tar.gz में कंप्रेस करें",
-                "cs": "Komprimace do tar.gz z Finderu"
-            },
-            "issues": ["227"]
-          },
-          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",
@@ -609,35 +550,6 @@
                 "cs": "StuffIt X (.sitx) již není podporován"
             },
             "issues": ["499"]
-          },
-          {
-            "type": "core",
-            "title": {
-                "en": "LZ4 and zstd open with their own libraries",
-                "zh-Hans": "LZ4 和 zstd 改用各自的官方库打开",
-                "fr": "LZ4 et zstd s’ouvrent avec leurs propres bibliothèques",
-                "de": "LZ4 und zstd öffnen mit ihren eigenen Bibliotheken",
-                "it": "LZ4 e zstd si aprono con le proprie librerie",
-                "ja": "LZ4 と zstd を公式ライブラリで開く",
-                "fa": "باز شدن LZ4 و zstd با کتابخانه‌های خودشان",
-                "pl": "LZ4 i zstd otwierane własnymi bibliotekami",
-                "pt-BR": "LZ4 e zstd abrem com as próprias bibliotecas",
-                "ru": "LZ4 и zstd открываются собственными библиотеками",
-                "uk": "LZ4 і zstd відкриваються власними бібліотеками",
-                "es-MX": "LZ4 y zstd se abren con sus propias bibliotecas",
-                "ko": "LZ4와 zstd를 각 공식 라이브러리로 열기",
-                "nl": "LZ4 en zstd openen met hun eigen bibliotheken",
-                "tr": "LZ4 ve zstd kendi kütüphaneleriyle açılır",
-                "vi": "LZ4 và zstd mở bằng thư viện riêng",
-                "ar": "فتح LZ4 وzstd بمكتباتهما الخاصة",
-                "ca": "LZ4 i zstd s’obren amb les seves pròpies biblioteques",
-                "el": "Τα LZ4 και zstd ανοίγουν με τις δικές τους βιβλιοθήκες",
-                "nb": "LZ4 og zstd åpnes med egne biblioteker",
-                "zh-TW": "LZ4 與 zstd 改用各自的官方函式庫開啟",
-                "hi": "LZ4 और zstd अपनी लाइब्रेरी से खुलते हैं",
-                "cs": "LZ4 a zstd se otevírají vlastními knihovnami"
-            },
-            "issues": ["228"]
           }
         ]
       },
