@@ -637,6 +637,7 @@ extension AllCoreTests {
         /// format but dmg.
         @Test(arguments: CompressionOptions.Format.allCases)
         func aFailedSaveAsLeavesTheFileItWasToReplace(_ format: CompressionOptions.Format) async throws {
+            _ = builtLrzip
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let file = dir.appendingPathComponent("a.txt")
@@ -664,6 +665,7 @@ extension AllCoreTests {
         /// as it was too, and a Save As that goes through replaces it.
         @Test(arguments: CompressionOptions.Format.allCases)
         func aStoppedSaveAsLeavesTheFileItWasToReplace(_ format: CompressionOptions.Format) async throws {
+            _ = builtLrzip
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let big = dir.appendingPathComponent("big.bin")
@@ -931,6 +933,40 @@ extension AllCoreTests {
             let message = try #require(state.saveError, "saved without room")
             #expect(message.contains("“Tiny”") && message.contains("free"), "\(message)")
             #expect(try Data(contentsOf: archive) == before)
+        }
+
+        /// A save that runs out of room while it writes says so, in every
+        /// format MacPacker writes, and leaves the file it was to replace and
+        /// nothing beside it. A new archive is not checked for room first: its
+        /// size is known only once it is written.
+        @Test(arguments: CompressionOptions.Format.allCases)
+        func aSaveThatRunsOutOfRoomSaysSo(_ format: CompressionOptions.Format) async throws {
+            _ = builtLrzip
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = dir.appendingPathComponent("tiny.dmg")
+            try run("/usr/bin/hdiutil", ["create", "-quiet", "-size", "6m", "-fs", "HFS+", "-volname", "Tiny", image.path])
+            let mount = dir.appendingPathComponent("Tiny")
+            try run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-mountpoint", mount.path, image.path])
+            defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-force", mount.path]) }
+
+            let big = dir.appendingPathComponent("big.bin")
+            try noise(bytes: 8 << 20).write(to: big)
+            let existing = mount.appendingPathComponent("existing.\(format.rawValue)")
+            let before = Data("not to be lost\n".utf8)
+            try before.write(to: existing)
+            let saver = ArchiveSaver(
+                source: nil, splitArchiveName: nil, sourceAsOpened: nil, target: existing,
+                items: [.addFile(archivePath: "big.bin", diskPath: big, modificationDate: nil, posixPermissions: nil)],
+                options: .init(format: format), isSaveAs: true, sourcePassword: nil,
+                passwordResolver: { _ in nil }, folderAccessProvider: nil,
+                onProgress: { _, _, _ in }, cancel: ExtractionCancelFlag())
+            let error = await #expect(throws: (any Error).self) { _ = try await saver.save() }
+            #expect(error?.localizedDescription
+                    == "There isn't enough free space to save \(existing.lastPathComponent). Free up some space and try again.")
+            #expect((try? Data(contentsOf: existing)) == before)
+            let left = try FileManager.default.contentsOfDirectory(atPath: mount.path)
+            #expect(left.filter { !$0.hasPrefix(".") || $0.hasPrefix(".existing") } == [existing.lastPathComponent])
         }
     }
 }

@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <strings.h>
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 
@@ -206,7 +207,8 @@ Z7_COM7F_IMF(COutVolumeStream::Write(const void *data, UInt32 size, UInt32 *proc
         if (fd < 0) return E_FAIL;
         const ssize_t written = pwrite(fd, bytes, chunk, (off_t)offset);
         if (written <= 0) {
-            errorMessage = "Cannot write output file: " + path(index);
+            errorMessage = "Cannot write output file: " + path(index)
+                + (written < 0 ? std::string(": ") + strerror(errno) : std::string());
             return E_FAIL;
         }
         bytes += written;
@@ -249,6 +251,61 @@ Z7_COM7F_IMF(COutVolumeStream::SetSize(UInt64 newSize))
     }
     _length = newSize;
     return S_OK;
+}
+
+/// The archive's file or volumes as `inner` writes them, with the first write
+/// that fails kept back: that write and every one after it are reported done,
+/// and the update stops at its next progress call. 7-Zip's multithreaded bzip2
+/// encoder waits forever once a block's write fails, as the next block's turn
+/// is then never given (BZip2Encoder.cpp, CanWriteEvent), while a stop through
+/// progress ends every encoder. The update then fails with the write's reason,
+/// a full disk among them.
+Z7_CLASS_IMP_COM_1(
+  COutFirstFailureStream
+  , IOutStream
+)
+  Z7_IFACE_COM7_IMP(ISequentialOutStream)
+
+  CMyComPtr<IOutStream> _inner;
+
+public:
+  std::atomic<HRESULT> failure{S_OK};
+
+  explicit COutFirstFailureStream(IOutStream *inner) : _inner(inner) {}
+};
+
+Z7_COM7F_IMF(COutFirstFailureStream::Write(const void *data, UInt32 size, UInt32 *processedSize))
+{
+    if (failure == S_OK) {
+        UInt32 done = 0;
+        const HRESULT hr = _inner->Write(data, size, &done);
+        if (hr == S_OK) {
+            if (processedSize) *processedSize = done;
+            return S_OK;
+        }
+        failure = hr;
+    }
+    if (processedSize) *processedSize = size;
+    return S_OK;
+}
+
+Z7_COM7F_IMF(COutFirstFailureStream::Seek(Int64 offset, UInt32 seekOrigin, UInt64 *newPosition))
+{
+    return _inner->Seek(offset, seekOrigin, newPosition);
+}
+
+Z7_COM7F_IMF(COutFirstFailureStream::SetSize(UInt64 newSize))
+{
+    return _inner->SetSize(newSize);
+}
+
+/// Why a write failed, in the system's words where 7-Zip carries an errno.
+static std::string WriteFailureReason(HRESULT hr) {
+    if ((((UInt32)hr >> 16) & 0x1FFF) == MY_FACILITY_ERRNO)
+        return strerror((int)(hr & 0xFFFF));
+    char code[16];
+    snprintf(code, sizeof(code), "0x%08X", (unsigned)hr);
+    return code;
 }
 
 static FILETIME UnixEpochToFileTime(int64_t unixTime) {
@@ -320,6 +377,8 @@ public:
     void *progressContext = nullptr;
     UInt64 progressTotal = 0;
     bool aborted = false;
+    /// Set once a write of the archive failed: the update is then stopped.
+    const std::atomic<HRESULT> *writeFailure = nullptr;
     /// Backing store for the symlink targets handed to 7-Zip as entry contents.
     /// A deque because CBufInStream keeps a pointer into what it is given, and a
     /// deque never relocates the elements already in it.
@@ -331,6 +390,8 @@ public:
     // IProgress
     Z7_COM7F_IMF(SetTotal(UInt64 total)) {
         progressTotal = total;
+        if (writeFailure && *writeFailure != S_OK)
+            return E_ABORT;
         if (progressCallback && !progressCallback(0, total, progressContext)) {
             aborted = true;
             return E_ABORT;
@@ -338,6 +399,8 @@ public:
         return S_OK;
     }
     Z7_COM7F_IMF(SetCompleted(const UInt64 *completeValue)) {
+        if (writeFailure && *writeFailure != S_OK)
+            return E_ABORT;
         if (progressCallback && completeValue) {
             if (!progressCallback(*completeValue, progressTotal, progressContext)) {
                 aborted = true;
@@ -712,14 +775,14 @@ int sz_update_archive(
         }
 
         // 5. Create the output: one file, or a set of volumes
-        CMyComPtr<ISequentialOutStream> outStreamLoc;
+        CMyComPtr<IOutStream> fileStream;
         COutVolumeStream *volumes = nullptr;
         if (options && options->volume_size > 0) {
             volumes = new COutVolumeStream(dest_path, options->volume_size);
-            outStreamLoc = volumes;
+            fileStream = volumes;
         } else {
             COutFileStream *outFileStream = new COutFileStream;
-            outStreamLoc = outFileStream;
+            fileStream = outFileStream;
             FString destFPath = us2fs(UTF8ToUString(dest_path));
             if (!outFileStream->Create_ALWAYS(destFPath)) {
                 if (error_out) *error_out = makeCError(
@@ -727,9 +790,12 @@ int sz_update_archive(
                 return 1;
             }
         }
+        COutFirstFailureStream *guarded = new COutFirstFailureStream(fileStream);
+        CMyComPtr<ISequentialOutStream> outStreamLoc(guarded);
 
         // 6. Create callback and run update
         CUpdateCallback *callbackSpec = new CUpdateCallback(items, item_count);
+        callbackSpec->writeFailure = &guarded->failure;
         callbackSpec->progressCallback = progress;
         callbackSpec->progressContext = progress_context;
         if (options && options->password)
@@ -737,6 +803,10 @@ int sz_update_archive(
         CMyComPtr<IArchiveUpdateCallback> callback(callbackSpec);
 
         HRESULT hr = outArchive->UpdateItems(outStreamLoc, item_count, callback);
+        // a write that failed after the last progress call ends no update
+        const HRESULT writeFailure = guarded->failure;
+        if (hr == S_OK && writeFailure != S_OK)
+            hr = writeFailure;
         if (hr != S_OK) {
             // Nothing half-written stays behind under the name that was picked.
             std::string volumeError = volumes ? volumes->errorMessage : std::string();
@@ -744,10 +814,16 @@ int sz_update_archive(
                 volumes->removeAll();
             } else {
                 outStreamLoc.Release();
+                fileStream.Release();
                 unlink(dest_path);
             }
             if (!volumeError.empty()) {
                 if (error_out) *error_out = makeCError(volumeError);
+                return 1;
+            }
+            if (writeFailure != S_OK) {
+                if (error_out) *error_out = makeCError(
+                    "Cannot write the archive: " + WriteFailureReason(writeFailure));
                 return 1;
             }
             if (callbackSpec->aborted) {

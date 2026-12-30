@@ -48,6 +48,8 @@ enum FreeSpace {
         let ns = error as NSError
         if ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOSPC) { return true }
         if ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError { return true }
+        // libarchive's "Write error", its errno beside it
+        if let failure = error as? LibarchiveError, failure.code == ENOSPC { return true }
         if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? Error, isOutOfSpace(underlying) { return true }
         let text = String(describing: error).lowercased()
         return text.contains("no space left") || text.contains("not enough space")

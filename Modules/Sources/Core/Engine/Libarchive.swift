@@ -21,6 +21,8 @@ struct LibarchiveError: LocalizedError, CustomStringConvertible {
     let message: String
     /// The archive ended before it should have: cut short.
     let truncated: Bool
+    /// The system's error behind it, such as a full disk's ENOSPC; 0 for none.
+    let code: Int32
 
     var description: String { message }
     var errorDescription: String? { message }
@@ -28,6 +30,7 @@ struct LibarchiveError: LocalizedError, CustomStringConvertible {
     init(_ archive: OpaquePointer?, _ fallback: String) {
         let text = archive.flatMap { archive_error_string($0) }.map { String(cString: $0) } ?? fallback
         message = text
+        code = archive.map { archive_errno($0) } ?? 0
         let lowered = text.lowercased()
         truncated = lowered.contains("truncated") || lowered.contains("premature end")
             || lowered.contains("unexpected end")
