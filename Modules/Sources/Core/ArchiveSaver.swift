@@ -528,30 +528,44 @@ final actor ArchiveSaver {
     }
 
     /// Before anything is written: refused, with what it needs and what there
-    /// is, when a disk it writes to hasn't room for it. Roughly — an archive's
-    /// size is known only once written, so it counts what it can't know as not
-    /// compressing at all. A new archive is left to try.
+    /// is, when a disk it writes to hasn't room for it.
     private func checkFreeSpace() throws {
-        guard let source else { return }
-        let scratch = FileManager.default.temporaryDirectory
+        if let short = FreeSpace.shortfall(spaceNeeded(scratch: FileManager.default.temporaryDirectory)) {
+            log.notice("Save refused: not enough free space", context: [
+                "target": target.lastPathComponent, "needed": short.needed, "free": short.free
+            ])
+            throw ArchiveError.saveRefused(
+                "Saving needs about \(short.needed) of free space on “\(short.volume)”, but only \(short.free) is free. Free up some space and try again.")
+        }
+    }
+
+    /// What the save writes, and where: into `scratch`, the temporary folder,
+    /// or beside the target. Roughly — an archive's size is known only once
+    /// written, so it counts what it can't know as not compressing at all. A
+    /// new archive is left to try.
+    func spaceNeeded(scratch: URL) -> [FreeSpace.Need] {
+        guard let source else { return [] }
         let added = FreeSpace.added(by: items)
         let archive = FreeSpace.size(of: source)
         let listed = FreeSpace.size(of: opened?.listed ?? source)
         let unpacked = max(opened?.unpackedSize ?? listed, 0)
-        let inPlace = !isSaveAs
         var needs: [FreeSpace.Need] = []
         // the source's entries, extracted for a writer that doesn't read it
         if extractsSource { needs.append(.init(bytes: unpacked, at: scratch)) }
-        // what is written: in place, first beside the source and then over it
-        func output(_ bytes: Int64) {
-            needs.append(.init(bytes: bytes, at: inPlace ? scratch : target))
-            if inPlace { needs.append(.init(bytes: bytes, at: target)) }
-        }
+        // What is written goes beside the target: in place, into a file of its
+        // own on the target's drive, swapped in at the end (`workFolder`).
+        // ponytail: where macOS gives no such folder it goes to the temporary
+        // folder first, not counted there.
+        func output(_ bytes: Int64) { needs.append(.init(bytes: bytes, at: target)) }
         // added up clamped: a crafted archive states sizes past what 64 bits hold
         let all = (extractsSource ? unpacked : listed).addingClamped(added)
         let written = (extractsSource ? unpacked : archive).addingClamped(added)
         switch Writer(format) {
         case .sevenZip:
+            // a Save into another file updates a copy of the source made there
+            if !extractsSource, !isSaveAs, source.standardizedFileURL != target.standardizedFileURL {
+                needs.append(.init(bytes: archive, at: target))
+            }
             output(written)
         case .libarchive where format == .iso:
             // libarchive keeps the data in a file of its own until the end
@@ -568,13 +582,7 @@ final actor ArchiveSaver {
             needs.append(.init(bytes: all.addingClamped(all), at: scratch))
             output(all)
         }
-        if let short = FreeSpace.shortfall(needs) {
-            log.notice("Save refused: not enough free space", context: [
-                "target": target.lastPathComponent, "needed": short.needed, "free": short.free
-            ])
-            throw ArchiveError.saveRefused(
-                "Saving needs about \(short.needed) of free space on “\(short.volume)”, but only \(short.free) is free. Free up some space and try again.")
-        }
+        return needs
     }
 
     /// A folder of its own in the temporary directory, for one write.

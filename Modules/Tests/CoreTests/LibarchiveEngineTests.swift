@@ -795,6 +795,37 @@ extension AllCoreTests {
             #expect(FreeSpace.shortfall([.init(bytes: half, at: dir), .init(bytes: half, at: dir)]) != nil)
         }
 
+        /// A save counts what it writes once, beside the target: in place, the
+        /// new archive is written there and swapped in, and nothing big goes to
+        /// the temporary folder. Counted there too, adding a file to an archive
+        /// of 60 GB on a startup disk with 100 GB free was refused. A Save into
+        /// another file counts the copy of the source it updates there as well.
+        @Test(arguments: [("zip", false), ("tar", false), ("zip", true)])
+        func aSaveCountsWhatItWritesOnceBesideTheTarget(_ ending: String, intoAnother: Bool) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let scratch = dir.appendingPathComponent("scratch")
+            let archive = dir.appendingPathComponent("archive.\(ending)")
+            try noise(bytes: 1 << 20).write(to: archive)
+            let addedFile = dir.appendingPathComponent("added.bin")
+            try noise(bytes: 1000).write(to: addedFile)
+            let target = intoAnother ? dir.appendingPathComponent("other/archive.\(ending)") : archive
+            let format: CompressionOptions.Format = ending == "zip" ? .zip : .tar
+            let saver = ArchiveSaver(
+                source: archive, splitArchiveName: nil, sourceAsOpened: nil, target: target,
+                items: [.addFile(archivePath: "added.bin", diskPath: addedFile, modificationDate: nil, posixPermissions: nil)],
+                options: .init(format: format), isSaveAs: false, sourcePassword: nil,
+                passwordResolver: { _ in nil }, folderAccessProvider: nil, onProgress: { _, _, _ in },
+                opened: .init(engine: format == .zip ? Archive7ZipEngine() : ArchiveLibarchiveEngine(),
+                              engineType: format == .zip ? .`7zip` : .libarchive,
+                              listed: archive, format: format, unpackedSize: 1 << 20))
+
+            let needs = await saver.spaceNeeded(scratch: scratch)
+            func bytes(at folder: URL) -> Int64 { needs.filter { $0.at == folder }.reduce(0) { $0 + $1.bytes } }
+            #expect(bytes(at: scratch) == 0)
+            #expect(bytes(at: target) == (1 << 20) * (intoAnother ? 2 : 1) + 1000)
+        }
+
         @Test func runningOutOfRoomIsToldApart() {
             #expect(FreeSpace.isOutOfSpace(POSIXError(.ENOSPC)))
             #expect(FreeSpace.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)))
