@@ -585,9 +585,8 @@ extension AllCoreTests {
             #expect(try files(in: copied) == ["b.txt": Data("a\n".utf8), "c.txt": Data("a\n".utf8)])
         }
 
-        /// Stopped partway — Quick Compress and the Finder's entries can be —
-        /// a new archive of any format is not written. A window's Save can't
-        /// be stopped.
+        /// Stopped partway — by Cancel in a window, in Quick Compress or for
+        /// the Finder's entries — a new archive of any format is not written.
         @Test(arguments: CompressionOptions.Format.others)
         func aStoppedSaveWritesNothing(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
