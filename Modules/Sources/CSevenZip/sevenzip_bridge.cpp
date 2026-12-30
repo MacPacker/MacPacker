@@ -6,6 +6,7 @@
 
 #include "include/sevenzip_bridge.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -345,6 +346,124 @@ static bool handlerMatchesExtension(UInt32 formatIndex, const UString &extension
     return false;
 }
 
+static const UInt32 kIsoSectorSize = 2048;
+
+/// Where an ISO image describes its file trees, as offsets of the sectors.
+struct IsoTrees {
+    UInt64 first = 0;   // the first tree, 0 when `stream` is not an ISO image
+    UInt64 joliet = 0;  // the last one with Joliet names, 0 when there is none
+};
+
+/// Reads the volume descriptors of an ISO image: a sector each, from sector 16.
+static IsoTrees findIsoTrees(IInStream *stream) {
+    static const Byte kPrimary = 1, kSupplementary = 2, kTerminator = 255;
+    IsoTrees trees;
+    Byte sector[kIsoSectorSize];
+    UInt64 offset = 16 * kIsoSectorSize;
+    if (stream->Seek((Int64)offset, STREAM_SEEK_SET, nullptr) != S_OK)
+        return trees;
+    for (; ReadStream_FALSE(stream, sector, sizeof(sector)) == S_OK; offset += sizeof(sector)) {
+        if (memcmp(sector + 1, "CD001", 5) != 0 || sector[0] == kTerminator)
+            break;
+        if (sector[0] != kPrimary && sector[0] != kSupplementary)
+            continue;
+        if (trees.first == 0)
+            trees.first = offset;
+        // As CVolumeDescriptor::IsJoliet: the flags, and the escape sequence of
+        // one of the three levels of UCS-2.
+        const Byte *escape = sector + 88;
+        if (sector[0] == kSupplementary && (sector[7] & 1) == 0
+            && escape[0] == '%' && escape[1] == '/'
+            && (escape[2] == '@' || escape[2] == 'C' || escape[2] == 'E'))
+            trees.joliet = offset;
+    }
+    return trees;
+}
+
+/// An ISO image whose Joliet tree comes first, until restore().
+///
+/// An image can hold its tree twice, the second time with Joliet names. Since
+/// 26.07, 7-Zip reads the first tree when that has Rock Ridge data, which it
+/// can't always read the names of: macOS's own `hdiutil makehybrid` writes none,
+/// so `run.sh` was listed as `RUN.SH`; one that goes on in a second record is
+/// cut off, and two folders can become one; and a deeply nested folder ends up
+/// elsewhere. 7-Zip takes the Joliet tree when it meets that before any other,
+/// so the two descriptors trade places while it opens the image. That is the
+/// tree it read up to 26.06, and the other one is not looked at, as then.
+class CJolietFirstInStream final :
+    public IInStream,
+    public CMyUnknownImp
+{
+    Z7_COM_UNKNOWN_IMP_2(ISequentialInStream, IInStream)
+
+    struct Sector {
+        UInt64 offset;
+        Byte bytes[kIsoSectorSize];  // what is read there
+    };
+
+    CMyComPtr<IInStream> _stream;
+    Sector _sectors[2];
+    bool _swapped = false;
+    UInt64 _position = 0;
+
+public:
+    explicit CJolietFirstInStream(IInStream *stream) : _stream(stream) {}
+
+    HRESULT swap(const IsoTrees &trees) {
+        _sectors[0].offset = trees.first;
+        _sectors[1].offset = trees.joliet;
+        for (int i = 0; i < 2; i++) {
+            RINOK(_stream->Seek((Int64)_sectors[1 - i].offset, STREAM_SEEK_SET, &_position))
+            RINOK(ReadStream_FALSE(_stream, _sectors[i].bytes, kIsoSectorSize))
+        }
+        _swapped = true;
+        return _stream->Seek(0, STREAM_SEEK_SET, &_position);
+    }
+
+    /// From now on reads as the image does: a boot image can span the sectors.
+    void restore() { _swapped = false; }
+
+    Z7_COM7F_IMF(Read(void *data, UInt32 size, UInt32 *processedSize)) {
+        UInt32 processed = 0;
+        const HRESULT hr = _stream->Read(data, size, &processed);
+        if (_swapped) {
+            for (const Sector &sector : _sectors) {
+                const UInt64 start = std::max(_position, sector.offset);
+                const UInt64 end = std::min(_position + processed, sector.offset + kIsoSectorSize);
+                if (start < end)
+                    memcpy((Byte *)data + (start - _position), sector.bytes + (start - sector.offset),
+                           (size_t)(end - start));
+            }
+        }
+        _position += processed;
+        if (processedSize) *processedSize = processed;
+        return hr;
+    }
+
+    Z7_COM7F_IMF(Seek(Int64 offset, UInt32 seekOrigin, UInt64 *newPosition)) {
+        const HRESULT hr = _stream->Seek(offset, seekOrigin, &_position);
+        if (newPosition) *newPosition = _position;
+        return hr;
+    }
+};
+
+/// Opens `stream` with the ISO handler `archive`, see CJolietFirstInStream.
+static HRESULT openIso(IInArchive *archive, IInStream *stream, const UInt64 *maxCheckStart,
+                       IArchiveOpenCallback *callback)
+{
+    const IsoTrees trees = findIsoTrees(stream);
+    RINOK(stream->Seek(0, STREAM_SEEK_SET, nullptr))
+    if (trees.joliet == 0)
+        return archive->Open(stream, maxCheckStart, callback);
+
+    auto *jolietFirst = new CJolietFirstInStream(stream);
+    CMyComPtr<IInStream> jolietFirstRef = jolietFirst;
+    RINOK(jolietFirst->swap(trees))
+    const HRESULT hr = archive->Open(jolietFirst, maxCheckStart, callback);
+    jolietFirst->restore();
+    return hr;
+}
+
 /// Try all registered formats against the given seekable stream, each allowed
 /// to look for its signature in the first `maxCheckStart` bytes.
 /// Handlers flagged kByExtOnlyOpen are only tried when `sourceName` has a
@@ -391,12 +510,15 @@ static HRESULT tryOpenStream(
         UInt64 newPos;
         stream->Seek(0, STREAM_SEEK_SET, &newPos);
 
-        hr = archive->Open(stream, &maxCheckStart, callback);
+        NWindows::NCOM::CPropVariant propName;
+        GetHandlerProperty2(i, NArchive::NHandlerPropID::kName, &propName);
+        const std::string format = PropVariantToUTF8(propName);
+
+        hr = format == "Iso" ? openIso(archive, stream, &maxCheckStart, callback)
+                             : archive->Open(stream, &maxCheckStart, callback);
         if (hr == S_OK) {
             archiveOut = archive;
-            NWindows::NCOM::CPropVariant propName;
-            GetHandlerProperty2(i, NArchive::NHandlerPropID::kName, &propName);
-            formatOut = PropVariantToUTF8(propName);
+            formatOut = format;
             return S_OK;
         }
         archive->Close();
@@ -413,6 +535,9 @@ static HRESULT tryOpenStream(
 /// self-extracting archive opens as the program, whose handler names the
 /// archive behind it as the main subfile, opened in turn by sz_open.
 ///
+/// An ISO image too damaged to open is not searched: what is found there is one
+/// of its files, and would be shown in the image's place.
+///
 /// Shared with the write bridge, which has to open a file it changes as the
 /// archive it was read as: a pending removal names entries by their number.
 HRESULT sz_open_stream(
@@ -423,10 +548,11 @@ HRESULT sz_open_stream(
     const UString &sourceName)
 {
     // the start alone, then a search of the first 4 MB
-    for (const UInt64 maxCheckStart : {(UInt64)0, (UInt64)1 << 22})
-        if (tryOpenStream(stream, archiveOut, formatOut, callback, maxCheckStart, sourceName) == S_OK)
-            return S_OK;
-    return S_FALSE;
+    if (tryOpenStream(stream, archiveOut, formatOut, callback, 0, sourceName) == S_OK)
+        return S_OK;
+    if (findIsoTrees(stream).first != 0)
+        return S_FALSE;
+    return tryOpenStream(stream, archiveOut, formatOut, callback, (UInt64)1 << 22, sourceName);
 }
 
 /// The path of entry `index`, or for an entry without one the name 7-Zip's own

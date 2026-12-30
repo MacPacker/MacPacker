@@ -19,6 +19,41 @@
     "comingNext": {},
     "versions": [
       {
+        "version": "1.6.0",
+        "items": [
+          {
+            "type": "core",
+            "highlight": true,
+            "title": {
+                "en": "Update 7-Zip to v26.07",
+                "zh-Hans": "更新 7-Zip 至 v26.07",
+                "fr": "Mise à jour de 7-Zip vers la version 26.07",
+                "de": "7-Zip auf Version 26.07 aktualisiert",
+                "it": "Aggiornamento di 7-Zip alla versione 26.07",
+                "ja": "7-Zip を v26.07 に更新",
+                "fa": "به‌روزرسانی 7-Zip به نسخه 26.07",
+                "pl": "Aktualizacja 7-Zip do wersji 26.07",
+                "pt-BR": "Atualização do 7-Zip para a versão 26.07",
+                "ru": "Обновление 7-Zip до версии 26.07",
+                "uk": "Оновлення 7-Zip до версії 26.07",
+                "es-MX": "Actualización de 7-Zip a la versión 26.07",
+                "ko": "7-Zip을 v26.07로 업데이트",
+                "nl": "7-Zip bijgewerkt naar v26.07",
+                "tr": "7-Zip v26.07'ye güncellendi",
+                "vi": "Cập nhật 7-Zip lên v26.07",
+                "ar": "تحديث 7-Zip إلى الإصدار 26.07",
+                "ca": "Actualització de 7-Zip a la versió 26.07",
+                "el": "Ενημέρωση του 7-Zip στην έκδοση 26.07",
+                "nb": "7-Zip oppdatert til versjon 26.07",
+                "zh-TW": "7-Zip 更新至 26.07 版",
+                "hi": "7-Zip को संस्करण 26.07 में अपडेट किया गया",
+                "cs": "Aktualizace 7-Zipu na verzi 26.07"
+            },
+            "issues": ["530"]
+          }
+        ]
+      },
+      {
         "version": "1.5.0",
         "items": [
           {
