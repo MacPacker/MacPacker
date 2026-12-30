@@ -327,13 +327,16 @@ final actor ArchiveSaver {
         }
     }
 
-    /// `job` written by `writer` to `target`. The engine can't write over the
-    /// archive it reads. So when the new archive replaces its source, the engine
-    /// writes it to a work file, and we swap that file in once it is complete.
-    /// We delete the work folder in every case: after the swap, after an error,
-    /// and after a cancelled write.
+    /// `job` written by `writer` to `target`. 7-Zip empties the file it
+    /// writes as it starts and removes it when it fails, and it can't write over
+    /// the archive it reads. So when there is a file at `target` — the source,
+    /// or the file a Save As replaces — the engine writes to a work file, and we
+    /// swap that file in once it is complete: a save that fails or is stopped
+    /// leaves what was there. Volumes are new files beside `target`, and 7-Zip
+    /// refuses ones that are there. We delete the work folder in every case:
+    /// after the swap, after an error, and after a cancelled write.
     private nonisolated static func write(_ job: ArchiveWriteJob, with writer: ArchiveWriting, to target: URL) throws {
-        guard job.replacesSource else {
+        guard job.replacesSource || ((job.options.volumeSize ?? 0) == 0 && occupied(target)) else {
             try writer.write(job, to: target)
             return
         }
@@ -371,14 +374,14 @@ final actor ArchiveSaver {
                 source = opened.listed
             }
         }
-        // Over the archive it was read from, through a file of its own: a save
-        // that fails leaves it as it was.
-        let inPlace = self.source.map { FileManager.default.fileExists(atPath: target.path)
-            && $0.standardizedFileURL == target.standardizedFileURL } ?? false
-        // built on the archive's drive, so that swapping it in is a rename on
+        // Over a file that is there — the archive it was read from, or the
+        // file a Save As replaces — through a file of its own: a save that
+        // fails or is stopped leaves it as it was.
+        let replaces = Self.occupied(target)
+        // built on the target's drive, so that swapping it in is a rename on
         // an external drive too (#486)
         let file = target
-        let work = inPlace ? try await runBlocking { try Self.workFolder(for: file) } : nil
+        let work = replaces ? try await runBlocking { try Self.workFolder(for: file) } : nil
         defer { if let work { try? FileManager.default.removeItem(at: work) } }
         let output = work?.appendingPathComponent(file.lastPathComponent) ?? file
         let written = compressedAfter ? scratch.appendingPathComponent(Self.tarName(for: target)) : output
@@ -412,7 +415,7 @@ final actor ArchiveSaver {
                         written, to: output, as: format, level: level, lrzipVersion: lrzipVersion, progress: compressing)
                 }
             }
-            if inPlace { try await runBlocking { try SafeFileReplacer.swap(file, with: output) } }
+            if replaces { try await runBlocking { try SafeFileReplacer.swap(file, with: output) } }
         } catch {
             try? FileManager.default.removeItem(at: output)
             throw error
@@ -655,6 +658,13 @@ final actor ArchiveSaver {
     /// use that folder for a file it may write to. If macOS gives us no such
     /// folder, we use a new folder in the system temp folder instead. This is
     /// blocking file work, so call it off the cooperative pool.
+    /// Whether anything is at `url`, a link too, even one to nothing: written
+    /// through, a link would put the archive wherever it points.
+    nonisolated static func occupied(_ url: URL) -> Bool {
+        var status = stat()
+        return lstat(url.path, &status) == 0
+    }
+
     nonisolated static func workFolder(for original: URL) throws -> URL {
         let fm = FileManager.default
         if let folder = try? fm.url(

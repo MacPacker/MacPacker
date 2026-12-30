@@ -630,6 +630,63 @@ extension AllCoreTests {
             #expect(try Data(contentsOf: archive) == before)
         }
 
+        /// A Save As over another file — the save panel's Replace — that
+        /// fails leaves that file as it was, byte for byte: until the new
+        /// archive is complete it is written beside it, then swapped in. It
+        /// was written over from the start and removed on the failure, in every
+        /// format but dmg.
+        @Test(arguments: CompressionOptions.Format.allCases)
+        func aFailedSaveAsLeavesTheFileItWasToReplace(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: file, atomically: true, encoding: .utf8)
+            let archive = dir.appendingPathComponent("source.zip")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([file], to: archive) != nil)
+            let existing = dir.appendingPathComponent("existing.\(format.rawValue)")
+            let before = Data("not to be lost\n".utf8)
+            try before.write(to: existing)
+
+            let state = try await window(on: archive)
+            let vanishing = dir.appendingPathComponent("vanishing.txt")
+            try "soon gone\n".write(to: vanishing, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [vanishing]).value)
+            try FileManager.default.removeItem(at: vanishing)
+            await state.save(to: existing, options: .init(format: format))?.value
+            #expect(state.saveError != nil, "saved without the file it was to add")
+            #expect((try? Data(contentsOf: existing)) == before)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["a.txt", "existing.\(format.rawValue)", "source.zip"])
+        }
+
+        /// Stopped while it writes, a Save As over another file leaves that file
+        /// as it was too, and a Save As that goes through replaces it.
+        @Test(arguments: CompressionOptions.Format.allCases)
+        func aStoppedSaveAsLeavesTheFileItWasToReplace(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let big = dir.appendingPathComponent("big.bin")
+            try noise(bytes: 8 << 20).write(to: big)
+            let existing = dir.appendingPathComponent("existing.\(format.rawValue)")
+            let before = Data("not to be lost\n".utf8)
+            func saver(_ cancel: ExtractionCancelFlag, stopping: Bool) -> ArchiveSaver {
+                ArchiveSaver(
+                    source: nil, splitArchiveName: nil, sourceAsOpened: nil, target: existing,
+                    items: [.addFile(archivePath: "big.bin", diskPath: big, modificationDate: nil, posixPermissions: nil)],
+                    options: .init(format: format), isSaveAs: true, sourcePassword: nil,
+                    passwordResolver: { _ in nil }, folderAccessProvider: nil,
+                    onProgress: { _, _, _ in if stopping { cancel.cancel() } }, cancel: cancel)
+            }
+            try before.write(to: existing)
+            await #expect(throws: (any Error).self) { _ = try await saver(ExtractionCancelFlag(), stopping: true).save() }
+            #expect((try? Data(contentsOf: existing)) == before)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["big.bin", "existing.\(format.rawValue)"])
+
+            _ = try await saver(ExtractionCancelFlag(), stopping: false).save()
+            #expect((try? Data(contentsOf: existing)) != before)
+        }
+
         /// A save that fails says why: libarchive in its own words, which
         /// name the entry or the limit, a compressor in a sentence that names
         /// no library. Never "The operation couldn't be completed. (Core.…)".
