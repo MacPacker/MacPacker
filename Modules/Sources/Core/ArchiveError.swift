@@ -18,6 +18,9 @@ enum ArchiveError: Error, LocalizedError {
     case saveRefused(_ message: String)
     /// The engine that reads the archive cannot test it.
     case testUnsupported
+    /// The engine chosen in Settings cannot test the archive, though another
+    /// could; says which format's choice that is.
+    case testRefused(_ message: String)
 
     /// Without this the UI shows `localizedDescription`'s generic "The operation
     /// couldn't be completed" for every one of these, which is how a wrong
@@ -31,6 +34,7 @@ enum ArchiveError: Error, LocalizedError {
         case .xadError(let code, let message): return "\(message) (error \(code))"
         case .saveRefused(let message): return message
         case .testUnsupported: return "Testing isn't supported for this format."
+        case .testRefused(let message): return message
         }
     }
 }

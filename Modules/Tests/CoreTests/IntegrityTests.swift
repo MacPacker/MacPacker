@@ -295,24 +295,55 @@ extension AllCoreTests {
             #expect(job.testResult == nil)
         }
 
-        /// A test runs on the engine the catalog says can test the format,
-        /// whichever engine was picked to open it: here XAD, which cannot test,
-        /// nor read a split set.
+        /// With the engines chosen in Settings, a test runs on the engine chosen
+        /// for the format or not at all, and says so: here XAD for zip, which
+        /// can't test, nor read a split set, and libarchive, left as the iso's
+        /// engine, which can't tell an image cut short from a whole one. Only an
+        /// engine MacPacker picked gives way to one that can test, as the iso
+        /// does on 7-Zip in `aNewFormatTestsWholeOnTheEngineThatOpensIt`.
         @Test(arguments: [
-            ("damaged/crc.zip", ["folder/README.md"]),
-            ("zip/split_pk.zip", []),
+            ("damaged/crc.zip", "zip", "xad", "ZIP Archive"),
+            ("zip/split_pk.zip", "zip", "xad", "ZIP Archive"),
+            ("defaultArchives/defaultArchive.iso", "iso", nil, "ISO Disk Image"),
         ])
-        func aTestRunsOnTheEngineThatCanTest(arg: (String, [String])) async throws {
+        func anEngineChosenInSettingsThatCantTestSaysSo(arg: (String, String, String?, String)) async throws {
             let catalog = ArchiveTypeCatalog()
             let store = ArchiveEngineConfigStore(catalog: catalog, defaults: isolatedDefaults())
             store.isAutomatic = false
-            store.setSelectedEngine(.xad, for: "zip")
+            if let engine = arg.2.flatMap(ArchiveEngineType.init(configId:)) {
+                store.setSelectedEngine(engine, for: arg.1)
+            }
 
             let job = try await test(
                 fixture(arg.0),
                 engines: ArchiveEngineSelector(catalog: catalog, configStore: store))
 
-            #expect(job.testResult == ArchiveTestResult(damagedEntries: arg.1))
+            #expect(job.state == .failed("The engine selected for \(arg.3) in Settings can't test it."))
+            #expect(job.testResult == nil)
+        }
+
+        /// An engine chosen in Settings that can test is the one that does,
+        /// though the format's own would too: 7-Zip for a tar, which libarchive
+        /// tests otherwise.
+        @Test func anEngineChosenInSettingsTests() async throws {
+            let catalog = ArchiveTypeCatalog()
+            let store = ArchiveEngineConfigStore(catalog: catalog, defaults: isolatedDefaults())
+            store.isAutomatic = false
+            store.setSelectedEngine(.`7zip`, for: "tar")
+            let since = Date()
+            let file = fixture("defaultArchives/defaultArchive.tar")
+
+            let job = try await test(file, engines: ArchiveEngineSelector(catalog: catalog, configStore: store))
+
+            #expect(job.testResult == ArchiveTestResult(damagedEntries: []))
+            let logs = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).ndjson")
+            defer { try? FileManager.default.removeItem(at: logs) }
+            try tb.exportRecentLogs(since: since, to: logs)
+            let tested = try String(contentsOf: logs, encoding: .utf8).split(separator: "\n")
+                .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+                .compactMap { $0["message"] as? String }
+                .filter { $0.hasPrefix("Testing archive") && $0.contains(file.lastPathComponent) }
+            #expect(tested.contains { $0.contains("\"engine\":\"7zip\"") }, "\(tested)")
         }
 
         /// The toolbar tests the archive the window opened, under that
