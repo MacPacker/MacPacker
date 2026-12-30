@@ -288,10 +288,11 @@ public final class ArchiveOutlineController: NSViewController {
         // An archive holding a single folder at its top opens it in the tree,
         // one click less to what it holds (#251 A1). Once per archive opened:
         // not on a save's rereading, which keeps what was left open or shut.
+        // An app stays shut: it reads as one item, as in Finder.
         if let state, let root = state.root, !topRows.isEmpty, openedSingleFolderOf != ObjectIdentifier(root) {
             openedSingleFolderOf = ObjectIdentifier(root)
             if !reread, !state.isSaving, !searching, state.selectedItem == nil || state.selectedItem === root,
-               topRows.count == 1, let only = topRows.first, only.isFolder {
+               topRows.count == 1, let only = topRows.first, only.isFolder, !only.isAppBundle {
                 outlineView.expandItem(only)
             }
         }
@@ -838,7 +839,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
             if let cached = item.icon {
                 icon = cached
             } else {
-                icon = item.isFolder ? NSWorkspace.shared.icon(for: .folder)
+                icon = item.isFolder ? NSWorkspace.shared.icon(for: item.isAppBundle ? .applicationBundle : .folder)
                     : NSWorkspace.shared.icon(forFileType: (item.name as NSString).pathExtension)
                 item.icon = icon
             }

@@ -10,6 +10,7 @@
 
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 @testable import Core
 
 extension AllCoreTests {
@@ -102,6 +103,25 @@ extension AllCoreTests {
             #expect(info.location == ["smoke.zip"])
             #expect(info.size == 437)
             #expect(info.itemCount == 1)
+        }
+
+        /// Finder says "Application", in the user's language: not "Folder", as
+        /// its entry in the archive is one.
+        @Test("An app selected: an application, with what it holds")
+        func appInfo() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let contents = dir.appending(path: "Probe.app/Contents")
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            try Data("plist".utf8).write(to: contents.appending(component: "Info.plist"))
+            try run("/usr/bin/zip", ["-r", "probe.zip", "Probe.app"], cwd: dir)
+            let state = try await open(dir.appending(component: "probe.zip"))
+            state.selectedItems = [try entry("Probe.app", in: state)]
+
+            let info = try #require(state.inspectorInfo(file: nil))
+            #expect(info.kind?.lowercased() == UTType.applicationBundle.localizedDescription?.lowercased())
+            #expect(info.kind?.first?.isUppercase == true)
+            #expect(info.itemCount == 2)
         }
 
         @Test("Several selected: counted, their sizes added up")

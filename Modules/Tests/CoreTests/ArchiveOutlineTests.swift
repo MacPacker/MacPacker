@@ -11,6 +11,7 @@ import AppKit
 import Quartz
 import Testing
 import Foundation
+import UniformTypeIdentifiers
 @testable import ArchiveUI
 @testable import Core
 
@@ -93,6 +94,71 @@ extension AllCoreTests {
             #expect(state.childItems?.count == 1)
             #expect(try await eventually { window.outlineView.row(forItem: reread) >= 0 }, "rows: \(names(window))")
             #expect(!window.outlineView.isItemExpanded(reread), "a save opened what was left shut")
+        }
+
+        /// An app reads as one item, as in Finder: alone at the top it stays
+        /// shut, in the window and in Quick Look, and has an app's icon. What
+        /// it holds is still a click on its triangle away.
+        @Test(arguments: [true, false])
+        func anAppIsOneItemWithAnAppsIcon(withFolderEntries: Bool) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            let plist = source.appendingPathComponent("Probe.app/Contents/Info.plist")
+            try FileManager.default.createDirectory(at: plist.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("plist".utf8).write(to: plist)
+            let archive = dir.appendingPathComponent("probe.zip")
+            // -D: no entries for the folders, which the listing then makes up
+            try run("/usr/bin/zip", [withFolderEntries ? "-r" : "-rD", archive.path, "Probe.app"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let defaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.defaults = defaults
+            state.listDefaults = defaults
+            state.open(url: archive)
+            try await state.openTask?.value
+            let app = try #require(state.childItems?.first { $0.name == "Probe.app" })
+            #expect(app.type == (withFolderEntries ? .directory : .virtual))
+
+            for features in [ArchiveOutlineFeatures.window, .preview] {
+                let list = makeList(features, for: state)
+                let outline = list.outlineView
+                #expect(names(list) == ["Probe.app"], "the app opened by itself")
+                let contents = try #require(state.displayedChildren(of: app).first)
+                for (item, type) in [(app, UTType.applicationBundle), (contents, .folder)] {
+                    item.icon = nil
+                    let cell = list.outlineView(outline, viewFor: outline.outlineTableColumn, item: item) as? NSTableCellView
+                    let icon = try #require(cell?.imageView?.image)
+                    #expect(try drawn(icon) == drawn(NSWorkspace.shared.icon(for: type)), "\(item.name)'s icon")
+                }
+
+                #expect(list.outlineView(outline, isItemExpandable: app))
+                outline.expandItem(app)
+                #expect(names(list) == ["Probe.app", "Contents"])
+            }
+        }
+
+        /// The icon as drawn, to compare: its representations differ from one
+        /// copy of an app's icon to the next.
+        private func drawn(_ icon: NSImage) throws -> Data {
+            let bitmap = try #require(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            icon.draw(in: NSRect(x: 0, y: 0, width: 32, height: 32))
+            return try #require(bitmap.tiffRepresentation)
+        }
+
+        /// Only a folder whose name ends in `.app` is an app.
+        @Test func whatCountsAsAnApp() {
+            for (name, type) in [("Probe.app", ArchiveItemType.directory), ("Probe.APP", .directory), ("Probe.app", .virtual)] {
+                #expect(ArchiveItem(name: name, type: type).isAppBundle, "\(name), \(type)")
+            }
+            for (name, type) in [("Probe.app", ArchiveItemType.file), ("Probe", .directory), (".app", .directory),
+                                 ("Probe.app.zip", .directory), ("Probe.bundle", .directory)] {
+                #expect(!ArchiveItem(name: name, type: type).isAppBundle, "\(name), \(type)")
+            }
         }
 
         /// #251 A2. A second archive opened in the window starts with its
