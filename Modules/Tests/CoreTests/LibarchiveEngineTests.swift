@@ -278,6 +278,57 @@ extension AllCoreTests {
             #expect(!FileManager.default.fileExists(atPath: mount.appendingPathComponent("gone.txt").path))
         }
 
+        /// An iso that boots, or carries a second file system — UDF, or HFS+
+        /// for a Mac — opens with its files but can't be changed: saved, it
+        /// would lose its boot record or that file system. A copy as a zip
+        /// still is made. A plain iso stays editable.
+        @Test(arguments: [
+            (["-iso", "-joliet"], true),
+            (["-iso", "-joliet", "-eltorito-boot", "BOOT", "-no-emul-boot"], false),
+            (["-iso", "-joliet", "-udf"], false),
+            (["-iso", "-joliet", "-hfs"], false),
+        ])
+        func anIsoWithMoreThanItsFilesIsReadOnly(_ options: [String], editable: Bool) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = try hdiutilIso(options, in: dir)
+
+            let state = try await window(on: image)
+            // 7-Zip lists a Mac hybrid's HFS+ side, its volume as a folder
+            let file = try #require(paths(in: state).first { $0 == "a.txt" || $0 == "Disc/a.txt" },
+                                    "\(paths(in: state))")
+            #expect(state.canBeEdited == editable)
+            guard !editable else { return }
+            let copy = dir.appendingPathComponent("copy.zip")
+            await state.save(to: copy, options: .init(format: .zip))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            #expect(try sevenZip(sevenZipTool(), ["e", "-so", copy.path, file]) == "a\n")
+        }
+
+        /// Such a disc is written as no format: as an iso it would lose what
+        /// makes it that disc. A file named `.iso` still is written as one.
+        @Test func aBootableOrHybridDiscIsWrittenAsNothing() throws {
+            let catalog = ArchiveTypeCatalog()
+            #expect(catalog.writtenFormat(of: try #require(catalog.getType(for: "isohybrid"))) == nil)
+            #expect(catalog.writtenFormat(forExtension: "iso") == .iso)
+        }
+
+        /// An iso with a master boot record in front, as a Linux installer's
+        /// has to boot from a USB stick, is read-only too.
+        @Test func anIsoThatBootsFromAStickIsReadOnly() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let image = try hdiutilIso(["-iso", "-joliet"], in: dir)
+            let handle = try FileHandle(forWritingTo: image)
+            try handle.seek(toOffset: 510)
+            try handle.write(contentsOf: Data([0x55, 0xAA]))
+            try handle.close()
+
+            let state = try await window(on: image)
+            #expect(paths(in: state).contains("a.txt"))
+            #expect(!state.canBeEdited)
+        }
+
         /// A tar cut short — a download that stopped — opens with what it has,
         /// as it did before MacPacker wrote tars: through 7-Zip, unchanged.
         @Test func aCutShortTarOpens() async throws {
@@ -294,6 +345,20 @@ extension AllCoreTests {
             let state = try await window(on: cut)
             #expect(paths(in: state).contains("a.txt"), "\(paths(in: state))")
             #expect(!state.canBeEdited)
+        }
+
+        /// An iso `hdiutil makehybrid` makes with `options` from a folder that
+        /// holds `a.txt`; `BOOT` stands for a boot image of four sectors.
+        private func hdiutilIso(_ options: [String], in dir: URL) throws -> URL {
+            let source = dir.appendingPathComponent("disc")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            try "a\n".write(to: source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            let boot = dir.appendingPathComponent("boot.img")
+            try Data(count: 4 * 2048).write(to: boot)
+            let image = dir.appendingPathComponent("disc.iso")
+            try run("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-o", image.path]
+                    + options.map { $0 == "BOOT" ? boot.path : $0 } + ["-default-volume-name", "Disc", source.path])
+            return image
         }
     }
 

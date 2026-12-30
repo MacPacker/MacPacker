@@ -128,9 +128,12 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
         return writtenFormat(of: type)
     }
 
-    /// The format the writer writes `type` in; `nil` when it writes none.
+    /// The format the writer writes `type` in; `nil` when it writes none, as
+    /// for a variant: written as the format it varies, it would lose what
+    /// makes it the variant, a bootable iso its boot record.
     public func writtenFormat(of type: ArchiveTypeDto) -> CompressionOptions.Format? {
-        CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
+        guard type.variantOf == nil else { return nil }
+        return CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
     }
 
     /// The format a file called `name` is written in: the writer's for the

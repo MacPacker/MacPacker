@@ -149,10 +149,14 @@ final public class ArchiveTypeDetector: Sendable {
             }
         }
 
-        // 3. plain format by extension
+        // 3. plain format by extension — or a variant of it, a bootable iso,
+        // when the file has the variant's signature
         let lc = url.pathExtension.lowercased()
-        if let type = catalog.getType(where: { $0.extensions.contains(lc) }) {
-            return DetectionResult(type: type, source: .fileExtension)
+        if let type = catalog.getType(where: { $0.extensions.contains(lc) && $0.variantOf == nil }) {
+            let variant = Sandbox.accessSync(url: url) {
+                headerAndTrailer(of: url).flatMap { variant(of: type, header: $0.header, trailer: $0.trailer) }
+            }
+            return DetectionResult(type: variant ?? type, source: .fileExtension)
         }
 
         return nil
@@ -234,10 +238,20 @@ final public class ArchiveTypeDetector: Sendable {
         guard let bytes = headerAndTrailer(of: url) else { return nil }
         for type in catalog.getAllTypes() {
             for group in type.rules where matches(group, header: bytes.header, trailer: bytes.trailer) {
-                return DetectionResult(type: type, source: .magic)
+                let variant = variant(of: type, header: bytes.header, trailer: bytes.trailer)
+                return DetectionResult(type: variant ?? type, source: .magic)
             }
         }
         return nil
+    }
+
+    /// The variant of `type` whose signature the file has: one its writer
+    /// would save without what makes it that variant, as an iso's would its
+    /// boot record. nil for none.
+    private func variant(of type: ArchiveTypeDto, header: [UInt8], trailer: [UInt8]) -> ArchiveTypeDto? {
+        catalog.getAllTypes().first { variant in
+            variant.variantOf == type.id && variant.rules.contains { matches($0, header: header, trailer: trailer) }
+        }
     }
 
     /// Every catalog signature the file has and where, like "tar at 257", in
@@ -256,12 +270,13 @@ final public class ArchiveTypeDetector: Sendable {
         }
     }
 
-    /// The first 65,536 bytes (iso files are detected at 0x8000..0x9000) and the
-    /// last 512 (big enough for e.g. a dmg's koly trailer).
+    /// The first 67,584 bytes (iso files are detected at 0x8000..0x10000, an
+    /// Xbox disc's volume at 0x10000) and the last 512 (big enough for e.g. a
+    /// dmg's koly trailer).
     private func headerAndTrailer(of url: URL) -> (header: [UInt8], trailer: [UInt8])? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { handle.closeFile() }
-        guard let headerData = try? handle.read(upToCount: 65536), !headerData.isEmpty else { return nil }
+        guard let headerData = try? handle.read(upToCount: 65536 + 2048), !headerData.isEmpty else { return nil }
         guard let fileSize = getFileSize(for: url) else { return nil }
         let trailerSize = min(fileSize, 512)
         do { try handle.seek(toOffset: fileSize - trailerSize) } catch { return nil }
