@@ -71,14 +71,15 @@ final actor Archive7ZipEngine: ArchiveEngine {
                 virtualPath: entry.path,
                 type: entry.isDirectory ? .directory : .file,
                 parent: nil,
-                compressedSize: Int(entry.packedSize),
-                uncompressedSize: Int(entry.size),
+                // 7-Zip's sizes are unsigned: a crafted one says up to 2^64 − 1
+                compressedSize: Int(clamping: entry.packedSize),
+                uncompressedSize: Int(clamping: entry.size),
                 modificationDate: entry.modificationDate,
                 posixPermissions: entry.posixPermissions.map { Int($0) })
             items[item.id] = item
             idToUUIDMap[entry.index] = item.id
             
-            uncompressedSizeOverall += Int64(entry.size)
+            uncompressedSizeOverall = uncompressedSizeOverall.addingClamped(Int64(clamping: entry.size))
         }
         
         if szip.isTree {

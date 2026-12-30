@@ -304,7 +304,9 @@ extension BrotliCodec {
         guard input.knowsSize else { return 24 }
         var bits: UInt32 = 10
         // how far back a window of `bits` reaches: BROTLI_MAX_BACKWARD_LIMIT
-        while (UInt64(1) << bits) - 16 < input.size && bits < 24 { bits += 1 }
+        while (UInt64(1) << bits) - 16 < input.size && bits < 24 {
+            bits += 1
+        }
         return bits
     }
 }

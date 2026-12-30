@@ -109,7 +109,7 @@ enum LrzipCodec: FileCodec {
             let text = String(decoding: data, as: UTF8.self)
             said = String((said + text).suffix(4000))
             guard !stopped, let progress, let percent = lastPercent(in: text) else { continue }
-            if !progress(size * UInt64(percent) / 100, size) {
+            if !progress(size.scaled(UInt64(percent), of: 100), size) {
                 stopped = true
                 process.terminate()
             }

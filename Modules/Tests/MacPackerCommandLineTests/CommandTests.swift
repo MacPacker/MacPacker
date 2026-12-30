@@ -115,6 +115,21 @@ struct ListCommandTests {
         try tool.write("broken.zip", "not an archive")
         #expect(try tool.run("list", "broken.zip").code == 2)
     }
+
+    /// An archive whose entries state sizes past what 64 bits hold — a
+    /// crafted one — is listed with each engine that reads its sizes, its
+    /// size the most there is.
+    @Test(arguments: ["7zip", "xad"])
+    func sizesPastWhatFitsAreListed(engine: String) throws {
+        let tool = try Tool()
+        try craftedZip64(stating: [.max, 1 << 63, 1 << 62, 1 << 62, 1 << 62], at: tool.url("crafted.zip"))
+        let listed = try tool.run("list", "--engine", engine, "crafted.zip")
+        #expect(listed.code == 0, "\(listed.err)")
+        #expect(listed.out.contains("f4.bin"))
+        let info = try tool.run("info", "--json", "--engine", engine, "crafted.zip")
+        #expect(info.code == 0, "\(info.err)")
+        #expect((try json(info.out) as? [String: Any])?["size"] as? Int64 == .max, "\(info.out)")
+    }
 }
 
 struct ExtractCommandTests {

@@ -86,8 +86,8 @@ extension ArchiveState {
             let parents = Set(selectedItems.map(\.parent))
             return InspectorInfo(
                 location: parents.count == 1 ? location(of: selectedItems[0]) : [],
-                size: totals.reduce(0) { $0 + $1.size },
-                packedSize: totals.reduce(0) { $0 + $1.packed },
+                size: totals.sizeSum { $0.size },
+                packedSize: totals.sizeSum { $0.packed },
                 itemCount: selectedItems.count
             )
         }
@@ -128,8 +128,8 @@ extension ArchiveState {
             if child.isFolder {
                 next += child.children ?? []
             } else {
-                totals.size += Int64(max(0, child.uncompressedSize))
-                totals.packed += Int64(max(0, child.compressedSize))
+                totals.size = totals.size.addingClamped(Int64(max(0, child.uncompressedSize)))
+                totals.packed = totals.packed.addingClamped(Int64(max(0, child.compressedSize)))
             }
         }
         return totals

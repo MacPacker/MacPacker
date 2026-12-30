@@ -179,7 +179,7 @@ extension SevenZipArchive {
             if rebuild, let sourceArchive {
                 // extracting is the first half of the work, writing the second
                 let firstHalf = progress.map { report in
-                    { (done: UInt64, total: UInt64) in report(done, total * 2) }
+                    { (done: UInt64, total: UInt64) in report(done, total.plus(total)) }
                 }
                 kept = try materializeKeptEntries(
                     kept, from: sourceArchive, into: scratch, progress: firstHalf)
@@ -195,7 +195,7 @@ extension SevenZipArchive {
 
         let writeProgress = rebuild
             ? progress.map { report in
-                { (done: UInt64, total: UInt64) in report(total + done, total * 2) }
+                { (done: UInt64, total: UInt64) in report(total.plus(done), total.plus(total)) }
             }
             : progress
         // what it is updated as when not rebuilt: the source's format
@@ -908,4 +908,14 @@ private func withArrayOfCStrings<R>(
         ptr.map { UnsafePointer($0) }
     }
     return try body(constPtrs)
+}
+
+private extension UInt64 {
+    /// `self + other`, at most `.max`: 7-Zip's totals are the sizes an archive
+    /// states, and a crafted one makes them add up past 64 bits (Core's
+    /// `addingClamped`, which this module can't see).
+    func plus(_ other: UInt64) -> UInt64 {
+        let (sum, overflow) = addingReportingOverflow(other)
+        return overflow ? .max : sum
+    }
 }

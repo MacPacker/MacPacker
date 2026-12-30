@@ -77,7 +77,7 @@ private final class XADArchiveDelegate: NSObject, @unchecked Sendable {
     func advanceBase(by bytes: Int64) {
         lock.lock()
         defer { lock.unlock() }
-        baseBytes += Swift.max(0, bytes)
+        baseBytes = baseBytes.addingClamped(Swift.max(0, bytes))
     }
 
     private func relay(_ completed: Int64, _ total: Int64) {
@@ -100,7 +100,7 @@ private final class XADArchiveDelegate: NSObject, @unchecked Sendable {
         lock.lock()
         let base = baseBytes
         lock.unlock()
-        relay(base + Int64(bytes), totalBytes)
+        relay(base.addingClamped(Int64(bytes)), totalBytes)
     }
 
     @objc(archive:extractionProgressBytes:of:)
@@ -610,7 +610,7 @@ final actor ArchiveXadEngine: ArchiveEngine {
             // above), so clamp before accumulating — otherwise every directory
             // subtracts a byte from the reported total. Mirrors the same
             // `max(0, …)` clamp the extraction side applies for its byte totals.
-            uncompressedSizeOverall += Int64(Swift.max(0, entry.uncompressedSize))
+            uncompressedSizeOverall = uncompressedSizeOverall.addingClamped(Int64(Swift.max(0, entry.uncompressedSize)))
         }
 
         emit(.done)
@@ -642,7 +642,7 @@ final actor ArchiveXadEngine: ArchiveEngine {
         passwordResolver: @escaping ArchivePasswordResolver,
         onProgress: ArchiveExtractionProgress?
     ) async throws -> ArchiveExtractionResult {
-        let totalBytes = items.reduce(Int64(0)) { $0 + Int64(Swift.max(0, $1.uncompressedSize)) }
+        let totalBytes = items.sizeSum { Int64($0.uncompressedSize) }
         let delegate = XADArchiveDelegate(
             onProgress: onProgress, totalBytes: totalBytes, usesGlobalCounters: false)
         let (archive, _) = try await open(

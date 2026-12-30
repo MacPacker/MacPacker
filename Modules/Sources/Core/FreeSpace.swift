@@ -83,11 +83,3 @@ enum FreeSpace {
     }
 }
 
-extension FixedWidthInteger {
-    /// `self + other`, or the most there can be where that doesn't fit: for
-    /// sizes an archive states, which a crafted one makes as large as it likes.
-    func addingClamped(_ other: Self) -> Self {
-        let (sum, overflow) = addingReportingOverflow(other)
-        return overflow ? (other < 0 ? .min : .max) : sum
-    }
-}

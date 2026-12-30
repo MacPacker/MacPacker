@@ -141,6 +141,8 @@ public class ArchiveState: ObservableObject {
     
     // Items currently selected by the user in the tree / table
     @Published public var selectedItems: [ArchiveItem] = []
+    /// What the selected items unpack to, as far as known: the status bar's.
+    public var selectedSize: Int64 { selectedItems.sizeSum { Int64($0.uncompressedSize) } }
 
     /// Folders and archives inside to show open in the tree, outer ones
     /// first: a launch asked for them (`-ExpandItem`, a path in
@@ -1373,10 +1375,10 @@ extension ArchiveState {
             passwordResolver: makePasswordResolver(),
             folderAccessProvider: folderAccessProvider,
             onProgress: { [weak self, progressCenter] completed, total, date in
-                self?.progress = Int((completed * 100) / total)
+                self?.progress = Int(completed.fraction(of: total) * 100)
                 if let job {
                     progressCenter.reportEngineProgress(
-                        job, completed: Int64(completed), total: Int64(total), at: date)
+                        job, completed: Int64(clamping: completed), total: Int64(clamping: total), at: date)
                 }
             },
             cancel: cancel,
@@ -2243,7 +2245,7 @@ extension ArchiveState {
         do {
             let unpacked = try await withTaskCancellationHandler {
                 try await extractor.extract(batch: batch) { done, total in
-                    if total > 0, let now = watch.rise(to: Int(done * 50 / total)) {
+                    if total > 0, let now = watch.rise(to: Int(done.fraction(of: total) * 50)) {
                         Task { await progress(Double(now) / 100) }
                     }
                     return !stop.isCancelled
@@ -2417,11 +2419,9 @@ extension ArchiveState {
     /// ponytail: folders are resolved during extraction, so folder-heavy
     /// selections under-count and fall back to an indeterminate bar (nil).
     private static func plannedBytes(of items: [ArchiveItem]) -> Int64? {
-        let known = items
-            .filter { $0.type == .file && $0.uncompressedSize > 0 }
-            .map { Int64($0.uncompressedSize) }
+        let known = items.filter { $0.type == .file && $0.uncompressedSize > 0 }
         guard !known.isEmpty else { return nil }
-        return known.reduce(0, +)
+        return known.sizeSum { Int64($0.uncompressedSize) }
     }
 
     /// Fulfills a drag-out file promise: extracts the item and moves it to

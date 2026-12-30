@@ -160,6 +160,6 @@ final actor ArchiveLibarchiveEngine: ArchiveEngine {
     }
 
     private static func progress(_ onProgress: ArchiveExtractionProgress?) -> StreamProgress {
-        { done, total in onProgress?(Int64(done), Int64(total)) ?? true }
+        { done, total in onProgress?(Int64(clamping: done), Int64(clamping: total)) ?? true }
     }
 }

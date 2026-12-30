@@ -440,7 +440,7 @@ enum Libarchive {
                 return total + UInt64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             }
             let reader = try source.map { try Reader($0) }
-            let total = (reader?.size ?? 0) + addedBytes
+            let total = (reader?.size ?? 0).addingClamped(addedBytes)
             var addedDone: UInt64 = 0
             func report() -> Bool { progress((reader?.consumed ?? 0) + addedDone, total) }
 
