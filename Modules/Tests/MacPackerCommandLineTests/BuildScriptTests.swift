@@ -25,8 +25,10 @@ struct BuildScriptTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: stubs, withIntermediateDirectories: true)
         for (name, body) in [
-            // `swift build` makes a tool that prints its version; --show-bin-path says where
-            "swift": #"case "$*" in *--show-bin-path*) echo "$STUB_BUILT";; *) mkdir -p "$STUB_BUILT"; printf '#!/bin/sh\necho 0.0.0-dev\n' > "$STUB_BUILT/macpacker"; chmod +x "$STUB_BUILT/macpacker";; esac"#,
+            // `swift build` makes the two lrzip programs and a tool that prints its
+            // version and, as the build's check asks, lists the file it wrote;
+            // --show-bin-path says where
+            "swift": #"case "$*" in *--show-bin-path*) echo "$STUB_BUILT";; *) mkdir -p "$STUB_BUILT"; printf '#!/bin/sh\n' > "$STUB_BUILT/lrzip"; printf '#!/bin/sh\n' > "$STUB_BUILT/lrzip06"; printf '#!/bin/sh\n[ "$1" = list ] && echo " a.txt"\necho 0.0.0-dev\n' > "$STUB_BUILT/macpacker"; chmod +x "$STUB_BUILT"/*;; esac"#,
             "lipo": "echo 'x86_64 arm64'",
             "codesign": "exit 0",
             "security": #"""

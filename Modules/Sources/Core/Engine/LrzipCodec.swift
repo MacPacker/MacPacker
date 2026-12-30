@@ -35,14 +35,18 @@ enum LrzipCodec: FileCodec {
     static let version = "0.7.3"
     static let tarAliases: Set<String> = ["tlrz"]
 
-    /// The lrzip program: in the app, beside its own executable. The Finder
-    /// and Quick Look extensions have none. Tests point it at the one
-    /// `swift build` made.
-    nonisolated(unsafe) static var helper: URL? = Bundle.main.url(forAuxiliaryExecutable: "lrzip")
+    /// The lrzip program: in the app, beside its own executable; in the
+    /// command-line tool, built into it (scripts/build-command-line-tool.sh) —
+    /// first, so that a tool installed beside Homebrew's lrzip doesn't run
+    /// that one. The Finder and Quick Look extensions have none. Tests point it
+    /// at the one `swift build` made.
+    nonisolated(unsafe) static var helper: URL? = EmbeddedSection.program("lrzip", section: "__mp_lrzip")
+        ?? Bundle.main.url(forAuxiliaryExecutable: "lrzip")
     /// lrzip 0.660's program, beside it: it writes the files older lrzip
     /// versions read, and only writes, as it can't decompress on macOS
     /// (upstream 0a20786, first released in 0.7.2).
-    nonisolated(unsafe) static var helper06: URL? = Bundle.main.url(forAuxiliaryExecutable: "lrzip06")
+    nonisolated(unsafe) static var helper06: URL? = EmbeddedSection.program("lrzip06", section: "__mp_lrzip06")
+        ?? Bundle.main.url(forAuxiliaryExecutable: "lrzip06")
     /// lrzip 0.660's, which a test checks against its source.
     static let version06 = "0.660"
 

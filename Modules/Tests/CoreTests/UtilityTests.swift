@@ -955,4 +955,30 @@ extension AllCoreTests {
             #expect(allIds.contains(file2.id))
         }
     }
+
+    // MARK: - 14. EmbeddedSection
+
+    struct EmbeddedProgramTests {
+
+        /// A program built into the command-line tool, as its lrzip is, is
+        /// written out once and runs from there; written out again only when
+        /// what is there isn't it, and another build's goes to a folder of its
+        /// own.
+        @Test func aProgramBuiltIntoTheToolRunsWrittenOut() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let data = try Data(contentsOf: URL(fileURLWithPath: "/usr/bin/true"))
+
+            let program = try EmbeddedSection.unpack(data, as: "true", into: dir)
+            #expect(FileManager.default.isExecutableFile(atPath: program.path))
+            try run(program.path, [])
+            #expect(try EmbeddedSection.unpack(data, as: "true", into: dir) == program)
+
+            try Data("changed".utf8).write(to: program)
+            #expect(try Data(contentsOf: EmbeddedSection.unpack(data, as: "true", into: dir)) == data)
+            let other = try EmbeddedSection.unpack(data + Data([0]), as: "true", into: dir)
+            #expect(other != program && other.lastPathComponent == "true")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: program.deletingLastPathComponent().path) == ["true"])
+        }
+    }
 }
