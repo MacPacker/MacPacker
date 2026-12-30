@@ -5,6 +5,7 @@
 //  Created by Stephan Arenswald on 01.11.25.
 //
 
+import Compression
 import Foundation
 import UniformTypeIdentifiers
 import tb
@@ -108,7 +109,7 @@ final public class ArchiveTypeDetector: Sendable {
             return byExt.split != nil ? byExt : attachSplitMarker(byExt, url: url)
         }
 
-        if let byMagic = detectByMagicNumber(for: url) {
+        if let byMagic = detectByMagicNumber(for: url, considerComposition: considerComposition) {
             return attachSplitMarker(byMagic, url: url)
         }
 
@@ -223,21 +224,101 @@ final public class ArchiveTypeDetector: Sendable {
         }
     }
 
-    func detectByMagicNumber(for url: URL) -> DetectionResult? {
+    /// With `considerComposition`, a compressed stream whose first bytes, once
+    /// decompressed, are an archive's is that compound — an installer package's
+    /// `Payload`, a gzipped cpio without an extension, opens like a `.cpgz`.
+    func detectByMagicNumber(for url: URL, considerComposition: Bool = false) -> DetectionResult? {
         // Reached with nothing but a stored bookmark when the file is opened from
         // the recents list or by `-ArchivePath`: no scope, no read, and the archive
         // then looks like an unsupported file.
-        Sandbox.accessSync(url: url) { detectByMagicNumberInScope(for: url) }
+        Sandbox.accessSync(url: url) { detectByMagicNumberInScope(for: url, considerComposition: considerComposition) }
     }
 
-    private func detectByMagicNumberInScope(for url: URL) -> DetectionResult? {
+    private func detectByMagicNumberInScope(for url: URL, considerComposition: Bool) -> DetectionResult? {
         guard let bytes = headerAndTrailer(of: url) else { return nil }
         for type in catalog.getAllTypes() {
             for group in type.rules where matches(group, header: bytes.header, trailer: bytes.trailer) {
+                if considerComposition, let compound = compound(of: type, header: bytes.header) {
+                    return compound
+                }
                 return DetectionResult(type: type, source: .magic)
             }
         }
         return nil
+    }
+
+    /// The compound whose inner format's signature the decompressed start of
+    /// the `stream` shows, e.g. tar or cpio in a gzip.
+    private func compound(of stream: ArchiveTypeDto, header: [UInt8]) -> DetectionResult? {
+        let compositions = catalog.allCompositions().filter { $0.components.last == stream.id }
+        guard !compositions.isEmpty, let head = decompressedHead(of: header, type: stream.id) else { return nil }
+        for composition in compositions {
+            guard let inner = catalog.getType(for: composition.components.first!) else { continue }
+            if inner.rules.contains(where: { matches($0, header: head, trailer: []) }) {
+                return DetectionResult(type: inner, composition: composition, source: .magic)
+            }
+        }
+        return nil
+    }
+
+    /// Up to `count` bytes from the start of what the compressed `bytes` hold,
+    /// or nil when the stream can't be read that far. Only gzip so far: the
+    /// Compression framework reads its raw deflate from a partial input.
+    private func decompressedHead(of bytes: [UInt8], type: String, count: Int = 1024) -> [UInt8]? {
+        switch type {
+        case "gzip":
+            guard let start = gzipDataStart(bytes) else { return nil }
+            return inflate(bytes[start...], count: count)
+        default:
+            return nil
+        }
+    }
+
+    /// Where the deflate data starts after a gzip member's header (RFC 1952):
+    /// ten fixed bytes, then the optional extra field, name, comment and CRC.
+    private func gzipDataStart(_ bytes: [UInt8]) -> Int? {
+        guard bytes.count > 10, bytes[0] == 0x1F, bytes[1] == 0x8B, bytes[2] == 8 else { return nil }
+        let flags = bytes[3]
+        var i = 10
+        if flags & 0x04 != 0 { // FEXTRA
+            guard i + 2 <= bytes.count else { return nil }
+            i += 2 + (Int(bytes[i]) | Int(bytes[i + 1]) << 8)
+        }
+        for flag: UInt8 in [0x08, 0x10] where flags & flag != 0 { // FNAME, FCOMMENT
+            guard let zero = bytes[min(i, bytes.count)...].firstIndex(of: 0) else { return nil }
+            i = zero + 1
+        }
+        if flags & 0x02 != 0 { i += 2 } // FHCRC
+        return i < bytes.count ? i : nil
+    }
+
+    /// Inflates raw deflate data until `count` bytes are out, or the input or
+    /// stream ends, so a short stream gives fewer; nil on an error or when none came out.
+    private func inflate(_ input: ArraySlice<UInt8>, count: Int) -> [UInt8]? {
+        let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
+        defer { stream.deallocate() }
+        guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
+            return nil
+        }
+        defer { compression_stream_destroy(stream) }
+
+        var output = [UInt8](repeating: 0, count: count)
+        let status = input.withUnsafeBufferPointer { src in
+            output.withUnsafeMutableBufferPointer { dst in
+                stream.pointee.src_ptr = src.baseAddress!
+                stream.pointee.src_size = src.count
+                stream.pointee.dst_ptr = dst.baseAddress!
+                stream.pointee.dst_size = dst.count
+                var status = COMPRESSION_STATUS_OK
+                while status == COMPRESSION_STATUS_OK, stream.pointee.dst_size > 0, stream.pointee.src_size > 0 {
+                    status = compression_stream_process(stream, 0)
+                }
+                return status
+            }
+        }
+        let produced = count - stream.pointee.dst_size
+        guard status != COMPRESSION_STATUS_ERROR, produced > 0 else { return nil }
+        return Array(output.prefix(produced))
     }
 
     /// Every catalog signature the file has and where, like "tar at 257", in

@@ -116,5 +116,56 @@ extension AllCoreTests {
             #expect(set.entries.values.map(\.name) == ["lorem.txt"])
             #expect(set.firstVolumeURL?.lastPathComponent == "split_endrecord.z01")
         }
+
+        /// A package's `Payload` has no extension; its bytes say gzip, and what
+        /// the gzip holds says cpio, so it opens to its files as a `.cpgz` would.
+        @Test func thePayloadOfAPackageIsAGzippedCpio() async throws {
+            let package = Bundle.module.url(forResource: "pkg", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("distribution.pkg")
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: package)
+            try await state.openTask?.value
+            let item = try #require(state.entries.values.first { $0.name == "Payload" && $0.type != .root })
+            let payload = try await state.extractToTemp(item: item)
+
+            let result = ArchiveTypeDetector(catalog: ArchiveTypeCatalog()).detect(for: payload)
+
+            #expect(result?.type.id == "cpio")
+            #expect(result?.composition?.id == "cpio.gz")
+            #expect(result?.source == .magic)
+        }
+
+        /// A gzip without an extension that holds no archive stays a gzip.
+        @Test func aGzippedFileWithoutAnExtensionStaysAGzip() throws {
+            let gz = Bundle.module.url(forResource: "compressed", withExtension: nil, subdirectory: "TestArchives")!
+                .appendingPathComponent("hello world.txt.gz")
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let bare = dir.appendingPathComponent("hello")
+            try FileManager.default.copyItem(at: gz, to: bare)
+
+            let result = ArchiveTypeDetector(catalog: ArchiveTypeCatalog()).detect(for: bare)
+
+            #expect(result?.type.id == "gzip")
+            #expect(result?.composition == nil)
+        }
+    }
+
+    @MainActor struct CompoundMagicTests {
+        /// A `.tar.gz` that lost its extension still opens to its files.
+        @Test func aTarGzWithoutAnExtensionIsACompound() throws {
+            let smoke = Bundle.module.url(forResource: "SmokeArchives", withExtension: nil)!
+                .appendingPathComponent("smoke.tar.gz")
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let bare = dir.appendingPathComponent("smoke")
+            try FileManager.default.copyItem(at: smoke, to: bare)
+
+            let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
+
+            #expect(detector.detect(for: bare)?.type.id == "tar")
+            #expect(detector.detect(for: bare)?.composition?.id == "tar.gz")
+            #expect(detector.detect(for: bare, considerComposition: false)?.composition == nil)
+        }
     }
 }

@@ -185,6 +185,8 @@ extension AllCoreTests {
                 ("txz", "tar"),
                 ("tlz4", "tar"),
                 ("taz", "tar"),
+                ("cpio.gz", "cpio"),
+                ("cpgz", "cpio"),
             ]
 
             for (ext, expectedId) in compounds {
