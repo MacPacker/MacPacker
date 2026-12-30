@@ -110,7 +110,7 @@ MacPacker is available in 23 languages. Missing yours, or spotted a mistake? [He
 
 **Requirements:** macOS 14.6 or later. (macOS 13 was supported through v0.14.1.)
 
-Pick whichever you prefer — all builds are sandboxed, signed, and notarized by Apple.
+Pick whichever you prefer — all builds are sandboxed, signed, and notarized by Apple. The Homebrew and direct builds also contain a small helper outside the sandbox: it only has macOS run an app you extract to Applications from there, so that the app can update itself.
 
 | Method | How |
 | --- | --- |

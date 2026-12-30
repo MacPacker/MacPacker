@@ -30,6 +30,9 @@
 		25D7B4F22FBFB84B00021B10 /* products/macpacker.json in Resources */ = {isa = PBXBuildFile; fileRef = 25D7B4F02FBFB82E00021B10 /* products/macpacker.json */; };
 		25D80C9E2E80204A00A55040 /* FinderExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 252F12022E7ABDD9004CCEBE /* FinderExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		25E6DA782FE5A6FC00AD47BB /* ArchiveUI in Frameworks */ = {isa = PBXBuildFile; productRef = 25E6DA772FE5A6FC00AD47BB /* ArchiveUI */; };
+		25B7C0DE2F0000000000B009 /* TranslocationHelper.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 25B7C0DE2F0000000000B002 /* TranslocationHelper.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		25B7C0DE2F0000000000B017 /* Translocation in Frameworks */ = {isa = PBXBuildFile; productRef = 25B7C0DE2F0000000000B016 /* Translocation */; };
+		25B7C0DE2F0000000000B019 /* Translocation in Frameworks */ = {isa = PBXBuildFile; productRef = 25B7C0DE2F0000000000B018 /* Translocation */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,6 +71,13 @@
 			remoteGlobalIDString = 25C0A8A32A78DE5F002C1C2A;
 			remoteInfo = MacPacker;
 		};
+		25B7C0DE2F0000000000B010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 25C0A89C2A78DE5F002C1C2A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 25B7C0DE2F0000000000B001;
+			remoteInfo = TranslocationHelper;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -95,6 +105,17 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		25B7C0DE2F0000000000B008 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				25B7C0DE2F0000000000B009 /* TranslocationHelper.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -112,6 +133,7 @@
 		25CFF88F2F98BF5B003F064E /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 		25D7B4F02FBFB82E00021B10 /* products/macpacker.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = products/macpacker.json; sourceTree = "<group>"; };
 		25D7B5BC2FBFCCF000021B10 /* Release_Store.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release_Store.xcconfig; sourceTree = "<group>"; };
+		25B7C0DE2F0000000000B002 /* TranslocationHelper.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = TranslocationHelper.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -160,6 +182,13 @@
 			);
 			target = 2567C82E2E8FB75F008E1BD8 /* QuickLookExtension */;
 		};
+		25B7C0DE2F0000000000B007 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 25B7C0DE2F0000000000B001 /* TranslocationHelper */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -167,6 +196,7 @@
 		252F12032E7ABDD9004CCEBE /* FinderExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (252F120E2E7ABDD9004CCEBE /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = FinderExtension; sourceTree = "<group>"; };
 		2567C8322E8FB75F008E1BD8 /* QuickLookExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (2567C8412E8FB75F008E1BD8 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = QuickLookExtension; sourceTree = "<group>"; };
 		25B7C0DE2F0000000000A002 /* MacPackerUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MacPackerUITests; sourceTree = "<group>"; };
+		25B7C0DE2F0000000000B006 /* TranslocationHelper */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (25B7C0DE2F0000000000B007 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = TranslocationHelper; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -219,6 +249,15 @@
 				25C69EAC2FE49643002287A0 /* SandboxPilotKit in Frameworks */,
 				254BB55D2ABBE8F50059A1D5 /* Sparkle in Frameworks */,
 				2540AB010000000000000004 /* ArchiveUI in Frameworks */,
+				25B7C0DE2F0000000000B019 /* Translocation in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		25B7C0DE2F0000000000B004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				25B7C0DE2F0000000000B017 /* Translocation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -247,6 +286,7 @@
 				251114B22DC6D3AA0056D272 /* MacPacker */,
 				252F12032E7ABDD9004CCEBE /* FinderExtension */,
 				2567C8322E8FB75F008E1BD8 /* QuickLookExtension */,
+				25B7C0DE2F0000000000B006 /* TranslocationHelper */,
 				25B7C0DE2F0000000000A002 /* MacPackerUITests */,
 				25C0A8A52A78DE5F002C1C2A /* Products */,
 				25C0A8DF2A7B5569002C1C2A /* Frameworks */,
@@ -260,6 +300,7 @@
 				254BB5592ABBE8430059A1D5 /* MacPackerStore.app */,
 				252F12022E7ABDD9004CCEBE /* FinderExtension.appex */,
 				2567C82F2E8FB75F008E1BD8 /* QuickLookExtension.appex */,
+				25B7C0DE2F0000000000B002 /* TranslocationHelper.xpc */,
 				25B7C0DE2F0000000000A006 /* MacPackerUITests.xctest */,
 			);
 			name = Products;
@@ -386,12 +427,14 @@
 				25C0A8A12A78DE5F002C1C2A /* Frameworks */,
 				25C0A8A22A78DE5F002C1C2A /* Resources */,
 				252F13D02E801C4C004CCEBE /* Embed Foundation Extensions */,
+				25B7C0DE2F0000000000B008 /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				252F13CF2E801C4C004CCEBE /* PBXTargetDependency */,
 				2567C83C2E8FB75F008E1BD8 /* PBXTargetDependency */,
+				25B7C0DE2F0000000000B011 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				251114B22DC6D3AA0056D272 /* MacPacker */,
@@ -404,10 +447,34 @@
 				25404BB12ECB50CD004A4380 /* tb */,
 				25C69EAB2FE49643002287A0 /* SandboxPilotKit */,
 				2540AB010000000000000003 /* ArchiveUI */,
+				25B7C0DE2F0000000000B018 /* Translocation */,
 			);
 			productName = MacPacker;
 			productReference = 25C0A8A42A78DE5F002C1C2A /* MacPacker.app */;
 			productType = "com.apple.product-type.application";
+		};
+		25B7C0DE2F0000000000B001 /* TranslocationHelper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 25B7C0DE2F0000000000B012 /* Build configuration list for PBXNativeTarget "TranslocationHelper" */;
+			buildPhases = (
+				25B7C0DE2F0000000000B003 /* Sources */,
+				25B7C0DE2F0000000000B004 /* Frameworks */,
+				25B7C0DE2F0000000000B005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				25B7C0DE2F0000000000B006 /* TranslocationHelper */,
+			);
+			name = TranslocationHelper;
+			packageProductDependencies = (
+				25B7C0DE2F0000000000B016 /* Translocation */,
+			);
+			productName = TranslocationHelper;
+			productReference = 25B7C0DE2F0000000000B002 /* TranslocationHelper.xpc */;
+			productType = "com.apple.product-type.xpc-service";
 		};
 /* End PBXNativeTarget section */
 
@@ -428,6 +495,9 @@
 					25B7C0DE2F0000000000A001 = {
 						CreatedOnToolsVersion = 26.0.1;
 						TestTargetID = 25C0A8A32A78DE5F002C1C2A;
+					};
+					25B7C0DE2F0000000000B001 = {
+						CreatedOnToolsVersion = 27.3;
 					};
 					25C0A8A32A78DE5F002C1C2A = {
 						CreatedOnToolsVersion = 14.3.1;
@@ -479,6 +549,7 @@
 				252F12012E7ABDD9004CCEBE /* FinderExtension */,
 				2567C82E2E8FB75F008E1BD8 /* QuickLookExtension */,
 				25B7C0DE2F0000000000A001 /* MacPackerUITests */,
+				25B7C0DE2F0000000000B001 /* TranslocationHelper */,
 			);
 		};
 /* End PBXProject section */
@@ -521,6 +592,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		25B7C0DE2F0000000000B005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -559,6 +637,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		25B7C0DE2F0000000000B003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -586,6 +671,11 @@
 			isa = PBXTargetDependency;
 			target = 25C0A8A32A78DE5F002C1C2A /* MacPacker */;
 			targetProxy = 25B7C0DE2F0000000000A007 /* PBXContainerItemProxy */;
+		};
+		25B7C0DE2F0000000000B011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 25B7C0DE2F0000000000B001 /* TranslocationHelper */;
+			targetProxy = 25B7C0DE2F0000000000B010 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1304,6 +1394,64 @@
 			};
 			name = "Release Store";
 		};
+		25B7C0DE2F0000000000B013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TranslocationHelper/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "MacPacker Translocation Helper";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sarensx.MacPacker$(BUNDLE_ID_SUFFIX).TranslocationHelper";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		25B7C0DE2F0000000000B014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 25CFF88E2F98BF5B003F064E /* Release.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = ZJ2TSMMJWF;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TranslocationHelper/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "MacPacker Translocation Helper";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sarensx.MacPacker$(BUNDLE_ID_SUFFIX).TranslocationHelper";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		25B7C0DE2F0000000000B015 /* Release Store */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 25D7B5BC2FBFCCF000021B10 /* Release_Store.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = ZJ2TSMMJWF;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TranslocationHelper/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "MacPacker Translocation Helper";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sarensx.MacPacker$(BUNDLE_ID_SUFFIX).TranslocationHelper";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release Store";
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1363,6 +1511,16 @@
 				25C0A8CA2A78DE62002C1C2A /* Debug */,
 				25C0A8CB2A78DE62002C1C2A /* Release */,
 				25D7B5BE2FBFD12A00021B10 /* Release Store */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		25B7C0DE2F0000000000B012 /* Build configuration list for PBXNativeTarget "TranslocationHelper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				25B7C0DE2F0000000000B013 /* Debug */,
+				25B7C0DE2F0000000000B014 /* Release */,
+				25B7C0DE2F0000000000B015 /* Release Store */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1467,6 +1625,14 @@
 		25E6DA772FE5A6FC00AD47BB /* ArchiveUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ArchiveUI;
+		};
+		25B7C0DE2F0000000000B016 /* Translocation */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Translocation;
+		};
+		25B7C0DE2F0000000000B018 /* Translocation */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Translocation;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

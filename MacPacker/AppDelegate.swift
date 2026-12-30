@@ -78,6 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         guard !Self.isRunningInPreview else { return }
         log.notice("applicationWillFinishLaunching")
         FinderRequestSenders.install()
+        #if !STORE
+        TranslocationClient.install()
+        #endif
     }
     
     public func application(_ application: NSApplication, open urls: [URL]) {

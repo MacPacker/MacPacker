@@ -14,8 +14,8 @@ private let log = tb.Logger(subsystem: "app.MacPacker", category: "extraction")
 /// Any other row dragged out is a file promise: MacPacker unpacks it after the
 /// drop and puts it where Finder says. What the sandbox lets MacPacker write
 /// carries a quarantine that has macOS run an app from a random hidden copy
-/// (App Translocation), which breaks the app's own updates. Only Finder lifts
-/// that, and only for a file it copies or moves itself. So an app goes as the
+/// (App Translocation), which breaks the app's own updates. For a drop Finder
+/// lifts that, but only for a file it copies or moves itself. So an app goes as the
 /// file itself. Finder turns down a drag whose file isn't there when the drag
 /// reaches it: an empty folder of the app's name is there from the start, and
 /// a coordinated write on it, which Finder's copy waits for, holds until the

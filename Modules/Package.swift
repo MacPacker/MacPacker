@@ -586,6 +586,7 @@ let package = Package(
         .library(name: "Core", targets: ["Core"]),
         .library(name: "ArchiveUI", targets: ["ArchiveUI"]),
         .library(name: "FinderMenu", targets: ["FinderMenu"]),
+        .library(name: "Translocation", targets: ["Translocation"]),
         // The command-line tool: the same Core the app runs, without a window.
         .executable(name: "macpacker", targets: ["MacPackerCommandLine"]),
         //.library(name: "SevenZipBridge", targets: ["SevenZipBridge"])
@@ -615,6 +616,14 @@ let package = Package(
         // XADMaster into a process Finder loads.
         .target(
             name: "FinderMenu",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        // Shared by the app and its helper outside the sandbox, which links
+        // nothing else.
+        .target(
+            name: "Translocation",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
@@ -762,6 +771,7 @@ let package = Package(
                 "Core",
                 "ArchiveUI",
                 "FinderMenu",
+                "Translocation",
                 .product(name: "tb", package: "TailBeatKit")
             ],
             resources: [

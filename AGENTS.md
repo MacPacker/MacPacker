@@ -4,7 +4,8 @@ Instructions for AI coding agents. Humans: [CONTRIBUTING.md](CONTRIBUTING.md),
 [AI_CONTRIBUTING.md](AI_CONTRIBUTING.md).
 
 App logic is in the `Modules` Swift package; the Xcode project is the shell plus
-a Finder and a Quick Look extension.
+a Finder and a Quick Look extension, and a helper outside the sandbox
+(`TranslocationHelper`) that only the direct build embeds.
 
 ## Build & test
 
