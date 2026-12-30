@@ -120,6 +120,21 @@ public class ArchiveState: ObservableObject {
             if item.type != .root { count += 1 }
         }
     }
+
+    /// Suggested filename base for saving an unsaved archive that holds a
+    /// single top-level directory (#470). Returns `nil` for saved archives,
+    /// empty archives, a single file, or multiple top-level items.
+    public var suggestedSaveName: String? {
+        guard url == nil,
+              let children = root?.children,
+              children.count == 1,
+              let only = entries[children[0]],
+              only.type == .directory,
+              !only.name.isEmpty else {
+            return nil
+        }
+        return only.name
+    }
     
     // Root item
     @Published private(set) public var root: ArchiveItem?

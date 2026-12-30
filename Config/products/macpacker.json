@@ -265,6 +265,35 @@
             "issues": ["233"]
           },
           {
+            "type": "feat",
+            "title": {
+                "en": "Use the folder name for new archives",
+                "zh-Hans": "新建压缩包时使用文件夹名称",
+                "fr": "Utiliser le nom du dossier pour les nouvelles archives",
+                "de": "Ordnernamen für neue Archive verwenden",
+                "it": "Usare il nome della cartella per i nuovi archivi",
+                "ja": "新規アーカイブにフォルダ名を使用",
+                "fa": "استفاده از نام پوشه برای آرشیوهای جدید",
+                "pl": "Używanie nazwy folderu dla nowych archiwów",
+                "pt-BR": "Usar o nome da pasta para novos arquivos compactados",
+                "ru": "Использование имени папки для новых архивов",
+                "uk": "Використання назви теки для нових архівів",
+                "es-MX": "Usar el nombre de la carpeta para nuevos archivos comprimidos",
+                "ko": "새 압축 파일에 폴더 이름 사용",
+                "nl": "Mapnaam gebruiken voor nieuwe archieven",
+                "tr": "Yeni arşivler için klasör adını kullanma",
+                "vi": "Dùng tên thư mục cho tệp nén mới",
+                "ar": "استخدام اسم المجلد للأرشيفات الجديدة",
+                "ca": "Utilitza el nom de la carpeta per als arxius nous",
+                "el": "Χρήση του ονόματος φακέλου για νέα συμπιεσμένα αρχεία",
+                "nb": "Bruk mappenavnet for nye arkiver",
+                "zh-TW": "新建壓縮檔時使用資料夾名稱",
+                "hi": "नए आर्काइव के लिए फ़ोल्डर का नाम उपयोग करें",
+                "cs": "Použití názvu složky pro nové archivy"
+            },
+            "issues": ["470"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Finder menu appears on empty Desktop background",
