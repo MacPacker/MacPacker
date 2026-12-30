@@ -177,8 +177,8 @@
           ] }
       ],
       "engines": [
-        { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
         { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
+        { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
         { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit"], "default": true }
       ]
     },
@@ -442,8 +442,8 @@
           ] }
       ],
       "engines": [
-        { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
         { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
+        { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
         { "id": "swc", "capabilities": ["listContents", "extractFiles"] },
         { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
       ]

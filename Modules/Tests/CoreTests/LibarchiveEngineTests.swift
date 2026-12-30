@@ -277,6 +277,24 @@ extension AllCoreTests {
             #expect(try String(contentsOf: mount.appendingPathComponent("docs/added.txt"), encoding: .utf8) == "added\n")
             #expect(!FileManager.default.fileExists(atPath: mount.appendingPathComponent("gone.txt").path))
         }
+
+        /// A tar cut short — a download that stopped — opens with what it has,
+        /// as it did before MacPacker wrote tars: through 7-Zip, unchanged.
+        @Test func aCutShortTarOpens() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try "a\n".write(to: dir.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            try noise(bytes: 1 << 16).write(to: dir.appendingPathComponent("b.bin"))
+            let whole = dir.appendingPathComponent("whole.tar")
+            try run("/usr/bin/tar", ["--no-mac-metadata", "-cf", whole.path, "-C", dir.path, "a.txt", "b.bin"])
+            let bytes = try Data(contentsOf: whole)
+            let cut = dir.appendingPathComponent("cut.tar")
+            try bytes.prefix(bytes.count * 2 / 3).write(to: cut)
+
+            let state = try await window(on: cut)
+            #expect(paths(in: state).contains("a.txt"), "\(paths(in: state))")
+            #expect(!state.canBeEdited)
+        }
     }
 
     // MARK: - The fixtures every engine reads
@@ -355,6 +373,23 @@ extension AllCoreTests {
             try? await state.openTask?.value
             #expect(state.error == "method_lzo.tar.lrz is compressed with LZO, which MacPacker can't open.",
                     "\(state.error ?? "opened")")
+        }
+
+        /// Discs named `.iso` that hold no ISO 9660 libarchive can save whole —
+        /// UDF, a GameCube's, an Xbox's — open as they did before MacPacker
+        /// wrote isos, through 7-Zip, and can't be changed: saved, the disc
+        /// would be gone. nil: whatever 7-Zip lists.
+        @Test(arguments: [
+            ("udf/defaultArchive.iso", ["folder", "folder/NestedArchive.zip", "folder/README.md", "hello world.txt"]),
+            ("gamecube/defaultArchive.iso", ["keynote.pdf", "photo.psd", "taxes.xlsx"]),
+            ("xiso/defaultArchive.iso", nil),
+        ])
+        func aDiscOfAnotherKindIsReadOnly(_ path: String, listed: [String]?) async throws {
+            let archive = Bundle.module.url(
+                forResource: "alternative-extensions/\(path)", withExtension: nil, subdirectory: "TestArchives")!
+            let state = try await window(on: archive)
+            if let listed { #expect(paths(in: state) == listed) }
+            #expect(!state.canBeEdited)
         }
 
         /// A tar whose paths start with `./`, as GNU tar writes them from `.`,

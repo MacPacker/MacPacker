@@ -46,8 +46,10 @@ final actor ArchiveLibarchiveEngine: ArchiveEngine {
         do {
             (entries, encoding) = try await runBlocking { [nameEncoding] in try Libarchive.list(url, names: nameEncoding) }
         } catch let error as LibarchiveError {
-            log.error("libarchive could not list the archive", context: ["file": url.lastPathComponent, "error": error.message])
-            throw ArchiveError.loadFailed("\(url.lastPathComponent) could not be read.")
+            // not one libarchive reads, or not whole: another engine may, as a
+            // cut tar or a UDF disc 7-Zip reads
+            log.notice("libarchive could not list the archive", context: ["file": url.lastPathComponent, "error": error.message])
+            throw ArchiveError.invalidArchive("\(url.lastPathComponent) could not be read.")
         }
         var items: [UUID: ArchiveItem] = [:]
         var total: Int64 = 0

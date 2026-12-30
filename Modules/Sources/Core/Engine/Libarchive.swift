@@ -242,8 +242,24 @@ enum Libarchive {
                 entries.append(entry(e, index: index))
                 index += 1
             }
+            // A disc that isn't ISO 9660 — UDF, an Xbox's — starts with zero
+            // blocks, which libarchive takes for the end of an empty tar.
+            // An empty tar has nothing but zeros after that.
+            if entries.isEmpty, archive_format(reader.handle) & ARCHIVE_FORMAT_BASE_MASK == ARCHIVE_FORMAT_TAR,
+               try holdsData(after: reader.consumed, in: url) {
+                throw LibarchiveError(nil, "\(url.lastPathComponent) is no tar, though it starts as an empty one")
+            }
             return entries
         }
+    }
+
+    /// Whether the file at `url` holds anything but zeros in the mebibyte
+    /// after `offset`.
+    private static func holdsData(after offset: UInt64, in url: URL) throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        try handle.seek(toOffset: offset)
+        return try handle.read(upToCount: 1 << 20)?.contains { $0 != 0 } ?? false
     }
 
     // MARK: - Extracting
