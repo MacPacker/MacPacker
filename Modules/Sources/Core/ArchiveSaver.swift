@@ -248,6 +248,7 @@ final actor ArchiveSaver {
         // read is refused under the sandbox and the metadata is dropped silently,
         // which is invisible to the unit tests because they do not run sandboxed.
         var accessedFiles: [URL] = []
+        var diskPaths: [URL] = []
         for item in items {
             let diskPath: URL?
             switch item {
@@ -255,11 +256,22 @@ final actor ArchiveSaver {
             case .addDirectory(_, let url, _, _): diskPath = url
             default: diskPath = nil
             }
-            if let diskPath, diskPath.startAccessingSecurityScopedResource() {
+            guard let diskPath else { continue }
+            diskPaths.append(diskPath)
+            if diskPath.startAccessingSecurityScopedResource() {
                 accessedFiles.append(diskPath)
             }
         }
         defer { for f in accessedFiles { f.stopAccessingSecurityScopedResource() } }
+        // An added file gone since, named the same in every format before anything
+        // is written. Each writer stopped at it in its own words, a tar's without
+        // the name. lstat: a link is added as a link, its target may be gone. Only
+        // ENOENT: a refused read goes on to ask for folder access.
+        var status = stat()
+        if let gone = diskPaths.first(where: { lstat($0.path, &status) != 0 && errno == ENOENT }) {
+            log.notice("Refusing to save without an added file that is gone", context: ["file": gone.lastPathComponent])
+            throw ArchiveError.saveRefused("\(gone.lastPathComponent) no longer exists, so it can't be added to the archive.")
+        }
 
         let progress = progressHandler()
         do {

@@ -661,6 +661,33 @@ extension AllCoreTests {
             #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["a.txt", "existing.\(format.rawValue)", "source.zip"])
         }
 
+        /// A save whose added file was gone by then says which file, the same in
+        /// every format. A tar said "The operation couldn't be completed. No such
+        /// file or directory", a zip "Archive write failed: Cannot open file:"
+        /// and the whole path.
+        @Test(arguments: CompressionOptions.Format.allCases)
+        func aSaveWhoseAddedFileIsGoneNamesIt(_ format: CompressionOptions.Format) async throws {
+            _ = builtLrzip
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: file, atomically: true, encoding: .utf8)
+            let archive = dir.appendingPathComponent("source.zip")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([file], to: archive) != nil)
+
+            let state = try await window(on: archive)
+            let vanishing = dir.appendingPathComponent("vanishing.txt")
+            try "soon gone\n".write(to: vanishing, atomically: true, encoding: .utf8)
+            #expect(await state.add(urls: [vanishing]).value)
+            try FileManager.default.removeItem(at: vanishing)
+            let target = dir.appendingPathComponent("new.\(format.rawValue)")
+            await state.save(to: target, options: .init(format: format))?.value
+            #expect(state.saveError == "vanishing.txt no longer exists, so it can't be added to the archive.")
+            #expect(!FileManager.default.fileExists(atPath: target.path))
+        }
+
         /// Stopped while it writes, a Save As over another file leaves that file
         /// as it was too, and a Save As that goes through replaces it.
         @Test(arguments: CompressionOptions.Format.allCases)
