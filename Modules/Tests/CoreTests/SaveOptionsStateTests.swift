@@ -51,6 +51,23 @@ extension AllCoreTests {
             #expect(options.canSave)
         }
 
+        /// #228. The save panel opens with this name, and takes none after it
+        /// shows: the name's format ending goes as a whole, where swapping the
+        /// last extension made `x.tar.zip` and `x.gz`.
+        @Test(arguments: [
+            ("fixture.zip", CompressionOptions.Format.tarGz, "fixture.tar.gz"),
+            ("fixture.tar.gz", .zip, "fixture.zip"),
+            ("fixture.tar.gz", .tarXz, "fixture.tar.xz"),
+            ("fixture.tar", .tarZst, "fixture.tar.zst"),
+            ("Fixture.TAR.GZ", .sevenZ, "Fixture.7z"),
+            ("A vs. B.zip", .tarLrz, "A vs. B.tar.lrz"),
+            ("A vs. B", .iso, "A vs. B.iso"),
+            ("New Archive", .wim, "New Archive.wim"),
+        ])
+        func theNameTakesTheWholeEndingOfItsFormat(name: String, format: CompressionOptions.Format, expected: String) {
+            #expect(format.fileName(from: name) == expected)
+        }
+
         @Test func eachFormatKeepsItsOwnSettings() {
             let options = ArchiveSaveOptions(defaults: isolatedDefaults())
             options.method = .lzma

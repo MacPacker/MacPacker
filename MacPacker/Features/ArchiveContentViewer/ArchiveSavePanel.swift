@@ -12,48 +12,14 @@ import Swift7zip
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The save panel's accessory: format and compression, the two choices made on
-/// almost every save, with everything else behind "Options…" — 7-Zip's "Add to
-/// Archive" dialog, split the way macOS splits a panel from its options sheet.
-struct ArchiveSavePanelAccessoryView: View {
-    @ObservedObject var options: ArchiveSaveOptions
-    var onFormatChange: (ArchiveSaveOptions.Format) -> Void = { _ in }
-    var onOptions: () -> Void = {}
-
-    var body: some View {
-        HStack(spacing: 16) {
-            FormatPicker(options: options) {
-                Text(.archiveSaveFormat)
-            }
-            .fixedSize()
-            .accessibilityIdentifier("saveFormatPicker")
-
-            // tar and wim store only: nothing to pick
-            if options.levels.count > 1 {
-                LevelPicker(options: options) {
-                    Text(.commonCompression)
-                }
-                .fixedSize()
-                .accessibilityIdentifier("saveLevelPicker")
-            }
-
-            Button(action: onOptions) {
-                Text(.commonOptions)
-            }
-            .accessibilityIdentifier("saveOptionsButton")
-        }
-        .padding(10)
-        .onChange(of: options.format) { _, newFormat in
-            onFormatChange(newFormat)
-        }
-    }
-}
-
-/// The save panel's options, as a sheet: the same rows the Quick Compress
-/// window shows, with a Done button under them.
+/// Save's first step, as a sheet: the format and every option, the same rows
+/// the Quick Compress window shows, as Pages' File ▸ Export To asks before its
+/// save panel. The panel then opens with the name in that format: once it
+/// shows, macOS takes no name from the app (#228).
 struct ArchiveSaveOptionsView: View {
     @ObservedObject var options: ArchiveSaveOptions
-    var onDone: () -> Void
+    /// `true` for Continue, `false` for Cancel
+    var onDone: (Bool) -> Void
 
     /// As wide as the Quick Compress window's options. The height follows the
     /// rows, which come and go with the format.
@@ -66,12 +32,18 @@ struct ArchiveSaveOptionsView: View {
             Divider()
             HStack {
                 Spacer()
-                Button(action: onDone) {
-                    Text(.commonDone)
+                Button { onDone(false) } label: {
+                    Text(.commonCancel)
+                }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("saveOptionsCancelButton")
+                // no archive is locked behind a password nobody confirmed
+                Button { onDone(true) } label: {
+                    Text(.commonContinue)
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!options.canSave)
-                .accessibilityIdentifier("saveOptionsDoneButton")
+                .accessibilityIdentifier("saveOptionsContinueButton")
             }
             .padding(12)
         }
@@ -99,18 +71,31 @@ struct SaveOptionsRows: View {
         VStack(alignment: .leading, spacing: 8) {
             if showsFormat {
                 row(Text(.archiveSaveFormat)) {
-                    FormatPicker(options: options) { EmptyView() }
-                        .labelsHidden()
-                        .fixedSize()
-                        .accessibilityIdentifier("saveOptions.format")
+                    Picker(selection: $options.format) {
+                        ForEach(ArchiveSaveOptions.Format.allCases, id: \.self) { format in
+                            Text(verbatim: format.rawValue).tag(format)
+                        }
+                    } label: {
+                        EmptyView()
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("saveOptions.format")
                 }
             }
             if options.levels.count > 1 {
                 row(Text(.commonCompression)) {
-                    LevelPicker(options: options) { EmptyView() }
-                        .labelsHidden()
-                        .fixedSize()
-                        .accessibilityIdentifier("saveOptions.level")
+                    // 7-Zip's names for the levels
+                    Picker(selection: $options.level) {
+                        ForEach(options.levels, id: \.self) { level in
+                            Text(verbatim: compressionLevelName(level)).tag(level)
+                        }
+                    } label: {
+                        EmptyView()
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("saveOptions.level")
                 }
             }
             if !options.lrzipVersions.isEmpty {
@@ -316,9 +301,8 @@ struct MacDataInfoButton: View {
     ]
 }
 
-/// The option controls themselves, without labels. The save panel's sheet and
-/// the Quick Compress window lay them out differently, but the choices in each
-/// menu are written once.
+/// The option controls themselves, without labels: each menu's choices
+/// written once.
 struct VolumeControl: View {
     @ObservedObject var options: ArchiveSaveOptions
 
@@ -424,39 +408,6 @@ func automaticEntry() -> Text {
     Text(.archiveContentViewerAutomatic)
 }
 
-/// Format picker, the same in the panel and in the sheet.
-private struct FormatPicker<Label: View>: View {
-    @ObservedObject var options: ArchiveSaveOptions
-    @ViewBuilder var label: Label
-
-    var body: some View {
-        Picker(selection: $options.format) {
-            ForEach(ArchiveSaveOptions.Format.allCases, id: \.self) { format in
-                Text(verbatim: format.rawValue).tag(format)
-            }
-        } label: {
-            label
-        }
-    }
-}
-
-/// Compression level picker, with 7-Zip's names for the levels. The save panel,
-/// its options sheet and the Quick Compress window all use this one.
-struct LevelPicker<Label: View>: View {
-    @ObservedObject var options: ArchiveSaveOptions
-    @ViewBuilder var label: Label
-
-    var body: some View {
-        Picker(selection: $options.level) {
-            ForEach(options.levels, id: \.self) { level in
-                Text(verbatim: compressionLevelName(level)).tag(level)
-            }
-        } label: {
-            label
-        }
-    }
-}
-
 /// 7-Zip's name for a compression level.
 func compressionLevelName(_ level: UInt32) -> String {
     switch level {
@@ -510,26 +461,6 @@ extension ArchiveSaveOptions.PasswordProblem {
     }
 }
 
-/// Keeps Save from going ahead with a password the format cannot take. The sheet
-/// does not close on one, but switching the panel to zip after typing a 7z
-/// password can still leave one.
-@MainActor
-private final class SavePanelValidator: NSObject, NSOpenSavePanelDelegate {
-    let options: ArchiveSaveOptions
-
-    init(options: ArchiveSaveOptions) {
-        self.options = options
-    }
-
-    func panel(_ sender: Any, validate url: URL) throws {
-        guard let problem = options.passwordProblem else { return }
-        throw NSError(domain: "app.MacPacker.save", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: problem.message,
-            NSLocalizedRecoverySuggestionErrorKey: String(localized: .archiveContentViewerChangeThePasswordUnderOptions)
-        ])
-    }
-}
-
 /// Shows the archive save panel — for a new archive, and for Save As — and
 /// writes the archive to the picked location.
 @MainActor
@@ -560,7 +491,8 @@ enum ArchiveSavePanel {
         }
     }
 
-    /// Finder's Compress To… (#382): the panel for files no window holds.
+    /// Finder's Compress To… (#382): the options and the panel for files no
+    /// window holds.
     /// - Returns: where and how to write them, `nil` when it is cancelled
     static func ask(
         options: ArchiveSaveOptions,
@@ -572,9 +504,9 @@ enum ArchiveSavePanel {
         }
     }
 
-    /// The panel, starting at `name` with the extension of `options.format`.
-    /// `done` gets where and how to write, or `nil` for Cancel; what was
-    /// picked is remembered for the next save.
+    /// The format and its options first, then the panel, starting at `name`
+    /// in that format. `done` gets where and how to write, or `nil` for Cancel
+    /// in either; what was picked is remembered for the next save.
     private static func run(
         options: ArchiveSaveOptions,
         name: String,
@@ -582,62 +514,44 @@ enum ArchiveSavePanel {
         window: NSWindow?,
         done: @escaping ((url: URL, options: CompressionOptions)?) -> Void
     ) {
-        let panel = NSSavePanel()
-        panel.canCreateDirectories = true
-        panel.title = String(localized: .commonNewArchive)
-        panel.directoryURL = folder
-
-        // The name keeps its base and takes the format's extension; the panel
-        // then holds the name to it, so a zip is never written as x.7z.
-        // A tarball's type is its last extension's: no type is called `tar.gz`.
-        let useFormat = { (format: ArchiveSaveOptions.Format, base: String) in
-            let last = (format.rawValue as NSString).pathExtension.isEmpty
-                ? format.rawValue : (format.rawValue as NSString).pathExtension
+        askOptions(options, on: window) { confirmed in
+            guard confirmed else { return done(nil) }
+            let panel = NSSavePanel()
+            panel.canCreateDirectories = true
+            panel.title = String(localized: .commonNewArchive)
+            panel.directoryURL = folder
+            // Both before the panel shows: after that it takes a new type but
+            // no name, and swaps the last extension itself. The panel holds the
+            // name to the type, so a zip is never written as x.7z; a tarball's
+            // type is its last extension's, as no type is called `tar.gz`.
+            let last = options.format.rawValue.components(separatedBy: ".").last ?? options.format.rawValue
             panel.allowedContentTypes = [UTType(filenameExtension: last) ?? .data]
-            panel.nameFieldStringValue = base + "." + format.rawValue
-        }
-        // `x.tar.gz` → `x`, where a plain extension cut would leave `x.tar`
-        let stem = { (name: String) -> String in
-            ArchiveSaveOptions.Format(fileName: name).map { String(name.dropLast($0.rawValue.count + 1)) }
-                ?? (name as NSString).deletingPathExtension
-        }
-        useFormat(options.format, stem(name))
+            panel.nameFieldStringValue = options.format.fileName(from: name)
 
-        let accessory = NSHostingView(rootView: ArchiveSavePanelAccessoryView(
-            options: options,
-            onFormatChange: { newFormat in
-                useFormat(newFormat, stem(panel.nameFieldStringValue))
-            },
-            onOptions: { [weak panel] in
-                guard let panel else { return }
-                presentOptions(on: panel, options: options)
-            }))
-        accessory.frame.size = accessory.fittingSize
-        panel.accessoryView = accessory
-
-        let validator = SavePanelValidator(options: options)
-        panel.delegate = validator
-
-        let completion: (NSApplication.ModalResponse) -> Void = { response in
-            withExtendedLifetime(validator) {}
-            // the validator has already kept Save from a password with a problem
-            guard response == .OK, let url = panel.url, let compression = options.compressionOptions else {
-                done(nil)
-                return
+            let completion: (NSApplication.ModalResponse) -> Void = { response in
+                // Continue is off while the password has a problem
+                guard response == .OK, let url = panel.url, let compression = options.compressionOptions else {
+                    return done(nil)
+                }
+                options.remember()
+                done((url, compression))
             }
-            options.remember()
-            done((url, compression))
-        }
-        if let window {
-            panel.beginSheetModal(for: window, completionHandler: completion)
-        } else {
-            panel.begin(completionHandler: completion)
+            if let window {
+                panel.beginSheetModal(for: window, completionHandler: completion)
+            } else {
+                panel.begin(completionHandler: completion)
+            }
         }
     }
 
-    /// Sheet on the save panel, or on the Quick Compress window. Under the App
-    /// Sandbox the save panel is a Powerbox window hosted out of process — this
-    /// is the call that has to hold up.
+    /// The options' own window, for Finder's Compress To…, which has none to
+    /// put a sheet on. AppKit keeps no window alive for being on screen.
+    private static var optionsWindow: NSWindow?
+
+    /// The options as a sheet on `window`, or in a window of their own
+    /// without one. `done` comes once they are gone, so the save panel can
+    /// take their place. Under the App Sandbox that panel is a Powerbox window
+    /// hosted out of process.
     ///
     /// Filled and sized before it is shown: a sheet presented first came down
     /// blank and then jumped to its real height once the content arrived.
@@ -646,13 +560,22 @@ enum ArchiveSavePanel {
     /// from a controller and changed `styleMask` afterwards, which rebuilt the
     /// window's frame view around content that was already there — that is what
     /// left the switches without their knob until the first click.
-    static func presentOptions(on window: NSWindow, options: ArchiveSaveOptions) {
+    private static func askOptions(_ options: ArchiveSaveOptions, on window: NSWindow?, done: @escaping (Bool) -> Void) {
         let sheet = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: ArchiveSaveOptionsView.width, height: 100),
             styleMask: [.titled], backing: .buffered, defer: false)
-        let content = NSHostingView(rootView: ArchiveSaveOptionsView(options: options) { [weak window, weak sheet] in
-            guard let window, let sheet else { return }
-            window.endSheet(sheet)
+        var confirmed = false
+        let content = NSHostingView(rootView: ArchiveSaveOptionsView(options: options) { [weak sheet] next in
+            guard let sheet else { return }
+            confirmed = next
+            if let parent = sheet.sheetParent {
+                parent.endSheet(sheet)
+            } else {
+                // ordered out, not closed: a closed last window can quit the app
+                sheet.orderOut(nil)
+                optionsWindow = nil
+                done(next)
+            }
         })
         // Constraints, not a frame: 7z shows rows zip does not, and the sheet has
         // to follow when the format changes under it.
@@ -667,8 +590,17 @@ enum ArchiveSavePanel {
         ])
         sheet.contentView = container
         sheet.setContentSize(content.fittingSize)
-        window.beginSheet(sheet) { _ in
-            _ = sheet   // keep the sheet alive until it is dismissed
+        if let window {
+            // the panel waits for the sheet to be gone, not just asked to go
+            window.beginSheet(sheet) { _ in
+                _ = sheet   // keep the sheet alive until it is dismissed
+                done(confirmed)
+            }
+        } else {
+            sheet.title = String(localized: .commonNewArchive)
+            sheet.center()
+            optionsWindow = sheet
+            sheet.makeKeyAndOrderFront(nil)
         }
     }
 }

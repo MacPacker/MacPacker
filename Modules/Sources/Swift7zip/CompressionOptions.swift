@@ -63,6 +63,15 @@ public struct CompressionOptions: Sendable {
                 .max(by: { $0.rawValue.count < $1.rawValue.count }) else { return nil }
             self = format
         }
+
+        /// `name` in this format: its format ending swapped as a whole, any
+        /// other extension dropped. `x.tar.gz` becomes `x.zip`, where swapping
+        /// the last extension, as the save panel does, would leave `x.tar.zip`.
+        public func fileName(from name: String) -> String {
+            let base = Self(fileName: name).map { String(name.dropLast($0.rawValue.count + 1)) }
+                ?? (name as NSString).deletingPathExtension
+            return base + "." + rawValue
+        }
     }
 
     /// Compression method.
