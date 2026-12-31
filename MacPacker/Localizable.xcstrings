@@ -4463,6 +4463,18 @@
         }
       }
     },
+    "archiveSaveAddManifest": {
+      "comment": "Switch in the archive options, shown when a new archive is saved as jar: adds a minimal META-INF/MANIFEST.MF, the file that describes a Java archive, if the files have none. An existing one is kept.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a manifest if there is none"
+          }
+        }
+      }
+    },
     "archiveSaveDefaultName": {
       "comment": "Fallback name in the save-on-close prompt when the archive has no file name yet",
       "extractionState": "manual",
@@ -5755,6 +5767,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "格式"
+          }
+        }
+      }
+    },
+    "archiveSaveLeaveOutEnclosingFolder": {
+      "comment": "Switch in the archive options, shown when a new archive is saved as jar: if everything lies in one folder, the archive holds that folder's contents at its top level, not the folder itself.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave out the enclosing folder"
           }
         }
       }

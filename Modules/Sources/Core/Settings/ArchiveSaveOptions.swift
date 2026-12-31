@@ -30,7 +30,25 @@ extension CompressionOptions.Format {
 /// for every way of compressing, `Keys.excludeMacData`.
 @MainActor
 public final class ArchiveSaveOptions: ObservableObject {
-    public typealias Format = CompressionOptions.Format
+    /// What the save panel offers. The raw value is the file's extension, and the
+    /// key its settings are remembered under.
+    public enum Format: String, Sendable, CaseIterable {
+        case sevenZ = "7z"
+        case zip
+        /// A zip laid out for Java, see `JarPackaging`.
+        case jar
+
+        /// The format of a new archive, until one is picked.
+        public static let newArchive: Format = .zip
+
+        /// The format the writer writes for it.
+        public var written: CompressionOptions.Format {
+            switch self {
+            case .sevenZ: .sevenZ
+            case .zip, .jar: .zip
+            }
+        }
+    }
     public typealias Method = CompressionOptions.Method
     public typealias Encryption = CompressionOptions.Encryption
 
@@ -104,6 +122,9 @@ public final class ArchiveSaveOptions: ObservableObject {
     @Published public var encryptFileNames = false { didSet { autosave() } }
     /// `nil` writes one file.
     @Published public var volumeSize: UInt64? = nil
+    /// Jar only, and only for a new archive: see `JarPackaging`.
+    @Published public var addsManifest = true { didSet { autosave() } }
+    @Published public var leavesOutEnclosingFolder = true { didSet { autosave() } }
 
     private let defaults: UserDefaults
     private let storage: Storage
@@ -133,14 +154,18 @@ public final class ArchiveSaveOptions: ObservableObject {
     // MARK: What the current format and method offer
 
     public var levels: [UInt32] { CompressionOptions.levels }
-    public var methods: [Method] { CompressionOptions.methods(for: format) }
-    public var dictionarySizes: [UInt64] { CompressionOptions.dictionarySizes(for: format, method: method) }
-    public var wordSizes: [UInt32] { CompressionOptions.wordSizes(for: format, method: method) }
-    public var encryptions: [Encryption] { CompressionOptions.encryptions(for: format) }
-    public var canEncryptFileNames: Bool { CompressionOptions.canEncryptFileNames(format) }
-    public var hasSolidBlocks: Bool { CompressionOptions.hasSolidBlocks(format) }
+    /// Java reads Deflate and Store only.
+    public var methods: [Method] { format == .jar ? [.deflate] : CompressionOptions.methods(for: format.written) }
+    public var dictionarySizes: [UInt64] { CompressionOptions.dictionarySizes(for: format.written, method: method) }
+    public var wordSizes: [UInt32] { CompressionOptions.wordSizes(for: format.written, method: method) }
+    /// Java opens no encrypted jar.
+    public var takesPassword: Bool { format != .jar }
+    public var encryptions: [Encryption] { takesPassword ? CompressionOptions.encryptions(for: format.written) : [] }
+    public var canEncryptFileNames: Bool { CompressionOptions.canEncryptFileNames(format.written) }
+    public var hasSolidBlocks: Bool { CompressionOptions.hasSolidBlocks(format.written) }
     public var solidBlockSizes: [UInt64] { CompressionOptions.solidBlockSizes }
-    public var volumeSizes: [UInt64] { CompressionOptions.volumeSizes }
+    /// Nor one split into volumes.
+    public var volumeSizes: [UInt64] { format == .jar ? [] : CompressionOptions.volumeSizes }
 
     /// At Store nothing is compressed, so method, dictionary, word size and solid
     /// blocks do nothing.
@@ -149,6 +174,8 @@ public final class ArchiveSaveOptions: ObservableObject {
     // MARK: Checks
 
     public var passwordProblem: PasswordProblem? {
+        // typed for another format, it stays for that one
+        guard takesPassword else { return nil }
         if password.isEmpty && passwordConfirmation.isEmpty { return nil }
         if password != passwordConfirmation { return .mismatch }
         guard format == .zip,
@@ -164,6 +191,7 @@ public final class ArchiveSaveOptions: ObservableObject {
         switch format {
         case .zip: return encryption == .zipCrypto ? .zipCryptoIsWeak : .zipNamesStayReadable
         case .sevenZ: return .builtInToolsCannotOpen
+        case .jar: return nil
         }
     }
 
@@ -176,18 +204,25 @@ public final class ArchiveSaveOptions: ObservableObject {
     public var compressionOptions: CompressionOptions? {
         guard canSave else { return nil }
         return CompressionOptions(
-            format: format,
+            format: format.written,
             level: level,
             method: compresses ? method : nil,
             solidMode: compresses && hasSolidBlocks && solidBlockSize == 0 ? false : nil,
-            password: password.isEmpty ? nil : password,
+            password: takesPassword && !password.isEmpty ? password : nil,
             encryption: format == .zip ? encryption : nil,
             encryptFileNames: canEncryptFileNames && encryptFileNames,
             dictionarySize: compresses ? dictionarySize : nil,
             wordSize: compresses ? wordSize : nil,
             solidBlockSize: compresses && hasSolidBlocks && (solidBlockSize ?? 0) > 0 ? solidBlockSize : nil,
-            volumeSize: volumeSize,
-            excludeMacData: defaults.bool(forKey: Keys.excludeMacData))
+            volumeSize: volumeSizes.isEmpty ? nil : volumeSize,
+            // nothing a Mac adds belongs in a jar
+            excludeMacData: format == .jar || defaults.bool(forKey: Keys.excludeMacData))
+    }
+
+    /// How the archive is laid out when it is saved as jar, `nil` for the others.
+    public var jarPackaging: JarPackaging? {
+        guard format == .jar else { return nil }
+        return JarPackaging(addsManifest: addsManifest, leavesOutEnclosingFolder: leavesOutEnclosingFolder)
     }
 
     /// What the start page's drop area writes: the format picked there, defaults
@@ -195,7 +230,7 @@ public final class ArchiveSaveOptions: ObservableObject {
     /// for Quick Compress may reach it. Mac-specific data stays out when the
     /// one switch for every way of compressing says so.
     public var startPageOptions: CompressionOptions {
-        .init(format: format, excludeMacData: defaults.bool(forKey: Keys.excludeMacData))
+        .init(format: format.written, excludeMacData: defaults.bool(forKey: Keys.excludeMacData))
     }
 
     // MARK: Memory
@@ -229,12 +264,16 @@ public final class ArchiveSaveOptions: ObservableObject {
         var solidBlockSize: UInt64?
         var encryption: String?
         var encryptFileNames = false
+        /// Optional: settings stored by an earlier version have neither.
+        var addsManifest: Bool?
+        var leavesOutEnclosingFolder: Bool?
     }
 
     private func snapshot() -> Remembered {
         Remembered(level: level, method: method?.rawValue, dictionarySize: dictionarySize,
                    wordSize: wordSize, solidBlockSize: solidBlockSize,
-                   encryption: encryption.rawValue, encryptFileNames: encryptFileNames)
+                   encryption: encryption.rawValue, encryptFileNames: encryptFileNames,
+                   addsManifest: addsManifest, leavesOutEnclosingFolder: leavesOutEnclosingFolder)
     }
 
     /// Takes over `settings`, dropping whatever the current format does not offer.
@@ -250,6 +289,8 @@ public final class ArchiveSaveOptions: ObservableObject {
             : nil
         encryption = settings.encryption.flatMap(Encryption.init(rawValue:)) ?? .aes256
         encryptFileNames = canEncryptFileNames && settings.encryptFileNames
+        addsManifest = settings.addsManifest ?? true
+        leavesOutEnclosingFolder = settings.leavesOutEnclosingFolder ?? true
     }
 
     /// A change of method can leave a dictionary or word size the new one does

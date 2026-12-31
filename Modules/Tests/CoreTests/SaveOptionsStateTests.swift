@@ -168,7 +168,7 @@ extension AllCoreTests {
             let options = ArchiveSaveOptions(defaults: defaults)
             options.password = "correct horse battery staple"
             options.passwordConfirmation = options.password
-            for format in CompressionOptions.Format.allCases {
+            for format in ArchiveSaveOptions.Format.allCases {
                 options.format = format
                 options.remember()
             }
@@ -397,6 +397,68 @@ extension AllCoreTests {
             #expect(z.encryption == .aes256 && z.password == "pw")
         }
 
+        /// A jar is a zip Java can read: Deflate, and nothing locked or split.
+        @Test func aJarIsWrittenAsAPlainZip() throws {
+            let options = ArchiveSaveOptions(defaults: isolatedDefaults())
+            options.volumeSize = 100 << 20
+            options.encryption = .zipCrypto
+            options.format = .jar
+            #expect(options.methods == [.deflate])
+            #expect(!options.takesPassword && options.encryptions.isEmpty && !options.canEncryptFileNames)
+            #expect(options.volumeSizes.isEmpty && !options.hasSolidBlocks)
+            let o = try #require(options.compressionOptions)
+            #expect(o.format == .zip && o.method == nil)
+            #expect(o.password == nil && o.encryption == nil && o.volumeSize == nil)
+            #expect(o.excludeMacData, "whatever the switch for every way of compressing says")
+        }
+
+        /// A password typed before the switch to jar neither holds the save back
+        /// nor reaches the writer, and is there again for a zip.
+        @Test func aPasswordStaysOutOfAJar() {
+            let options = ArchiveSaveOptions(defaults: isolatedDefaults())
+            options.password = "secret"
+            options.passwordConfirmation = "secreT"
+            #expect(!options.canSave)
+            options.format = .jar
+            #expect(options.canSave && options.passwordProblem == nil && options.passwordNote == nil)
+            options.passwordConfirmation = "secret"
+            #expect(options.compressionOptions != nil && options.compressionOptions?.password == nil)
+            #expect(options.passwordNote == nil)
+            options.format = .zip
+            #expect(options.compressionOptions?.password == "secret")
+        }
+
+        @Test func onlyAJarIsPackedAsOne() throws {
+            let options = ArchiveSaveOptions(defaults: isolatedDefaults())
+            #expect(options.jarPackaging == nil)
+            options.format = .jar
+            let packaging = try #require(options.jarPackaging)
+            #expect(packaging.addsManifest && packaging.leavesOutEnclosingFolder, "both start on")
+            options.addsManifest = false
+            #expect(options.jarPackaging?.addsManifest == false)
+        }
+
+        @Test func theJarSwitchesSurviveARelaunch() {
+            let defaults = isolatedDefaults()
+            let first = ArchiveSaveOptions(defaults: defaults)
+            first.format = .jar
+            first.addsManifest = false
+            first.leavesOutEnclosingFolder = false
+            first.remember()
+
+            let second = ArchiveSaveOptions(defaults: defaults)
+            #expect(second.format == .jar && !second.addsManifest && !second.leavesOutEnclosingFolder)
+        }
+
+        /// Settings stored before there was a jar know nothing of its switches.
+        @Test func settingsFromBeforeTheJarSwitchesAreKept() {
+            let defaults = isolatedDefaults()
+            defaults.set(Data(#"{"level":9,"encryptFileNames":false}"#.utf8), forKey: Keys.saveOptionsSettings("zip"))
+            let options = ArchiveSaveOptions(defaults: defaults)
+            #expect(options.level == 9)
+            #expect(options.addsManifest && options.leavesOutEnclosingFolder)
+        }
+
         /// Every value the model offers the panel, one setting at a time, writes an
         /// archive that opens again — the lists and the writer cannot drift apart.
         @Test func everyValueThePanelOffersWrites() throws {
@@ -420,7 +482,7 @@ extension AllCoreTests {
                 written += 1
             }
 
-            for format in CompressionOptions.Format.allCases {
+            for format in ArchiveSaveOptions.Format.allCases {
                 options.format = format
                 for method in [nil] + options.methods {
                     options.method = method

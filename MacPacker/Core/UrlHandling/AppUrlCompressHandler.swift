@@ -28,6 +28,7 @@ private func writeArchive(
     _ items: [URL],
     to destination: URL,
     options: CompressionOptions? = nil,
+    jar: JarPackaging? = nil,
     catalog: ArchiveTypeCatalog,
     engineSelector: ArchiveEngineSelectorProtocol
 ) async -> URL? {
@@ -35,7 +36,7 @@ private func writeArchive(
     // folder and retries once, as the volumes of a split go beside the file
     // a save panel granted
     let actions = ArchiveActions.forApp(catalog: catalog, engineSelector: engineSelector)
-    let (outcome, written) = await actions.compressArchive(items, to: destination, options: options)
+    let (outcome, written) = await actions.compressArchive(items, to: destination, options: options, jar: jar)
     switch outcome {
     case .done:
         // what the save reopened: the first volume, when it was split
@@ -119,7 +120,7 @@ class AppUrlCompressToChosenFileHandler: AppUrlHandler {
             log.notice("Compress-to cancelled")
             return
         }
-        if let written = await writeArchive(appUrl.files, to: picked.url, options: picked.options,
+        if let written = await writeArchive(appUrl.files, to: picked.url, options: picked.options, jar: picked.jar,
                                             catalog: self.catalog, engineSelector: self.engineSelector) {
             NSWorkspace.shared.activateFileViewerSelecting([written])
         }
