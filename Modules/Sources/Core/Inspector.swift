@@ -30,6 +30,8 @@ public struct InspectorInfo: Equatable, Sendable {
     /// What a folder holds, all the way down, and what the archive holds;
     /// for several entries, how many. Nil for a file.
     public var itemCount: Int?
+    /// Only for the archive itself, never a selected entry.
+    public var archiveComment: String?
 
     /// The packed size as a part of the size: 0.68 for 68 %.
     public var ratio: Double? {
@@ -77,7 +79,8 @@ extension ArchiveState {
                 size: uncompressedSize,
                 packedSize: file?.size,
                 modified: file?.modified,
-                itemCount: itemCount
+                itemCount: itemCount,
+                archiveComment: archiveComment
             )
         case 1:
             return inspectorInfo(of: selectedItems[0])

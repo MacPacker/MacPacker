@@ -39,19 +39,22 @@ public struct ArchiveEngineLoadResult: Sendable {
     /// What the names were read in, for an archive that does not say itself.
     /// `nil` for one that does: there is nothing to choose then.
     let nameEncoding: ArchiveNameEncoding?
+    let archiveComment: String?
 
     init(
         items: [UUID: ArchiveItem],
         hasTree: Bool,
         uncompressedSize: Int64,
         isEncrypted: Bool = false,
-        nameEncoding: ArchiveNameEncoding? = nil
+        nameEncoding: ArchiveNameEncoding? = nil,
+        archiveComment: String? = nil
     ) {
         self.items = items
         self.hasTree = hasTree
         self.uncompressedSize = uncompressedSize
         self.isEncrypted = isEncrypted
         self.nameEncoding = nameEncoding
+        self.archiveComment = archiveComment
     }
 }
 

@@ -1773,6 +1773,16 @@ const char *sz_format_name(SZArchiveRef archive) {
     return handle->levels.back().format.c_str();
 }
 
+const char *sz_archive_comment(SZArchiveRef archive) {
+    auto *handle = static_cast<SZArchiveHandle *>(archive);
+    if (!handle || handle->levels.empty()) return nullptr;
+    NWindows::NCOM::CPropVariant prop;
+    if (handle->activeArchive()->GetArchiveProperty(kpidComment, &prop) != S_OK)
+        return nullptr;
+    const auto comment = PropVariantToUTF8(prop);
+    return comment.empty() ? nullptr : handle->storeString(comment);
+}
+
 /// A name for each standard archive-level property 7-Zip's handlers report,
 /// or NULL. Their own properties come with a name; one neither names shows as
 /// its number.

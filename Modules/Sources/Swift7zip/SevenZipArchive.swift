@@ -76,6 +76,11 @@ public class SevenZipArchive {
         sz_format_name(handle.ref).map { String(cString: $0) }
     }
 
+    /// For display in the inspector only. Comments can contain private text.
+    public var archiveComment: String? {
+        sz_archive_comment(handle.ref).map { String(cString: $0) }
+    }
+
     /// Every property 7-Zip reports for the archive as a whole, the outermost
     /// level first: what `7zz l -slt` prints above the entries, and the error
     /// and warning flags of a damaged one. A comment, a stored name or a path

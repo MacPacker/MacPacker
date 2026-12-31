@@ -108,7 +108,8 @@ final actor Archive7ZipEngine: ArchiveEngine {
             // A header-encrypted archive needed the password just to list, so
             // it counts as encrypted even if no entry flags itself.
             isEncrypted: isEncrypted || szip.hasPassword,
-            nameEncoding: nameEncoding
+            nameEncoding: nameEncoding,
+            archiveComment: szip.formatName == "Rar5" ? szip.archiveComment : nil
         )
     }
     

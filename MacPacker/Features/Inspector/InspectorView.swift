@@ -21,6 +21,7 @@ struct InspectorView: View {
     @AppStorage(Keys.inspectorChecksumsExpanded) private var checksumsExpanded = true
     /// The archive's file: its kind, size and date.
     @State private var file: ArchiveFile?
+    @State private var commentExpanded = true
 
     init(archiveState: ArchiveState) {
         self.archiveState = archiveState
@@ -47,6 +48,15 @@ struct InspectorView: View {
                     Divider()
                     InspectorSection(title: Text(.commonInfo), isExpanded: $infoExpanded) {
                         InspectorInfoRows(info: info)
+                    }
+                    if let comment = info.archiveComment, !comment.allSatisfy(\.isWhitespace) {
+                        Divider()
+                        InspectorSection(title: Text(.inspectorArchiveComment), isExpanded: $commentExpanded) {
+                            Text(verbatim: comment)
+                                .font(.callout)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if subject != nil {
                         Divider()

@@ -25,6 +25,7 @@ struct ArchiveLoaderLoadResult: Sendable {
     let isEncrypted: Bool
     /// What the names were read in, for an archive that does not say itself.
     let nameEncoding: ArchiveNameEncoding?
+    let archiveComment: String?
     /// The engine that actually read the archive. Differs from the configured
     /// one when the loader had to fall back; the caller pins it so extraction
     /// uses the same engine.
@@ -280,6 +281,7 @@ final actor ArchiveLoader {
             hasTree: engineLoadResult.hasTree,
             isEncrypted: engineLoadResult.isEncrypted,
             nameEncoding: engineLoadResult.nameEncoding,
+            archiveComment: engineLoadResult.archiveComment,
             engineType: usedEngine,
             firstVolumeURL: firstVolumeURL
         )

@@ -180,6 +180,7 @@ public class ArchiveState: ObservableObject {
     /// What this archive's names are read in, where they could be in something
     /// else. `nil` when the archive says, or they are ASCII: nothing to choose.
     @Published private(set) public var nameEncoding: ArchiveNameEncoding? = nil
+    @Published private(set) var archiveComment: String?
     /// The encoding the user picked for the names; `nil` leaves it to detection.
     @Published private(set) public var chosenNameEncoding: ArchiveNameEncoding? = nil
 
@@ -435,6 +436,7 @@ extension ArchiveState {
         self.pinnedEngines = [:]
         self.activeEngine = nil
         self.nameEncoding = nil
+        self.archiveComment = nil
         self.chosenNameEncoding = nil
         // The file it shows goes with the temp directories below.
         self.previewItemUrl = nil
@@ -1552,6 +1554,7 @@ extension ArchiveState {
                 self.uncompressedSize = loaderResult.uncompressedSize
                 self.isEncrypted = loaderResult.isEncrypted
                 self.nameEncoding = loaderResult.nameEncoding
+                self.archiveComment = loaderResult.archiveComment
                 // The archive stays with the engine that read it (see
                 // `pinnedEngines`). That may be a fallback, when the configured
                 // engine cannot read this archive: the first extraction would

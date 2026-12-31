@@ -85,6 +85,10 @@ const char *sz_entry_method(SZArchiveRef archive, uint32_t index);
 /// handle.
 const char *sz_format_name(SZArchiveRef archive);
 
+/// The active archive's comment as UTF-8, owned by the handle, or NULL.
+/// For display only. Keep the diagnostic properties below redacted.
+const char *sz_archive_comment(SZArchiveRef archive);
+
 /// Every archive-level property 7-Zip reports, for each level the handle
 /// opened, the outermost first: what `7zz l -slt` prints above the entries,
 /// plus the error and warning flags of a damaged one. One line per property,

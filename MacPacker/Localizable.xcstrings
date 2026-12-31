@@ -29154,6 +29154,18 @@
         }
       }
     },
+    "inspectorArchiveComment": {
+      "comment": "Heading above the comment stored in the archive, shown in the inspector when no entry is selected.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Comment"
+          }
+        }
+      }
+    },
     "inspectorCompareWithClipboard": {
       "comment": "Button in the Checksums section of the archive window's inspector, above a file's checksums: reads the clipboard and says whether it holds one of them, for example a checksum copied from the page the file was downloaded from. The clipboard is read only on this click.",
       "extractionState": "manual",

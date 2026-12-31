@@ -55,6 +55,26 @@ extension AllCoreTests {
 
         // MARK: Info
 
+        private nonisolated static let commentedRAR = Bundle.module.url(
+            forResource: "inspector-comment", withExtension: "rar", subdirectory: "TestArchives/rar"
+        )
+
+        @Test(.enabled(if: commentedRAR != nil))
+        func rarCommentBelongsOnlyToTheArchive() async throws {
+            let url = try #require(Self.commentedRAR)
+            let state = try await open(url)
+            let comment = try #require(state.inspectorInfo(file: nil)?.archiveComment)
+            #expect(comment == "Read me first\n第二行 · [notes](example.org)")
+            state.selectedItems = [try #require(state.entries.values.first)]
+            #expect(state.inspectorInfo(file: nil)?.archiveComment == nil)
+            state.selectedItems = []
+            #expect(state.inspectorInfo(file: nil)?.archiveComment == comment)
+
+            let analyzer = ArchiveAnalyzer(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            let report = await analyzer.report(for: url)
+            #expect(!report.text.contains("Read me first"))
+        }
+
         @Test("With nothing selected the inspector describes the archive and its file")
         func archiveInfo() async throws {
             let url = smoke.appending(component: "smoke.zip")
@@ -63,6 +83,7 @@ extension AllCoreTests {
 
             let info = try #require(state.inspectorInfo(file: file))
             #expect(info.name == "smoke.zip")
+            #expect(info.archiveComment == nil)
             #expect(info.location == [smoke.path])
             #expect(info.size == 450)
             #expect(file.size == 595)

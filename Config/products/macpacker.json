@@ -22,6 +22,35 @@
         "version": "1.6.0",
         "items": [
           {
+            "type": "feat",
+            "title": {
+              "en": "Show RAR5 archive comments in the inspector",
+              "zh-Hans": "在检查器中显示 RAR5 压缩包注释",
+              "fr": "Afficher les commentaires RAR5 dans l’inspecteur",
+              "de": "RAR5-Kommentare im Informationsfenster anzeigen",
+              "it": "Mostra i commenti RAR5 nell’inspector",
+              "ja": "インスペクタに RAR5 アーカイブのコメントを表示",
+              "fa": "نمایش توضیحات بایگانی RAR5 در بازرس",
+              "pl": "Pokaż komentarze archiwów RAR5 w inspektorze",
+              "pt-BR": "Mostrar comentários de arquivos RAR5 no inspetor",
+              "ru": "Показ комментариев архивов RAR5 в инспекторе",
+              "uk": "Показ коментарів архівів RAR5 в інспекторі",
+              "es-MX": "Mostrar comentarios de archivos RAR5 en el inspector",
+              "ko": "인스펙터에 RAR5 압축 파일 주석 표시",
+              "nl": "RAR5-archiefopmerkingen tonen in het infovenster",
+              "tr": "Denetçide RAR5 arşiv yorumlarını göster",
+              "vi": "Hiện chú thích tệp nén RAR5 trong trình kiểm tra",
+              "ar": "عرض تعليقات أرشيف RAR5 في أداة الفحص",
+              "ca": "Mostra els comentaris dels arxius RAR5 a l’inspector",
+              "el": "Εμφάνιση σχολίων αρχείων RAR5 στον επιθεωρητή",
+              "nb": "Vis RAR5-arkivkommentarer i inspektøren",
+              "zh-TW": "在檢閱器中顯示 RAR5 壓縮檔註解",
+              "hi": "इंस्पेक्टर में RAR5 संग्रह की टिप्पणियाँ दिखाएँ",
+              "cs": "Zobrazit komentáře archivů RAR5 v inspektoru"
+            },
+            "issues": ["533"]
+          },
+          {
             "type": "core",
             "highlight": true,
             "title": {
