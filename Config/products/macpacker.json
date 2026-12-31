@@ -197,6 +197,35 @@
             "issues": ["520"]
           },
           {
+            "type": "fix",
+            "title": {
+                "en": "WIM files open from Finder and in Quick Look",
+                "zh-Hans": "WIM 文件可从 Finder 打开，并在快速查看中显示",
+                "fr": "Les fichiers WIM s’ouvrent depuis le Finder et dans Coup d’œil",
+                "de": "WIM-Dateien öffnen sich aus dem Finder und in „Übersicht“",
+                "it": "I file WIM si aprono dal Finder e in Visualizzazione rapida",
+                "ja": "Finder とクイックルックで WIM ファイルを開ける",
+                "fa": "فایل‌های WIM از Finder و در Quick Look باز می‌شوند",
+                "pl": "Pliki WIM otwierają się z Findera i w Szybkim przeglądzie",
+                "pt-BR": "Arquivos WIM abrem pelo Finder e na Visualização Rápida",
+                "ru": "Файлы WIM открываются из Finder и в Быстром просмотре",
+                "uk": "Файли WIM відкриваються з Finder і у Швидкому перегляді",
+                "es-MX": "Los archivos WIM se abren desde el Finder y en Vista rápida",
+                "ko": "Finder와 훑어보기에서 WIM 파일이 열림",
+                "nl": "WIM-bestanden openen vanuit de Finder en in Snelle weergave",
+                "tr": "WIM dosyaları Finder’dan ve Göz At’ta açılıyor",
+                "vi": "Tệp WIM mở được từ Finder và trong Xem nhanh",
+                "ar": "تُفتح ملفات WIM من Finder وفي المعاينة السريعة",
+                "ca": "Els fitxers WIM s’obren des del Finder i a Vista ràpida",
+                "el": "Τα αρχεία WIM ανοίγουν από το Finder και στην Άμεση προβολή",
+                "nb": "WIM-filer åpnes fra Finder og i Hurtigvisning",
+                "zh-TW": "WIM 檔案可從 Finder 打開，並在快速查看中顯示",
+                "hi": "WIM फ़ाइलें Finder से और “झलक देखें” में खुलती हैं",
+                "cs": "Soubory WIM se otevírají z Finderu i v Rychlém náhledu"
+            },
+            "issues": ["520"]
+          },
+          {
             "type": "core",
             "title": {
                 "en": "LZ4 and zstd open with their own libraries",
