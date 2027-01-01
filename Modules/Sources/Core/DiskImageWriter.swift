@@ -41,6 +41,24 @@ enum DiskImageWriter {
             prefix = top + "/"
         }
 
+        // A disk holds one file at a path, and its volume ignores case and
+        // Unicode normalization, as the folder it is laid out in does: refused
+        // before anything is written, not left to the copy, whose error names
+        // that folder.
+        var isFolder: [String: Bool] = [:]
+        for (item, path) in entries {
+            let parts = path.precomposedStringWithCanonicalMapping.lowercased().split(separator: "/")
+            for depth in parts.indices {
+                let key = parts[...depth].joined(separator: "/")
+                var folder = depth < parts.count - 1
+                if case .addDirectory = item { folder = true }
+                if let was = isFolder[key], !(was && folder) {
+                    throw ArchiveError.saveRefused("A disk image can't hold two files named “\(path)”. Save it as zip, 7z or tar to keep both.")
+                }
+                isFolder[key] = folder
+            }
+        }
+
         let root = scratch.appendingPathComponent("image")
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         var folders: [(url: URL, attributes: [FileAttributeKey: Any])] = []

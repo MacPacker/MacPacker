@@ -782,6 +782,20 @@ extension AllCoreTests {
             #expect(contents.sorted() == ["from above", "from here", "plain"], "\(contents.sorted())")
         }
 
+        /// Codex review of #520: a dmg is a disk, where the three are one file.
+        /// The save is refused, naming it, and nothing is written.
+        @Test func aDmgRefusesFilesThatLandOnOnePath() async throws {
+            let folder = try temporaryFolder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let image = folder.appendingPathComponent("copy.dmg")
+            let state = try await open("gbk_twins.zip")
+
+            let saving = try #require(state.save(to: image, options: .init(format: .dmg)))
+            await saving.value
+            #expect(state.saveError?.contains("can't hold two files named “中文.txt”") == true, "\(state.saveError ?? "saved")")
+            #expect(!FileManager.default.fileExists(atPath: image.path))
+        }
+
         /// The pick is the window's, so a save reopening the archive keeps it.
         @Test func aSaveKeepsThePick() async throws {
             let folder = try temporaryFolder()

@@ -819,6 +819,29 @@ extension AllCoreTests {
         func namesThatDifferOnlyInCaseStayTwoFiles(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await window(on: casedTar(in: dir))
+            let copy = dir.appendingPathComponent("copy.\(format.rawValue)")
+            await state.save(to: copy, options: .init(format: format))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            let tool = try sevenZipTool()
+            #expect(try sevenZip(tool, ["e", "-so", "-ssc", copy.path, "Readme.txt"]) == "first")
+            #expect(try sevenZip(tool, ["e", "-so", "-ssc", copy.path, "README.txt"]) == "second")
+        }
+
+        /// Codex review of #520: a dmg is a disk that ignores case, where the two
+        /// are one file. The save is refused, naming it, and nothing is written.
+        @Test func namesThatDifferOnlyInCaseAreRefusedInADmg() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await window(on: casedTar(in: dir))
+            let image = dir.appendingPathComponent("copy.dmg")
+            await state.save(to: image, options: .init(format: .dmg))?.value
+            #expect(state.saveError?.contains("can't hold two files named “README.txt”") == true, "\(state.saveError ?? "saved")")
+            #expect(!FileManager.default.fileExists(atPath: image.path))
+        }
+
+        /// A tar of `Readme.txt`, "first", and `README.txt`, "second".
+        private func casedTar(in dir: URL) throws -> URL {
             for (folder, name, text) in [("one", "Readme.txt", "first"), ("two", "README.txt", "second")] {
                 let source = dir.appendingPathComponent(folder)
                 try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
@@ -827,14 +850,7 @@ extension AllCoreTests {
             let tar = dir.appendingPathComponent("cased.tar")
             try run("/usr/bin/tar", ["--no-mac-metadata", "-cf", tar.path, "-s", ",^one/,,", "-s", ",^two/,,",
                                      "-C", dir.path, "one/Readme.txt", "two/README.txt"])
-
-            let state = try await window(on: tar)
-            let copy = dir.appendingPathComponent("copy.\(format.rawValue)")
-            await state.save(to: copy, options: .init(format: format))?.value
-            #expect(state.saveError == nil, "\(state.saveError ?? "")")
-            let tool = try sevenZipTool()
-            #expect(try sevenZip(tool, ["e", "-so", "-ssc", copy.path, "Readme.txt"]) == "first")
-            #expect(try sevenZip(tool, ["e", "-so", "-ssc", copy.path, "README.txt"]) == "second")
+            return tar
         }
 
         /// A file the engine did not extract fails the save: written without
