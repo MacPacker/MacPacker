@@ -22,6 +22,35 @@
         "version": "1.6.0",
         "items": [
           {
+            "type": "feat",
+            "title": {
+                "en": "Amiga disk images (adf, dms) support",
+                "zh-Hans": "支持 Amiga 磁盘映像（adf、dms）",
+                "fr": "Prise en charge des images disque Amiga (adf, dms)",
+                "de": "Unterstützung für Amiga-Disk-Images (adf, dms)",
+                "it": "Supporto per immagini disco Amiga (adf, dms)",
+                "ja": "Amiga ディスクイメージ（adf、dms）に対応",
+                "fa": "پشتیبانی از ایمیج‌های دیسک Amiga (adf، dms)",
+                "pl": "Obsługa obrazów dysków Amiga (adf, dms)",
+                "pt-BR": "Suporte a imagens de disco Amiga (adf, dms)",
+                "ru": "Поддержка образов дисков Amiga (adf, dms)",
+                "uk": "Підтримка образів дисків Amiga (adf, dms)",
+                "es-MX": "Compatibilidad con imágenes de disco Amiga (adf, dms)",
+                "ko": "Amiga 디스크 이미지(adf, dms) 지원",
+                "nl": "Ondersteuning voor Amiga-schijfkopieën (adf, dms)",
+                "tr": "Amiga disk görüntüleri (adf, dms) desteği",
+                "vi": "Hỗ trợ ảnh đĩa Amiga (adf, dms)",
+                "ar": "دعم صور أقراص Amiga ‏(adf، dms)",
+                "ca": "Compatibilitat amb imatges de disc Amiga (adf, dms)",
+                "el": "Υποστήριξη ειδώλων δίσκων Amiga (adf, dms)",
+                "nb": "Støtte for Amiga-diskfiler (adf, dms)",
+                "zh-TW": "支援 Amiga 磁碟映像檔（adf、dms）",
+                "hi": "Amiga डिस्क इमेज (adf, dms) समर्थन",
+                "cs": "Podpora obrazů disků Amiga (adf, dms)"
+            },
+            "issues": ["534"]
+          },
+          {
             "type": "core",
             "highlight": true,
             "title": {

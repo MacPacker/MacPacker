@@ -172,6 +172,11 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
                     delegate.setPassword(password)
                     continue
                 }
+                // No other engine reads an Amiga disk, so don't suggest one.
+                if url.pathExtension.lowercased() == "adf" {
+                    throw ArchiveError.invalidArchive(
+                        "\(url.lastPathComponent) has no readable file system.")
+                }
                 // Still shut. Whichever way it failed, the answer is the same
                 // engine, so the message names it — and `invalidArchive` is what
                 // lets automatic mode hand the archive to 7-Zip without asking
@@ -217,7 +222,9 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
             // It decodes nothing, so what it reports is never a password problem.
             var error: XADError = 0
             autoreleasepool {
-                _ = XADArchiveParser(forPath: url.path, error: &error)
+                if let parser = XADArchiveParser(forPath: url.path, error: &error) {
+                    AmigaDiskSupport.prepare(parser)
+                }
             }
             guard error == 0 else {
                 throw ArchiveError.loadFailed("\(url.lastPathComponent) could not be read.")
@@ -373,6 +380,7 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
     ///
     /// - Returns: the encoding used, `nil` when every name is declared or UTF-8.
     func readNames(chosen: ArchiveNameEncoding?) async throws -> ArchiveNameEncoding? {
+        let isAmigaDisk = url.pathExtension.lowercased() == "adf"
         let encoding = try await read { archive -> ArchiveNameEncoding? in
             let undeclared = (0..<archive.numberOfEntries()).compactMap { index -> XADPath? in
                 let entry = archive.dataForkParserDictionary(forEntry: index)
@@ -381,15 +389,18 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
                 return name
             }
             // StuffIt is the Mac's own, whatever the file is called: a `.sea` is one.
-            let western: ArchiveNameEncoding = archive.formatName()?.hasPrefix("StuffIt") == true ? .macRoman : .dosLatin
+            // The Amiga writes Latin-1, which Windows' Latin includes.
+            let western: ArchiveNameEncoding = archive.formatName()?.hasPrefix("StuffIt") == true ? .macRoman
+                : isAmigaDisk ? .windowsLatin : .dosLatin
             var encoding = ArchiveNameEncoding.of(undeclared.map { $0.data() }, chosen: chosen, western: western)
             // XAD decodes a path whole, and one that fails comes back with its
             // folders flattened into the name. Unreadable names in the right
             // folders are better, as `Automatic` is what an archive opens with, and
-            // no byte fails in these two. A pick stays what it is: it can be undone.
+            // no byte fails in CP850 and Mac Roman, as five do in Windows' Latin. A
+            // pick stays what it is: it can be undone.
             if chosen == nil, let found = encoding,
                !undeclared.allSatisfy({ $0.canDecode(withEncoding: found.stringEncoding.rawValue) }) {
-                encoding = western
+                encoding = western == .windowsLatin ? .dosLatin : western
             }
             archive.setNameEncoding(encoding?.stringEncoding.rawValue ?? NSUTF8StringEncoding)
             return encoding
@@ -418,8 +429,12 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
         try await read { $0.entryIsEncrypted(n) }
     }
 
+    /// -1 if unknown, where XADMaster has `Int.max`.
     func compressedSize(ofEntry n: Int32) async throws -> Int {
-        try await read { Int($0.compressedSize(ofEntry: n)) }
+        try await read {
+            let size = Int($0.compressedSize(ofEntry: n))
+            return size == .max ? -1 : size
+        }
     }
 
     func uncompressedSize(ofEntry n: Int32) async throws -> Int {
@@ -477,6 +492,71 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
 private struct AttributesBox: @unchecked Sendable {
     let attributes: [AnyHashable: Any]
     init(_ attributes: [AnyHashable: Any]) { self.attributes = attributes }
+}
+
+/// Fixes XADLibXADParser, XADMaster's reader for .adf and .dms, at run time, as
+/// the submodule stays pristine. It goes by names in there: run `AmigaDiskTests`
+/// after every XADMaster update.
+private enum AmigaDiskSupport {
+    private static let parserClass: AnyClass? = NSClassFromString("XADLibXADParser")
+
+    /// Does nothing for other formats. The parse is needed: a parser released
+    /// without one crashes.
+    static func prepare(_ parser: XADArchiveParser) {
+        guard let parserClass, parser.isKind(of: parserClass) else { return }
+        _ = corrections
+        _ = parser.parseWithoutExceptions()
+    }
+
+    /// Applied once, by the first access.
+    private static let corrections: Void = {
+        listFoldersToo()
+        correctEntry("dictionaryForFileInfo:") { parser, entry in
+            // Disks hold local time, read as UTC. Only they have no format name.
+            guard parser.formatName() == nil,
+                  let date = entry[XADLastModificationDateKey] as? Date else { return }
+            let zone = TimeZone.current
+            let guess = date.addingTimeInterval(-TimeInterval(zone.secondsFromGMT(for: date)))
+            entry[XADLastModificationDateKey] = date.addingTimeInterval(-TimeInterval(zone.secondsFromGMT(for: guess)))
+        }
+        correctEntry("dictionaryForDiskInfo:") { parser, _ in
+            // Numbers the disks of one DMS, which all had the same name.
+            let count = parser.value(forKey: "numdisksadded") as? Int ?? 0
+            parser.setValue(count + 1, forKey: "numdisksadded")
+        }
+    }()
+
+    /// Files added early showed twice and hid the folders, so nothing is added
+    /// until the list is complete.
+    private static func listFoldersToo() {
+        guard let method = method("newEntryCallback:") else { return }
+        let replacement: @convention(block) (XADArchiveParser, UnsafeMutableRawPointer?) -> Bool = { parser, _ in
+            parser.setValue(false, forKey: "addonbuild")
+            return parser.shouldKeepParsing()
+        }
+        method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    /// Has `correct` change each entry the method `name` makes.
+    private static func correctEntry(
+        _ name: String,
+        _ correct: @escaping (XADArchiveParser, NSMutableDictionary) -> Void
+    ) {
+        typealias Original = @convention(c) (XADArchiveParser, Selector, UnsafeMutableRawPointer?) -> NSMutableDictionary
+        guard let method = method(name) else { return }
+        let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
+        let selector = method_getName(method)
+        let replacement: @convention(block) (XADArchiveParser, UnsafeMutableRawPointer?) -> NSMutableDictionary = { parser, info in
+            let entry = original(parser, selector, info)
+            correct(parser, entry)
+            return entry
+        }
+        method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    private static func method(_ name: String) -> Method? {
+        parserClass.flatMap { class_getInstanceMethod($0, NSSelectorFromString(name)) }
+    }
 }
 
 /// Whether `url` really sits inside `directory`.

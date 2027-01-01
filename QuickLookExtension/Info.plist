@@ -16,6 +16,8 @@
 			<false/>
 			<key>QLSupportedContentTypes</key>
 			<array>
+				<string>com.amiga.adf-archive</string>
+				<string>cx.c3.dms-archive</string>
 				<string>cx.c3.lzx-archive</string>
                 <string>cx.c3.cbr-archive</string>
                 <string>cx.c3.cbz-archive</string>
