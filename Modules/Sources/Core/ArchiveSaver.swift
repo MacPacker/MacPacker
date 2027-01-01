@@ -670,13 +670,6 @@ final actor ArchiveSaver {
         }
     }
 
-    /// A new, empty folder for the work file of a save that replaces `original`.
-    ///
-    /// We ask macOS for a temporary folder on the same drive as `original`, so
-    /// that the swap is a quick rename (#486). macOS also lets a sandboxed app
-    /// use that folder for a file it may write to. If macOS gives us no such
-    /// folder, we use a new folder in the system temp folder instead. This is
-    /// blocking file work, so call it off the cooperative pool.
     /// Whether anything is at `url`, a link too, even one to nothing: written
     /// through, a link would put the archive wherever it points.
     nonisolated static func occupied(_ url: URL) -> Bool {
@@ -684,6 +677,13 @@ final actor ArchiveSaver {
         return lstat(url.path, &status) == 0
     }
 
+    /// A new, empty folder for the work file of a save that replaces `original`.
+    ///
+    /// We ask macOS for a temporary folder on the same drive as `original`, so
+    /// that the swap is a quick rename (#486). macOS also lets a sandboxed app
+    /// use that folder for a file it may write to. If macOS gives us no such
+    /// folder, we use a new folder in the system temp folder instead. This is
+    /// blocking file work, so call it off the cooperative pool.
     nonisolated static func workFolder(for original: URL) throws -> URL {
         let fm = FileManager.default
         if let folder = try? fm.url(
