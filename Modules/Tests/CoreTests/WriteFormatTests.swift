@@ -347,6 +347,45 @@ extension AllCoreTests {
             #expect(paths == (format == .dmg ? ["out", "out/a.txt", "out/dir", "out/dir/b.txt"] : ["a.txt", "dir", "dir/b.txt"]))
         }
 
+        /// Codex review of #520: names that climb out, `../escaped_rel.txt` and
+        /// `/escaped_abs.txt`, go into the image where the window lists them,
+        /// at its top. Taken as they are, the first landed beside the folder the
+        /// image is made of, and never in it.
+        @Test(.enabled(if: testArchivesAvailable))
+        func aDmgHoldsWhatClimbsOutWhereTheWindowListsIt() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let zipslip = try #require(Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives"))
+                .appendingPathComponent("zipslip.zip")
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: zipslip)
+            try await state.openTask?.value
+            let image = dir.appendingPathComponent("out.dmg")
+            await state.save(to: image, options: .init(format: .dmg))?.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            let paths = Set(try sevenZipPaths(image))
+            #expect(paths == ["out", "out/safe.txt", "out/escaped_rel.txt", "out/escaped_abs.txt"], "\(paths.sorted())")
+        }
+
+        /// Codex review of #520: nothing goes into the image through a link to a
+        /// folder outside it — `up`, a link to `../..`, then `up/escaped.txt` —
+        /// or lands where that link points.
+        @Test func aDmgRefusesWhatALinkLeadsOutOfIt() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let link = dir.appendingPathComponent("up")
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../..")
+            #expect(throws: (any Error).self) {
+                try DiskImageWriter.write(
+                    [.addFile(archivePath: "up", diskPath: link, modificationDate: nil, posixPermissions: nil),
+                     .addData(archivePath: "up/escaped.txt", data: Data("out".utf8))],
+                    to: dir.appendingPathComponent("out.dmg"), level: 5,
+                    scratch: dir.appendingPathComponent("scratch"), progress: { _, _ in true })
+            }
+            // the link, in the folder the image is made of, points at `dir`
+            #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("escaped.txt").path))
+        }
+
         /// The disk images mount: macOS reads them as it reads its own, a
         /// folder's date too, and modes and links — an iso's Rock Ridge has them.
         @Test(arguments: [CompressionOptions.Format.dmg, .iso])

@@ -19,8 +19,12 @@ enum DiskImageWriter {
         progress: @escaping StreamProgress
     ) throws {
         let fm = FileManager.default
+        // Each path as 7-Zip extracts it and the window lists it: without its
+        // empty, "." and ".." parts. Taken as the archive has it, a path puts
+        // its file wherever it climbs to.
         let entries: [(item: ArchiveUpdateItem, path: String)] = items.compactMap { item in
-            item.addedPath.map { (item, $0.trimmingCharacters(in: CharacterSet(charactersIn: "/"))) }
+            guard let path = item.addedPath.map(SevenZipArchive.extractedPath(of:)), !path.isEmpty else { return nil }
+            return (item, path)
         }
 
         // 7-Zip lists a dmg's volume as a folder of its name. A dmg of one folder
@@ -41,7 +45,11 @@ enum DiskImageWriter {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         var folders: [(url: URL, attributes: [FileAttributeKey: Any])] = []
         for (item, path) in entries {
-            let target = root.appendingPathComponent(path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : "")
+            let inner = path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : ""
+            let target = root.appendingPathComponent(inner)
+            if passesALink(inner, in: root) {
+                throw ArchiveError.saveRefused("\(path) is behind a link that leads out of the archive, so it can't go into a disk image.")
+            }
             switch item {
             case .addDirectory(_, let disk, let date, let mode):
                 try fm.createDirectory(at: target, withIntermediateDirectories: true)
@@ -84,6 +92,18 @@ enum DiskImageWriter {
         } else {
             try fm.moveItem(at: image, to: destination)
         }
+    }
+
+    /// Whether a folder on the way to `path`, below `root`, is a link: what is
+    /// written below one lands where it points, outside the image too.
+    private static func passesALink(_ path: String, in root: URL) -> Bool {
+        var url = root
+        for part in path.split(separator: "/").dropLast() {
+            url.appendPathComponent(String(part))
+            var status = stat()
+            if lstat(url.path, &status) == 0, status.st_mode & S_IFMT == S_IFLNK { return true }
+        }
+        return false
     }
 
     /// What an item sets, else what its file on disk has: the date and the mode.
