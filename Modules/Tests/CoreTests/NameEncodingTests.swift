@@ -757,15 +757,19 @@ extension AllCoreTests {
 
         /// `../中文.txt`, `./中文.txt` and `中文.txt` land on one path, and a Save As
         /// extracts everything before writing it again. Each has to go in with
-        /// its own content, or one file's bytes quietly replace the others'.
-        @Test func aSaveAsKeepsFilesThatLandOnOnePath() async throws {
+        /// its own content, or one file's bytes quietly replace the others'. A
+        /// tar is written from what the engine that listed the zip extracted
+        /// (Codex review of #520).
+        @Test(arguments: [CompressionOptions.Format.zip, .tar])
+        func aSaveAsKeepsFilesThatLandOnOnePath(_ format: CompressionOptions.Format) async throws {
             let folder = try temporaryFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
-            let copy = folder.appendingPathComponent("copy.zip")
+            let copy = folder.appendingPathComponent("copy.\(format.rawValue)")
             let state = try await open("gbk_twins.zip")
 
-            try await save(state, to: copy)
-            #expect(state.error == nil)
+            let saving = try #require(state.save(to: copy, options: .init(format: format)))
+            await saving.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
 
             let archive = try SevenZipArchive(url: copy)
             var contents: [String] = []
@@ -775,7 +779,7 @@ extension AllCoreTests {
                 let landed = try #require(try archive.extract(index: entry.index, to: out)[entry.index])
                 contents.append(try String(contentsOf: landed, encoding: .utf8))
             }
-            #expect(contents.sorted() == ["from above", "from here", "plain"])
+            #expect(contents.sorted() == ["from above", "from here", "plain"], "\(contents.sorted())")
         }
 
         /// The pick is the window's, so a save reopening the archive keeps it.

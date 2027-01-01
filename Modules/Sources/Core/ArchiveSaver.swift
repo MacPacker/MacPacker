@@ -474,13 +474,15 @@ final actor ArchiveSaver {
             .filter { $0.index.map { !removed.contains($0) } ?? false }
             .sorted { $0.index! < $1.index! }
         // The scratch disk ignores case and Unicode normalization, archive names
-        // don't: "Readme.txt" and "README.txt" would land on one file. Each
-        // name's first entry is extracted with the rest, its second with the
+        // don't: "Readme.txt" and "README.txt" would land on one file, and so
+        // would "a.txt" and "../a.txt", as extraction drops the "..". Each
+        // path's first entry is extracted with the rest, its second with the
         // other seconds into a folder of their own, and so on.
         var seen: [String: Int] = [:]
         var rounds: [[ArchiveItem]] = []
         for item in kept {
-            let key = (item.virtualPath ?? item.name).precomposedStringWithCanonicalMapping.lowercased()
+            let key = SevenZipArchive.extractedPath(of: item.virtualPath ?? item.name)
+                .precomposedStringWithCanonicalMapping.lowercased()
             let round = seen[key, default: 0]
             seen[key] = round + 1
             if round == rounds.count { rounds.append([]) }
