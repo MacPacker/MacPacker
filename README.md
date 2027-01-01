@@ -95,7 +95,7 @@ MacPacker reads and extracts 40+ formats across archives, disk images, and compr
 | **Archives** | 7z · aar · apk · ar · arj · cab · cbr · cbz · chm · cpio · deb · exe · jar · lha · lzh · lzx · msi · pkg · rar · rpm · sea · sit · tar · xar · zip · zipx |
 | **Disk images** | dmg · fat · iso · ntfs · qcow2 · squashfs · vdi · vhd · vhdx · vmdk · wim |
 | **Compression** | br · bz2 · gz · lrz · lz · lz4 · lzma · sz · xz · z · zst |
-| **Tarballs** | tar.gz (tgz) · tar.bz2 (tbz2) · tar.br (tbr) · tar.lrz (tlrz) · tar.lz (tlz) · tar.lzma (tlzma) · tar.xz (txz) · tar.lz4 (tlz4) · tar.sz · tar.z (taz) · tar.zst (tzst) |
+| **Tarballs** | tar.gz (tgz) · tar.bz2 (tbz2) · tar.br (tbr) · tar.lrz (tlrz) · tar.lz (tlz) · tar.lzma (tlzma) · tar.xz (txz) · tar.lz4 (tlz4) · tar.sz (tsz) · tar.z (taz) · tar.zst (tzst) |
 | **Split archives** | zip.001 · z01 · 7z.001 |
 
 See the [full format reference and per-format guides](https://macpacker.app/en/docs) on the website. Missing a format? See what is [planned](#roadmap), or [request it](https://github.com/sarensw/MacPacker/issues/new?template=feature_request.md).

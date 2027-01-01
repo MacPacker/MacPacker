@@ -409,6 +409,23 @@ extension AllCoreTests {
             #expect(try files(in: out) == Self.reference(for: ending, in: dir))
         }
 
+        /// sarensw/MacPacker#228. Keka names a snappy tar `.tsz` or `.tsnz`, as
+        /// it names a brotli one `.tbr`: the fixture, under each name, opens as
+        /// the tar it is; as a plain snappy stream, the file inside is its tar.
+        @Test(arguments: ["tsz", "tsnz"])
+        func opensASnappyTarByKekasShortName(_ ending: String) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = dir.appendingPathComponent("defaultArchive.\(ending)")
+            try FileManager.default.copyItem(at: Self.folder.appendingPathComponent("defaultArchive.tar.sz"), to: archive)
+            let state = try await window(on: archive)
+            #expect(state.type?.id == "tar")
+            #expect(state.activeEngine == .libarchive)
+            #expect(state.entries.count == 5, "\(paths(in: state))")
+            #expect(state.root?.children?.count == 2)
+            #expect(ArchiveStreamEngine<SnappyCodec>.innerName(of: archive) == "defaultArchive.tar")
+        }
+
         /// A tarball lrzip 0.6 wrote with each of its other compressors but LZO,
         /// and with none, opens and extracts what the plain tar holds: lrzip
         /// picks one per file, and MacPacker's lrzip, a newer one, reads them.

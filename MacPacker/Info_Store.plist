@@ -139,6 +139,26 @@
 		<dict>
 			<key>CFBundleTypeExtensions</key>
 			<array>
+				<string>tsz</string>
+				<string>tsnz</string>
+				<string>tar.sz</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>Snappy Tarball Archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.google.snappy-tar-archive</string>
+			</array>
+			<key>LSTypeIsPackage</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
 				<string>wim</string>
 			</array>
 			<key>CFBundleTypeName</key>
@@ -1501,6 +1521,27 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>sz</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.archive</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Snappy Tarball Archive</string>
+			<key>UTTypeIcons</key>
+			<dict/>
+			<key>UTTypeIdentifier</key>
+			<string>com.google.snappy-tar-archive</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tsz</string>
+					<string>tsnz</string>
 				</array>
 			</dict>
 		</dict>

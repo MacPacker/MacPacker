@@ -724,8 +724,8 @@
     {
       "id": "tar.sz",
       "name": "Snappy Tar Archive",
-      "uti": [],
-      "extensions": ["tar.sz"],
+      "uti": ["com.google.snappy-tar-archive"],
+      "extensions": ["tsz", "tsnz", "tar.sz"],
       "components": ["tar","snappy"]
     },
     {

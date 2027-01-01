@@ -65,6 +65,29 @@ extension AllCoreTests {
             }
         }
 
+        /// sarensw/MacPacker#228. Keka names a snappy tar `.tsz` or `.tsnz`: the
+        /// app declares Keka's type for both, claims it, the catalog names it for
+        /// the snappy tar, and Quick Look's extension takes it.
+        @Test(arguments: ["MacPacker/Info.plist", "MacPacker/Info_Store.plist"])
+        func kekasShortNamesForASnappyTarAreATypeTheAppOpens(plist: String) throws {
+            let info = try Self.plist(Self.repoRoot.appending(path: plist))
+            let extensionInfo = try Self.plist(Self.repoRoot.appending(path: "QuickLookExtension/Info.plist"))
+            let attributes = (extensionInfo["NSExtension"] as? [String: Any])?["NSExtensionAttributes"] as? [String: Any]
+            let quickLook = Set(attributes?["QLSupportedContentTypes"] as? [String] ?? [])
+            let claimed = Set((info["CFBundleDocumentTypes"] as? [[String: Any]] ?? []).flatMap { $0["LSItemContentTypes"] as? [String] ?? [] })
+            let declarations = ["UTExportedTypeDeclarations", "UTImportedTypeDeclarations"].flatMap { info[$0] as? [[String: Any]] ?? [] }
+            let snappyTar = "com.google.snappy-tar-archive"
+            for ext in ["tsz", "tsnz"] {
+                let ids = declarations.filter {
+                    (($0["UTTypeTagSpecification"] as? [String: Any])?["public.filename-extension"] as? [String] ?? []).contains(ext)
+                }.compactMap { $0["UTTypeIdentifier"] as? String }
+                #expect(ids == [snappyTar], "\(plist) declares \(ids) for .\(ext)")
+                #expect(ArchiveTypeCatalog().allCompositions().first { $0.extensions.contains(ext) }?.uti == [snappyTar], "the catalog's type for .\(ext)")
+            }
+            #expect(claimed.contains(snappyTar), "\(plist) claims no \(snappyTar)")
+            #expect(quickLook.contains(snappyTar), "Quick Look takes no \(snappyTar)")
+        }
+
         private static func plist(_ url: URL) throws -> [String: Any] {
             try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])
         }

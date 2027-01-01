@@ -676,7 +676,7 @@ enum SnappyCodec: StreamCodec {
         return "\(v >> 16).\((v >> 8) & 0xFF).\(v & 0xFF)"
     }
 
-    static let tarAliases: Set<String> = []
+    static let tarAliases: Set<String> = ["tsz", "tsnz"]
 
     /// The most one chunk holds, unpacked.
     private static let chunkData = 1 << 16
