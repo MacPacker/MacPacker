@@ -67,7 +67,10 @@ enum DiskImageWriter {
                 continue
             }
         }
-        // only now: putting something in a folder changes its date
+        // only now: putting something in a folder changes its date. Writable
+        // again once the image is made: a read-only folder keeps what it holds,
+        // and the scratch folder would stay behind with a copy of it all.
+        defer { for folder in folders { try? setAttributes([.posixPermissions: 0o700], of: folder.url) } }
         for folder in folders { try setAttributes(folder.attributes, of: folder.url) }
 
         // ponytail: makehybrid reports no progress, so it is stopped only between

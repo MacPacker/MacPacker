@@ -381,6 +381,24 @@ extension AllCoreTests {
             #expect(paths == ["out", "out/safe.txt", "out/escaped_rel.txt", "out/escaped_abs.txt"], "\(paths.sorted())")
         }
 
+        /// Codex review of #520: a read-only folder is read-only in the folder the
+        /// image is made of too, and kept what it held there: removing the
+        /// scratch folder failed, and a copy of the files stayed behind.
+        @Test func aDmgOfAReadOnlyFolderLeavesNoCopyBehind() throws {
+            let dir = try makeTempDir()
+            defer {
+                _ = try? run("/bin/chmod", ["-R", "u+rwx", dir.path])
+                try? FileManager.default.removeItem(at: dir)
+            }
+            let scratch = dir.appendingPathComponent("scratch")
+            try DiskImageWriter.write(
+                [.addDirectory(archivePath: "locked", diskPath: nil, modificationDate: nil, posixPermissions: 0o555),
+                 .addData(archivePath: "locked/a.txt", data: Data("a".utf8))],
+                to: dir.appendingPathComponent("locked.dmg"), level: 5, scratch: scratch, progress: { _, _ in true })
+            #expect(throws: Never.self) { try FileManager.default.removeItem(at: scratch) }
+            #expect(!FileManager.default.fileExists(atPath: scratch.path))
+        }
+
         /// Codex review of #520: nothing goes into the image through a link to a
         /// folder outside it — `up`, a link to `../..`, then `up/escaped.txt` —
         /// or lands where that link points.
