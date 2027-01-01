@@ -17,6 +17,18 @@
       ]
     },
     {
+      "id": "adf",
+      "name": "Amiga Disk File",
+      "kind": "image",
+      "uti": ["com.amiga.adf-archive"],
+      "extensions": ["adf"],
+      "mime": [],
+      "rules": [],
+      "engines": [
+        { "id": "xad", "capabilities": ["listContents", "extractFiles"], "default": true }
+      ]
+    },
+    {
       "id": "ar",
       "name": "Archiver Archive",
       "kind": "archive",
@@ -106,6 +118,20 @@
       ],
       "engines": [
         { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
+      "id": "dms",
+      "name": "Amiga DMS Disk Archive",
+      "kind": "image",
+      "uti": ["cx.c3.dms-archive"],
+      "extensions": ["dms"],
+      "mime": [],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "44 4D 53 21", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "xad", "capabilities": ["listContents", "extractFiles"], "default": true }
       ]
     },
     {
