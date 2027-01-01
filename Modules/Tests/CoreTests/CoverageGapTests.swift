@@ -445,14 +445,15 @@ extension AllCoreTests {
             #expect(engine != nil)
         }
 
-        /// What the window and the Settings pencil go by: only 7-Zip edits, and
-        /// only zip and 7z. A format gaining an editor shows up here first (#265).
-        @Test func onlySevenZipEditsAndOnlyZipAnd7z() {
+        /// What the window and the Settings pencil go by: 7-Zip edits zip, 7z
+        /// and wim, libarchive tar and iso — a tarball is its tar's (#228). A
+        /// format gaining an editor shows up here first (#265).
+        @Test func whoEditsWhat() {
             let catalog = ArchiveTypeCatalog()
             let editors = catalog.allFormatIds().flatMap { format in
                 catalog.engineOptions(for: format).filter(\.canEdit).map { "\(format)/\($0.id)" }
             }
-            #expect(editors.sorted() == ["7zip/7zip", "zip/7zip"])
+            #expect(editors.sorted() == ["7zip/7zip", "iso/libarchive", "tar/libarchive", "wim/7zip", "zip/7zip"])
         }
 
         /// The catalog says what can be edited, the writer what it can write, and

@@ -383,7 +383,8 @@ struct Create: AsyncParsableCommand {
         session.passwords.given = try passwordOptions.resolve(for: archive.lastPathComponent)
         let state = try await opened(archive, in: session)
         if let reason = state.openError { throw CommandFailure(message: "\(archive.lastPathComponent): \(reason)") }
-        guard state.canBeEdited, let type = state.type, let written = session.services.catalog.writtenFormat(of: type) else {
+        guard state.canBeEdited, let type = state.type,
+              let written = session.services.catalog.writtenFormat(of: type, in: state.compositionType) else {
             throw CommandFailure(message: "\(archive.lastPathComponent) exists and MacPacker cannot change this kind of archive.")
         }
         if format != nil, try Self.format(named: format, archive: nil, forWindows: false, catalog: session.services.catalog) != written {
@@ -410,18 +411,20 @@ struct Create: AsyncParsableCommand {
     /// The format to write: `name` — a format's extension or its id, in any
     /// case — else the archive's extension, else a new archive's.
     static func format(named name: String?, archive: URL?, forWindows: Bool, catalog: ArchiveTypeCatalog) throws -> CompressionOptions.Format {
-        let writes = CompressionOptions.Format.allCases.map(\.rawValue).joined(separator: " and ")
+        let writes = CompressionOptions.Format.allCases.map(\.rawValue).joined(separator: ", ")
         var named: CompressionOptions.Format?
         if let name {
             let lower = name.lowercased()
-            named = catalog.writtenFormat(forExtension: lower)
+            // compound extensions too: tar.gz, tgz
+            named = catalog.writtenFormat(forName: "archive." + lower)
                 ?? catalog.getType(for: lower).flatMap(catalog.writtenFormat(of:))
             guard named != nil else {
                 throw CommandFailure(message: "MacPacker writes \(writes), not '\(name)'.", code: ExitStatus.usage)
             }
         }
         let ext = archive?.pathExtension ?? ""
-        let byExtension = ext.isEmpty ? nil : catalog.writtenFormat(forExtension: ext)
+        // by the whole name: a .tar.gz is a tarball, not a gzip
+        let byExtension = ext.isEmpty ? nil : archive.flatMap { catalog.writtenFormat(forName: $0.lastPathComponent) }
         if let named, let byExtension, named != byExtension {
             throw CommandFailure(message: "\(archive?.lastPathComponent ?? "") is named as \(byExtension.rawValue), and --format says \(named.rawValue).", code: ExitStatus.usage)
         }
@@ -446,6 +449,10 @@ struct Create: AsyncParsableCommand {
         }
         if encryptNames, !CompressionOptions.canEncryptFileNames(format) {
             throw CommandFailure(message: "--encrypt-names is for 7z: a \(format.rawValue) lists its names in the clear.", code: ExitStatus.usage)
+        }
+        // as is a split that would not happen: the first volume named wouldn't be there
+        if volumeSize != nil, !CompressionOptions.canSplit(format) {
+            throw CommandFailure(message: "--volume-size is for zip and 7z: a \(format.rawValue) is written as one file.", code: ExitStatus.usage)
         }
         var opts = CompressionOptions(format: format, level: level ?? 5)
         if let method {

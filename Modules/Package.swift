@@ -578,6 +578,221 @@ let xadMasterMacSources: [String] = [
     "XADMaster/wavpack/unpack_utils.c",
 ]
 
+// Meta's zstd, from the zstd submodule: the Zstandard engine. Listed in
+// Sources/CZstd/SOURCES.md too.
+let zstdSources: [String] = [
+    "vendor/zstd/lib/common/debug.c",
+    "vendor/zstd/lib/common/entropy_common.c",
+    "vendor/zstd/lib/common/error_private.c",
+    "vendor/zstd/lib/common/fse_decompress.c",
+    "vendor/zstd/lib/common/pool.c",
+    "vendor/zstd/lib/common/threading.c",
+    "vendor/zstd/lib/common/xxhash.c",
+    "vendor/zstd/lib/common/zstd_common.c",
+    "vendor/zstd/lib/compress",
+    "vendor/zstd/lib/decompress/huf_decompress.c",
+    "vendor/zstd/lib/decompress/zstd_ddict.c",
+    "vendor/zstd/lib/decompress/zstd_decompress.c",
+    "vendor/zstd/lib/decompress/zstd_decompress_block.c",
+]
+
+// Google's brotli, from the brotli submodule: the Brotli engine. Listed in
+// Sources/CBrotli/SOURCES.md too.
+let brotliSources: [String] = [
+    "vendor/brotli/c/common/constants.c",
+    "vendor/brotli/c/common/context.c",
+    "vendor/brotli/c/common/dictionary.c",
+    "vendor/brotli/c/common/platform.c",
+    "vendor/brotli/c/common/shared_dictionary.c",
+    "vendor/brotli/c/common/transform.c",
+    "vendor/brotli/c/dec/bit_reader.c",
+    "vendor/brotli/c/dec/decode.c",
+    "vendor/brotli/c/dec/huffman.c",
+    "vendor/brotli/c/dec/prefix.c",
+    "vendor/brotli/c/dec/state.c",
+    "vendor/brotli/c/dec/static_init.c",
+    "vendor/brotli/c/enc/backward_references.c",
+    "vendor/brotli/c/enc/backward_references_hq.c",
+    "vendor/brotli/c/enc/bit_cost.c",
+    "vendor/brotli/c/enc/block_splitter.c",
+    "vendor/brotli/c/enc/brotli_bit_stream.c",
+    "vendor/brotli/c/enc/cluster.c",
+    "vendor/brotli/c/enc/command.c",
+    "vendor/brotli/c/enc/compound_dictionary.c",
+    "vendor/brotli/c/enc/compress_fragment.c",
+    "vendor/brotli/c/enc/compress_fragment_two_pass.c",
+    "vendor/brotli/c/enc/dictionary_hash.c",
+    "vendor/brotli/c/enc/encode.c",
+    "vendor/brotli/c/enc/encoder_dict.c",
+    "vendor/brotli/c/enc/entropy_encode.c",
+    "vendor/brotli/c/enc/fast_log.c",
+    "vendor/brotli/c/enc/histogram.c",
+    "vendor/brotli/c/enc/literal_cost.c",
+    "vendor/brotli/c/enc/memory.c",
+    "vendor/brotli/c/enc/metablock.c",
+    "vendor/brotli/c/enc/static_dict.c",
+    "vendor/brotli/c/enc/static_dict_lut.c",
+    "vendor/brotli/c/enc/static_init.c",
+    "vendor/brotli/c/enc/utf8_util.c",
+]
+
+// libarchive, from the libarchive submodule: the libarchive engine, tar and
+// iso only. Listed in Sources/CArchive/SOURCES.md too.
+let libarchiveSources: [String] = [
+    "vendor/libarchive/libarchive/archive_acl.c",
+    "vendor/libarchive/libarchive/archive_check_magic.c",
+    "vendor/libarchive/libarchive/archive_entry.c",
+    "vendor/libarchive/libarchive/archive_entry_copy_stat.c",
+    "vendor/libarchive/libarchive/archive_entry_link_resolver.c",
+    "vendor/libarchive/libarchive/archive_entry_sparse.c",
+    "vendor/libarchive/libarchive/archive_entry_stat.c",
+    "vendor/libarchive/libarchive/archive_entry_strmode.c",
+    "vendor/libarchive/libarchive/archive_entry_xattr.c",
+    "vendor/libarchive/libarchive/archive_options.c",
+    "vendor/libarchive/libarchive/archive_random.c",
+    "vendor/libarchive/libarchive/archive_rb.c",
+    "vendor/libarchive/libarchive/archive_read.c",
+    "vendor/libarchive/libarchive/archive_read_add_passphrase.c",
+    "vendor/libarchive/libarchive/archive_read_open_fd.c",
+    "vendor/libarchive/libarchive/archive_read_open_filename.c",
+    "vendor/libarchive/libarchive/archive_read_open_memory.c",
+    "vendor/libarchive/libarchive/archive_read_set_options.c",
+    "vendor/libarchive/libarchive/archive_read_support_filter_none.c",
+    "vendor/libarchive/libarchive/archive_read_support_format_iso9660.c",
+    "vendor/libarchive/libarchive/archive_read_support_format_tar.c",
+    "vendor/libarchive/libarchive/archive_string.c",
+    "vendor/libarchive/libarchive/archive_string_sprintf.c",
+    "vendor/libarchive/libarchive/archive_time.c",
+    "vendor/libarchive/libarchive/archive_umask.c",
+    "vendor/libarchive/libarchive/archive_util.c",
+    "vendor/libarchive/libarchive/archive_version_details.c",
+    "vendor/libarchive/libarchive/archive_virtual.c",
+    "vendor/libarchive/libarchive/archive_write.c",
+    "vendor/libarchive/libarchive/archive_write_add_filter_none.c",
+    "vendor/libarchive/libarchive/archive_write_disk_posix.c",
+    "vendor/libarchive/libarchive/archive_write_disk_set_standard_lookup.c",
+    "vendor/libarchive/libarchive/archive_write_open_fd.c",
+    "vendor/libarchive/libarchive/archive_write_open_filename.c",
+    "vendor/libarchive/libarchive/archive_write_open_memory.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_gnutar.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_iso9660.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_pax.c",
+    "vendor/libarchive/libarchive/archive_write_set_format_ustar.c",
+    "vendor/libarchive/libarchive/archive_write_set_options.c",
+]
+
+// lrzip's own program, with the LZMA SDK it compresses with, and LZ4 from
+// CLz4: lrzip has no library, and its code ends the process on any error, so
+// it runs as a program of its own. NOJIT: libzpaq's JIT writes x86 code to
+// run, which the hardened runtime forbids. commoncrypto.c stands in for
+// lrzip's md5.c, aes.c and sha4.c, and nolzo.c for LZO, left out until its App
+// Store permission is in (#228). Listed in Sources/CLrzip/SOURCES.md too.
+let lrzipSources: [String] = [
+    "commoncrypto.c",
+    "lrzip_main.c",
+    "nolzo.c",
+    "vendor/lrzip/filters.c",
+    "vendor/lrzip/gcm.c",
+    "vendor/lrzip/libzpaq/libzpaq.cpp",
+    "vendor/lrzip/libzpaq/zpaq_lrzip.cpp",
+    "vendor/lrzip/lrzip.c",
+    "vendor/lrzip/lzma/C/7zCrc.c",
+    "vendor/lrzip/lzma/C/7zCrcOpt.c",
+    "vendor/lrzip/lzma/C/Alloc.c",
+    "vendor/lrzip/lzma/C/Bra.c",
+    "vendor/lrzip/lzma/C/Bra86.c",
+    "vendor/lrzip/lzma/C/CpuArch.c",
+    "vendor/lrzip/lzma/C/Delta.c",
+    "vendor/lrzip/lzma/C/LzFind.c",
+    "vendor/lrzip/lzma/C/LzFindMt.c",
+    "vendor/lrzip/lzma/C/LzFindOpt.c",
+    "vendor/lrzip/lzma/C/LzmaDec.c",
+    "vendor/lrzip/lzma/C/LzmaEnc.c",
+    "vendor/lrzip/lzma/C/LzmaLib.c",
+    "vendor/lrzip/lzma/C/Threads.c",
+    "vendor/lrzip/runzip.c",
+    "vendor/lrzip/rzip.c",
+    "vendor/lrzip/stream.c",
+    "vendor/lrzip/util.c",
+]
+
+// lrzip 0.660, the lrzip that writes the files older lrzip versions read, as
+// Keka's and most Linux distributions' do: lrzip 0.7 writes a format they
+// can't read. MacPacker reads with 0.7.3, which reads both: 0.660 can't
+// decompress on macOS (upstream 0a20786, first released in 0.7.2). Listed in
+// Sources/CLrzip06/SOURCES.md too.
+let lrzip06Sources: [String] = [
+    "commoncrypto.c",
+    "lrzip_main.c",
+    "nolzo.c",
+    "vendor/lrzip/libzpaq/libzpaq.cpp",
+    "vendor/lrzip/lrzip.c",
+    "vendor/lrzip/lzma/C/7zCrc.c",
+    "vendor/lrzip/lzma/C/Alloc.c",
+    "vendor/lrzip/lzma/C/LzFind.c",
+    "vendor/lrzip/lzma/C/LzFindMt.c",
+    "vendor/lrzip/lzma/C/LzmaDec.c",
+    "vendor/lrzip/lzma/C/LzmaEnc.c",
+    "vendor/lrzip/lzma/C/LzmaLib.c",
+    "vendor/lrzip/lzma/C/Threads.c",
+    "vendor/lrzip/runzip.c",
+    "vendor/lrzip/rzip.c",
+    "vendor/lrzip/stream.c",
+    "vendor/lrzip/util.c",
+]
+
+// configure's defines for Darwin, and the headers' folders, the same for
+// both lrzip versions
+let lrzipSettings: [String] = ["HAVE_CONFIG_H", "NDEBUG", "NOJIT", "unix", "_REENTRANT", "_LARGEFILE_SOURCE"]
+let lrzipHeaderPaths: [String] = [
+    "config", "vendor/lrzip", "vendor/lrzip/lzma/C", "../CLrzip/nolzo", "../CLz4/vendor/lz4/lib",
+]
+let lrzipCSettings: [CSetting] = lrzipSettings.map { .define($0) }
+    + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
+    + lrzipHeaderPaths.map { .headerSearchPath($0) } + [.unsafeFlags(["-w", "-fno-modules"])]
+let lrzipCxxSettings: [CXXSetting] = lrzipSettings.map { .define($0) }
+    + [.define("_FILE_OFFSET_BITS", to: "64"), .define("main", to: "lrzip_main")]
+    + lrzipHeaderPaths.map { .headerSearchPath($0) } + [.unsafeFlags(["-w", "-fno-modules"])]
+
+// LZ4's own library, from the lz4 submodule: the LZ4 engine reads .lz4 files
+// with its frame API, lrzip compresses with its block API. Listed in
+// Sources/CLz4/SOURCES.md too.
+let lz4Sources: [String] = [
+    "vendor/lz4/lib/lz4.c",
+    "vendor/lz4/lib/lz4frame.c",
+    "vendor/lz4/lib/lz4hc.c",
+    "vendor/lz4/lib/xxhash.c",
+]
+
+// lzlib, the lzip format's own library: the lzlib engine. lzlib.c includes
+// the rest. Listed in Sources/CLzlib/SOURCES.md too.
+let lzlibSources: [String] = [
+    "vendor/lzlib/lzlib.c",
+]
+
+// zlib, from the zlib submodule: deflate for the gzip writer, a block per core
+// as pigz does. Listed in Sources/CZlib/SOURCES.md too.
+let zlibSources: [String] = [
+    "vendor/zlib/adler32.c",
+    "vendor/zlib/crc32.c",
+    "vendor/zlib/deflate.c",
+    "vendor/zlib/trees.c",
+    "vendor/zlib/zutil.c",
+    "gzip_blocks.c",
+]
+
+// Google's snappy, from the snappy submodule: the Snappy engine, with the
+// CRC-32C its framing format needs and its version. Listed in
+// Sources/CSnappy/SOURCES.md too.
+let snappySources: [String] = [
+    "vendor/snappy/snappy.cc",
+    "vendor/snappy/snappy-c.cc",
+    "vendor/snappy/snappy-sinksource.cc",
+    "vendor/snappy/snappy-stubs-internal.cc",
+    "crc32c.c",
+    "version.cc",
+]
+
 let package = Package(
     name: "Modules",
     defaultLocalization: "en",
@@ -588,6 +803,9 @@ let package = Package(
         .library(name: "FinderMenu", targets: ["FinderMenu"]),
         // The command-line tool: the same Core the app runs, without a window.
         .executable(name: "macpacker", targets: ["MacPackerCommandLine"]),
+        // linked into the app's lrzip programs
+        .library(name: "CLrzip", targets: ["CLrzip"]),
+        .library(name: "CLrzip06", targets: ["CLrzip06"]),
         //.library(name: "SevenZipBridge", targets: ["SevenZipBridge"])
     ],
     dependencies: [
@@ -604,7 +822,14 @@ let package = Package(
                 "BitByteData",
                 "SWCompression",
                 .product(name: "tb", package: "TailBeatKit"),
-                "Swift7zip"
+                "Swift7zip",
+                "CArchive",
+                "CBrotli",
+                "CLz4",
+                "CLzlib",
+                "CSnappy",
+                "CZlib",
+                "CZstd",
             ],
             resources: [
                 .copy("Formats/Catalog.json")
@@ -713,6 +938,121 @@ let package = Package(
                 .linkedLibrary("c++"),
             ]
         ),
+        // One engine each: every library is its own target, named after it.
+        .target(
+            name: "CArchive",
+            path: "Sources/CArchive",
+            sources: libarchiveSources + ["write_entry_filetype_unsupported.c"],
+            publicHeadersPath: "include",
+            cSettings: [
+                // the build settings CMake found for macOS, in config/config.h
+                .define("HAVE_CONFIG_H"),
+                .headerSearchPath("config"),
+                .headerSearchPath("vendor/libarchive/libarchive"),
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ],
+            linkerSettings: [
+                .linkedLibrary("z"),
+                .linkedLibrary("iconv"),
+            ]
+        ),
+        .target(
+            name: "CBrotli",
+            path: "Sources/CBrotli",
+            sources: brotliSources,
+            publicHeadersPath: "vendor/brotli/c/include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        // lrzip's program, its `main` renamed `lrzip_main`: lrzip ends the
+        // process on any error, so it runs as a process of its own (`LrzipCodec`)
+        .target(
+            name: "CLrzip",
+            dependencies: ["CLz4"],
+            path: "Sources/CLrzip",
+            sources: lrzipSources,
+            cSettings: lrzipCSettings,
+            cxxSettings: lrzipCxxSettings,
+            linkerSettings: [.linkedLibrary("z"), .linkedLibrary("bz2")]
+        ),
+        // the program the tests run; the app builds its own from CLrzip
+        .executableTarget(name: "lrzip", dependencies: ["CLrzip"], path: "Sources/lrzip"),
+        // lrzip 0.660's program, the same way: it writes what older lrzip
+        // versions read
+        .target(
+            name: "CLrzip06",
+            dependencies: ["CLz4"],
+            path: "Sources/CLrzip06",
+            sources: lrzip06Sources,
+            cSettings: lrzipCSettings,
+            cxxSettings: lrzipCxxSettings,
+            linkerSettings: [.linkedLibrary("z"), .linkedLibrary("bz2")]
+        ),
+        .executableTarget(name: "lrzip06", dependencies: ["CLrzip06"], path: "Sources/lrzip06"),
+        .target(
+            name: "CLz4",
+            path: "Sources/CLz4",
+            sources: lz4Sources,
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        .target(
+            name: "CLzlib",
+            path: "Sources/CLzlib",
+            sources: lzlibSources,
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        .target(
+            name: "CZlib",
+            path: "Sources/CZlib",
+            sources: zlibSources,
+            publicHeadersPath: "include",
+            cSettings: [
+                // zlib's names prefixed: the system's zlib, which libarchive and
+                // XADMaster link, stays theirs
+                .define("Z_PREFIX"),
+                .headerSearchPath("vendor/zlib"),
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
+        .target(
+            name: "CSnappy",
+            path: "Sources/CSnappy",
+            sources: snappySources,
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ],
+            cxxSettings: [
+                // config.h and snappy-stubs-public.h, which snappy's build writes
+                .headerSearchPath("config"),
+                .define("HAVE_CONFIG_H", to: "1"),
+                .unsafeFlags(["-w", "-fno-modules", "-fno-exceptions", "-fno-rtti"]),
+            ]
+        ),
+        .target(
+            name: "CZstd",
+            path: "Sources/CZstd",
+            sources: zstdSources,
+            publicHeadersPath: "include",
+            cSettings: [
+                // Each source sets ZSTD_STATIC_LINKING_ONLY before zstd.h, which a
+                // module built from the public header would ignore: -fno-modules.
+                // no x86-64 assembly: one decoder path, in C, for both slices
+                .define("ZSTD_DISABLE_ASM"),
+                // compression on every core (ZSTD_c_nbWorkers)
+                .define("ZSTD_MULTITHREAD"),
+                .headerSearchPath("vendor/zstd/lib"),
+                .headerSearchPath("vendor/zstd/lib/common"),
+                .unsafeFlags(["-w", "-fno-modules"]),
+            ]
+        ),
         .target(
             name: "Swift7zip",
             dependencies: ["CSevenZip"],
@@ -762,6 +1102,10 @@ let package = Package(
                 "Core",
                 "ArchiveUI",
                 "FinderMenu",
+                // the CRC-32C, checked on its own
+                "CSnappy",
+                // zstd's worker threads, checked on their own
+                "CZstd",
                 .product(name: "tb", package: "TailBeatKit")
             ],
             resources: [

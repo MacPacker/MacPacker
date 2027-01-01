@@ -108,15 +108,15 @@ public final class DropCompressor: ObservableObject {
             // after the grant: the panel may have been up a while
             let destination = CompressDestination.unique(named: name, in: folder)
 
-            await state.compress(files, to: destination, options: options)
+            // the first volume, when it was split: then there is no file at
+            // `destination` for Finder to show
+            let written = await state.compress(files, to: destination, options: options)
 
             if let error = state.error {
                 log.error("Drop compress failed", context: ["error": error])
                 finish(job, .failed(error))
             } else {
-                // what the save reopened: the first volume, when it was split —
-                // then there is no file at `destination` for Finder to show
-                let written = state.url ?? destination
+                let written = written ?? destination
                 log.info("Drop compress finished", context: ["file": written.lastPathComponent])
                 finish(job, .done(written))
             }

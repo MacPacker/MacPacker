@@ -55,7 +55,7 @@ public enum ArchiveDropZone: Equatable, Sendable {
     case open
 }
 
-private extension ArchiveUpdateItem {
+extension ArchiveUpdateItem {
     /// Where an addition goes in the archive; `nil` for a removal or a move.
     var addedPath: String? {
         switch self {
@@ -100,6 +100,11 @@ public class ArchiveState: ObservableObject {
     /// The archives opened inside this one with entries that need a password:
     /// an app in one goes out as a promise (`dragsOutAsFile`).
     private var encryptedNested: Set<UUID> = []
+    /// How each archive opened inside this one was read, for its save.
+    private var nestedOpened: [UUID: ArchiveSaver.Opened] = [:]
+    /// The file the engine read — the tar inside a tar.gz — for a save to read
+    /// it again.
+    private var listedURL: URL?
     /// Archives inside this one that need a password nobody gave yet: a drag
     /// opening them on hover could not ask. Their row shows a lock, and a drop
     /// on one asks after the drop (#251 G2).
@@ -112,6 +117,11 @@ public class ArchiveState: ObservableObject {
     private var openingInPlace: Task<Void, Never>?
     /// What stops the open in place under way, from the status bar's Cancel.
     private var inPlaceCancel: ExtractionCancelFlag?
+    /// What stops the save under way, from the status bar's Cancel.
+    private var saveCancel: ExtractionCancelFlag?
+
+    /// The window closed while it saved: `clean()` once the save is over.
+    private var closesAfterSave = false
 
     /// Number of real items in the archive (files + directories across all
     /// levels), excluding the synthetic `<root>` node that `entries` also holds.
@@ -131,6 +141,8 @@ public class ArchiveState: ObservableObject {
     
     // Items currently selected by the user in the tree / table
     @Published public var selectedItems: [ArchiveItem] = []
+    /// What the selected items unpack to, as far as known: the status bar's.
+    public var selectedSize: Int64 { selectedItems.sizeSum { Int64($0.uncompressedSize) } }
 
     /// Folders and archives inside to show open in the tree, outer ones
     /// first: a launch asked for them (`-ExpandItem`, a path in
@@ -396,6 +408,8 @@ extension ArchiveState {
         self.nestedDiffs = [:]
         self.editableNested = []
         self.encryptedNested = []
+        self.nestedOpened = [:]
+        self.listedURL = nil
         self.lockedNested = []
         // A failed open sets its reason after this, so its alert still shows.
         self.openError = nil
@@ -456,8 +470,16 @@ extension ArchiveState {
     }
     
     /// Closing the window or the Quick Look preview: a load still running
-    /// stops, so it can't bring its files back after they are gone.
+    /// stops, so it can't bring its files back after they are gone. A save
+    /// goes on: the window closed, its changes are written all the same.
     public func clean() {
+        // A save goes on: the window was closed to keep the changes. Emptied
+        // now, the save read an archive with no file and no changes, and wrote
+        // that over the one it had (#228).
+        if isSaving {
+            closesAfterSave = true
+            return
+        }
         cancelCurrentOperation()
         forgetEdits()
         reset()
@@ -496,9 +518,12 @@ extension ArchiveState {
             inPlaceCancel.cancel()
             return
         }
-        // A save can't be stopped halfway, and the archive is open: the reset
-        // below emptied the window while the save went on (#251 G6).
-        if isSaving { return }
+        // A save: stopped, the archive left as it was and the changes still
+        // to save. The reset below would empty the window (#251 G6).
+        if isSaving {
+            saveCancel?.cancel()
+            return
+        }
 
         openTask?.cancel()
 
@@ -951,12 +976,13 @@ extension ArchiveState {
         }
     }
 
-    /// How a save ended.
+    /// How a save ended: written, to the file it names.
     private enum SaveOutcome {
-        case written
+        case written(URL)
         case failed
         case cancelled
     }
+
 
     /// Makes this fresh state a new archive at `destination` holding `items`,
     /// written in one go: Quick Compress and the Finder's compress entries.
@@ -970,15 +996,16 @@ extension ArchiveState {
     ///   progress center like an extraction: the progress window comes up once
     ///   it takes long enough, can cancel it, and stays up to say why it failed;
     ///   and the app asks before it quits in the middle of it.
-    /// - Returns: whether the archive was written. When it was not, `error` says
-    ///   why — unless it was cancelled.
+    /// - Returns: the file written — the first volume, when it was split — or
+    ///   `nil`. Then `error` says why, unless it was cancelled. The archive isn't
+    ///   read again: no window shows it.
     @discardableResult
     public func compress(
         _ items: [URL],
         to destination: URL,
         options: CompressionOptions? = nil,
         showingProgress: Bool = false
-    ) async -> Bool {
+    ) async -> URL? {
         create()
 
         let cancel = ExtractionCancelFlag()
@@ -996,7 +1023,8 @@ extension ArchiveState {
 
         var outcome = SaveOutcome.failed
         if await add(urls: items, cancel: cancel).value {
-            outcome = await startSave(to: destination, options: options, job: job, cancel: cancel)?.value ?? .failed
+            outcome = await startSave(
+                to: destination, options: options, job: job, cancel: cancel, reopening: false)?.value ?? .failed
         } else if cancel.isCancelled {
             outcome = .cancelled
         }
@@ -1008,7 +1036,8 @@ extension ArchiveState {
             case .failed: progressCenter.finish(job, .failed(error ?? ""))
             }
         }
-        return outcome == .written
+        if case .written(let file) = outcome { return file }
+        return nil
     }
 
     /// Removes the given items (files or folders, including everything below
@@ -1191,6 +1220,14 @@ extension ArchiveState {
         archiveThatCantBeChanged(down: folder) == nil
     }
 
+    /// How the archive was read, for a save to read it again: nil for a new one.
+    private func openedForSave() -> ArchiveSaver.Opened? {
+        guard let listedURL, let used = activeEngine, let type else { return nil }
+        return ArchiveSaver.Opened(
+            engine: effectiveEngineSelector.engine(for: used), engineType: used, listed: listedURL,
+            format: catalog.writtenFormat(of: type, in: compositionType), unpackedSize: uncompressedSize)
+    }
+
     /// The outermost archive within this one, on the way down to `folder`, that
     /// can't be written, so nothing below it changes: the one a hint names.
     /// One opened is judged by the engine that read it; one not read yet (still
@@ -1203,8 +1240,9 @@ extension ArchiveState {
             guard current.type == .file, current.children == nil,
                   let detected = archiveTypeDetector.detectByExtension(for: URL(fileURLWithPath: current.name), considerComposition: true)
             else { return false }
-            // a compound (tar.gz) is never written in place
-            return detected.composition != nil || !detected.type.engines.contains { $0.canEdit }
+            // a tarball only when its stream is one MacPacker writes: a tar.z isn't
+            return catalog.writtenFormat(of: detected.type, in: detected.composition) == nil
+                || !detected.type.engines.contains { $0.canEdit }
         }
     }
 
@@ -1257,7 +1295,9 @@ extension ArchiveState {
         showingProgress: Bool = false
     ) -> Task<Void, Never>? {
         guard showingProgress, let target = destination ?? url else {
-            guard let saving = startSave(to: destination, options: options, job: nil, cancel: nil) else { return nil }
+            // a cancel flag in every case: a window's Save can be cancelled too
+            guard let saving = startSave(
+                to: destination, options: options, job: nil, cancel: ExtractionCancelFlag()) else { return nil }
             return Task { _ = await saving.value }
         }
         let cancel = ExtractionCancelFlag()
@@ -1285,11 +1325,14 @@ extension ArchiveState {
     /// - Parameters:
     ///   - job: the progress center's job the write reports its bytes to, if it has one
     ///   - cancel: set to stop the write; what it had written by then is removed
+    ///   - reopening: whether the archive is read again once written, for the
+    ///     window to show it as the file now is
     private func startSave(
         to destination: URL?,
         options: CompressionOptions?,
         job: UUID?,
-        cancel: ExtractionCancelFlag?
+        cancel: ExtractionCancelFlag,
+        reopening: Bool = true
     ) -> Task<SaveOutcome, Never>? {
         guard !isSaving else {
             log.notice("Ignoring save — a save is already in progress")
@@ -1309,7 +1352,7 @@ extension ArchiveState {
         // name is which format's is the catalog's to say — a `jar` is a zip. A
         // name that says nothing is written as a new archive starts out. For a
         // Save in place neither matters: the writer asks 7-Zip what the archive is.
-        let format = catalog.writtenFormat(forExtension: target.pathExtension) ?? .newArchive
+        let format = catalog.writtenFormat(forName: target.lastPathComponent) ?? .newArchive
         // With the changes of this archive, and of the archives opened within
         // it once they are written: known only then.
         let makeSaver = { [self] (items: [ArchiveUpdateItem]) in ArchiveSaver(
@@ -1332,16 +1375,18 @@ extension ArchiveState {
             passwordResolver: makePasswordResolver(),
             folderAccessProvider: folderAccessProvider,
             onProgress: { [weak self, progressCenter] completed, total, date in
-                self?.progress = Int((completed * 100) / total)
+                self?.progress = Int(completed.fraction(of: total) * 100)
                 if let job {
                     progressCenter.reportEngineProgress(
-                        job, completed: Int64(completed), total: Int64(total), at: date)
+                        job, completed: Int64(clamping: completed), total: Int64(clamping: total), at: date)
                 }
             },
-            cancel: cancel) }
+            cancel: cancel,
+            opened: openedForSave()) }
 
         isSaving = true
         isBusy = true
+        saveCancel = cancel
         progress = 0
         updateStatus(.processing)
         updateStatusText(String(localized: "commonSaving", defaultValue: "Saving", bundle: .main))
@@ -1359,64 +1404,23 @@ extension ArchiveState {
             let outcome: SaveOutcome
             do {
                 let items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
+                // stopped before anything is written: nothing to remove
+                if cancel.isCancelled { throw SevenZipError.cancelled }
                 let saved = try await makeSaver(items).save()
                 diff.removeAll()
                 nestedDiffs.removeAll()
                 self.progress = nil
                 log.notice("Archive saved", context: ["target": target.lastPathComponent])
-
-                // The list where it was, found again by name: the reload makes
-                // every entry anew (#251 G7, C2).
-                let shown = selectedItem.flatMap(namesFromTop(of:))
-                let selected = selectedItems.compactMap(namesFromTop(of:))
-                // And the archives inside that were open, outer ones first,
-                // with their passwords: the folder shown, the selection and
-                // the rows open may lie in them.
-                let openInside = entries.values
-                    .filter { $0.type != .root && $0.archiveTypeId != nil && $0.children != nil }
-                    .compactMap { inner in
-                        namesFromTop(of: inner).map { (names: $0, password: inner.url.flatMap { passwords[$0] }) }
-                    }
-                    .sorted { $0.names.count < $1.names.count }
-
-                // reload from disk so entries and indices reflect the file
-                let engines = pinnedEngines
-                let chosenEncoding = chosenNameEncoding
-                let readEncoding = nameEncoding
-                open(url: saved.url)
-                // Known already — reopening must not ask again. Set after open(),
-                // which starts by forgetting every password, and before the first
-                // await, so the load has not asked yet.
-                if let password = saved.password {
-                    passwords[saved.url] = password
+                if reopening && !closesAfterSave {
+                    await reload(after: saved)
+                } else {
+                    // nobody looks at it: written is done
+                    self.isBusy = false
+                    updateStatusText(nil)
+                    updateStatus(.done)
                 }
-                // Likewise the engine: it is still the archive the window opened,
-                // whatever Settings have said since.
-                pinnedEngines = engines
-                chosenNameEncoding = chosenEncoding
-                _ = try? await openTask?.value
-                // Fewer names can tell a different story, while no byte of them
-                // changed: `文档` alone reads as Korean.
-                // ponytail: for this window. Opened anew, that is what it reads as.
-                if let readEncoding, let nameEncoding, nameEncoding != readEncoding {
-                    readNames(as: readEncoding)
-                    _ = try? await openTask?.value
-                }
-                // Opened again without a prompt: one whose password isn't
-                // known stays closed, and the window stays above it.
-                for inner in openInside {
-                    guard let item = entry(atNamesFromTop: inner.names), item.children == nil else { continue }
-                    try? await openInPlace(item: item, askingForPassword: false, cancel: nil, password: inner.password)
-                }
-                if let shown, !shown.isEmpty, let folder = entry(atNamesFromTop: shown), folder.isFolder || folder.children != nil {
-                    selectedItem = folder
-                    loadChildren()
-                }
-                selectedItems = selected.compactMap(entry(atNamesFromTop:))
-                rereadsAfterSave += 1
-                isReloadNeeded = true
                 self.isSaving = false
-                outcome = .written
+                outcome = .written(saved.url)
             } catch SevenZipError.cancelled {
                 // Stopped on request, and nothing half-written is left behind:
                 // not a failure, and what was pending still is.
@@ -1441,11 +1445,72 @@ extension ArchiveState {
                 updateStatus(.done)
                 outcome = .failed
             }
+            if saveCancel === cancel { saveCancel = nil }
             // saved in the editor meanwhile, and left alone until here, written
             // or not: a window that closes after its save would drop it
             _ = await takeBackEdits()?.value
+            if closesAfterSave {
+                closesAfterSave = false
+                clean()
+            }
             return outcome
         }
+    }
+
+    /// Reads the archive just saved again, for the window to show it as the
+    /// file now is: where it was, its selection, and the archives inside
+    /// that were open.
+    private func reload(after saved: ArchiveSaver.Saved) async {
+        // The list where it was, found again by name: the reload makes
+        // every entry anew (#251 G7, C2).
+        let shown = selectedItem.flatMap(namesFromTop(of:))
+        let selected = selectedItems.compactMap(namesFromTop(of:))
+        // And the archives inside that were open, outer ones first,
+        // with their passwords: the folder shown, the selection and
+        // the rows open may lie in them.
+        let openInside = entries.values
+            .filter { $0.type != .root && $0.archiveTypeId != nil && $0.children != nil }
+            .compactMap { inner in
+                namesFromTop(of: inner).map { (names: $0, password: inner.url.flatMap { passwords[$0] }) }
+            }
+            .sorted { $0.names.count < $1.names.count }
+
+        // reload from disk so entries and indices reflect the file
+        let engines = pinnedEngines
+        let chosenEncoding = chosenNameEncoding
+        let readEncoding = nameEncoding
+        open(url: saved.url)
+        // Known already — reopening must not ask again. Set after open(),
+        // which starts by forgetting every password, and before the first
+        // await, so the load has not asked yet.
+        if let password = saved.password {
+            passwords[saved.url] = password
+        }
+        // Likewise the engine: it is still the archive the window opened,
+        // whatever Settings have said since.
+        pinnedEngines = engines
+        chosenNameEncoding = chosenEncoding
+        _ = try? await openTask?.value
+        // Fewer names can tell a different story, while no byte of them
+        // changed: `文档` alone reads as Korean.
+        // ponytail: for this window. Opened anew, that is what it reads as.
+        if let readEncoding, let nameEncoding, nameEncoding != readEncoding {
+            readNames(as: readEncoding)
+            _ = try? await openTask?.value
+        }
+        // Opened again without a prompt: one whose password isn't
+        // known stays closed, and the window stays above it.
+        for inner in openInside {
+            guard let item = entry(atNamesFromTop: inner.names), item.children == nil else { continue }
+            try? await openInPlace(item: item, askingForPassword: false, cancel: nil, password: inner.password)
+        }
+        if let shown, !shown.isEmpty, let folder = entry(atNamesFromTop: shown), folder.isFolder || folder.children != nil {
+            selectedItem = folder
+            loadChildren()
+        }
+        selectedItems = selected.compactMap(entry(atNamesFromTop:))
+        rereadsAfterSave += 1
+        isReloadNeeded = true
     }
     
     //
@@ -1544,10 +1609,13 @@ extension ArchiveState {
                 // change names entries by the numbers of the engine that listed
                 // them. XAD only reads, and 7-Zip's writer would take its numbers
                 // for other entries.
+                // A tarball, also only when its stream is one MacPacker writes.
                 if let type, let used = loaderResult.engineType,
-                   type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
+                   type.engines.contains(where: { $0.id == used.configId && $0.canEdit }),
+                   catalog.writtenFormat(of: type, in: loaderResult.compositionType) != nil {
                     canBeEdited = true
                 }
+                self.listedURL = loaderResult.listedURL
                 
                 self.uncompressedSize = loaderResult.uncompressedSize
                 self.isEncrypted = loaderResult.isEncrypted
@@ -2039,8 +2107,12 @@ extension ArchiveState {
                 // changed only by an engine that writes the format, as the
                 // archive around it (see `canBeEdited`)
                 if let used = loaderResult.engineType,
-                   loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
+                   loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }),
+                   let format = catalog.writtenFormat(of: loaderResult.type, in: loaderResult.compositionType) {
                     editableNested.insert(archiveItem.id)
+                    nestedOpened[archiveItem.id] = ArchiveSaver.Opened(
+                        engine: effectiveEngineSelector.engine(for: used), engineType: used,
+                        listed: loaderResult.listedURL, format: format, unpackedSize: loaderResult.uncompressedSize)
                 }
                 if loaderResult.isEncrypted { encryptedNested.insert(archiveItem.id) }
 
@@ -2077,6 +2149,7 @@ extension ArchiveState {
                     archiveItem.close()
                     editableNested.remove(archiveItem.id)
                     encryptedNested.remove(archiveItem.id)
+                    nestedOpened[archiveItem.id] = nil
                     if let tempDirectory = loaderResult.tempDirectory { await forget(tempDirectory) }
                     throw CancellationError()
                 }
@@ -2172,7 +2245,7 @@ extension ArchiveState {
         do {
             let unpacked = try await withTaskCancellationHandler {
                 try await extractor.extract(batch: batch) { done, total in
-                    if total > 0, let now = watch.rise(to: Int(done * 50 / total)) {
+                    if total > 0, let now = watch.rise(to: Int(done.fraction(of: total) * 50)) {
                         Task { await progress(Double(now) / 100) }
                     }
                     return !stop.isCancelled
@@ -2346,11 +2419,9 @@ extension ArchiveState {
     /// ponytail: folders are resolved during extraction, so folder-heavy
     /// selections under-count and fall back to an indeterminate bar (nil).
     private static func plannedBytes(of items: [ArchiveItem]) -> Int64? {
-        let known = items
-            .filter { $0.type == .file && $0.uncompressedSize > 0 }
-            .map { Int64($0.uncompressedSize) }
+        let known = items.filter { $0.type == .file && $0.uncompressedSize > 0 }
         guard !known.isEmpty else { return nil }
-        return known.reduce(0, +)
+        return known.sizeSum { Int64($0.uncompressedSize) }
     }
 
     /// Fulfills a drag-out file promise: extracts the item and moves it to
@@ -2810,6 +2881,7 @@ extension ArchiveState {
             }
             // a folder each: two archives inside can share a name
             let folder = scratch.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let written = folder.appendingPathComponent(source.lastPathComponent)
             let saver = ArchiveSaver(
                 source: source,
@@ -2818,14 +2890,15 @@ extension ArchiveState {
                 target: written,
                 items: changes,
                 options: CompressionOptions(
-                    format: catalog.writtenFormat(forExtension: source.pathExtension) ?? .newArchive,
+                    format: nestedOpened[id]?.format ?? catalog.writtenFormat(forName: source.lastPathComponent) ?? .newArchive,
                     excludeMacData: defaults.bool(forKey: Keys.excludeMacData)),
                 isSaveAs: false,
                 sourcePassword: passwords[source],
                 passwordResolver: makePasswordResolver(),
                 folderAccessProvider: nil,
                 onProgress: { _, _, _ in },
-                cancel: cancel)
+                cancel: cancel,
+                opened: nestedOpened[id])
             _ = try await saver.save()
             log.notice("Archive inside written back", context: ["name": inner.name, "changes": "\(changes.count)"])
 

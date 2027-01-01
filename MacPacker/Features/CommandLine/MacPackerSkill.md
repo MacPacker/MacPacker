@@ -1,13 +1,13 @@
 ---
 name: macpacker
-description: Open, list, extract, test and create archives on macOS with the `macpacker` command-line tool (MacPacker). Use whenever a task involves an archive or disk image — zip, 7z, rar, tar.gz and other tarballs, xz, zst, bz2, iso, dmg, cab, lha/lzh, Amiga lzx, StuffIt sit/sea, split archives (.zip.001, .z01, .7z.001), encrypted archives — or creating zip/7z archives, possibly with a password or split into volumes.
+description: Open, list, extract, test and create archives on macOS with the `macpacker` command-line tool (MacPacker). Use whenever a task involves an archive or disk image — zip, 7z, rar, tar.gz and other tarballs, xz, zst, bz2, iso, dmg, cab, lha/lzh, Amiga lzx, StuffIt sit/sea, split archives (.zip.001, .z01, .7z.001), encrypted archives — or creating and changing archives: zip, 7z, tar, tar.gz and other tarballs, wim, iso, and dmg, a zip or 7z possibly with a password or split into volumes.
 ---
 <!-- Installed by MacPacker, which updates and removes this file. -->
 
 # macpacker
 
 `macpacker` is MacPacker's command-line tool: the same engines (7-Zip, XAD,
-SWCompression) and format detection as the app, without a window. It leaves
+libarchive and others) and format detection as the app, without a window. It leaves
 existing files alone: a name that is taken gets a free one (`name 2`), unless
 `-y` asks to extract over it.
 
@@ -23,9 +23,9 @@ installs it from Settings ▸ CLI.
 | Extract everything | `macpacker extract <archive> -o <folder>` |
 | Extract a few entries | `macpacker extract <archive> -i <path-in-archive> -i <other> -o <folder>` |
 | Check for damage, writing nothing | `macpacker test <archive>... --json` |
-| Create zip or 7z | `macpacker create <new.zip\|new.7z> <files or folders>...` |
-| Add to an existing zip/7z | `macpacker create <existing archive> <files>...` |
-| Remove entries from a zip/7z | `macpacker delete <archive> <path-in-archive>...` |
+| Create an archive | `macpacker create <new.zip\|new.7z\|new.tar.gz> <files or folders>...` |
+| Add to an existing archive | `macpacker create <existing archive> <files>...` |
+| Remove entries from an archive | `macpacker delete <archive> <path-in-archive>...` |
 | Checksums of files (CRC-32, MD5, SHA-1, SHA-256, SHA-512) | `macpacker checksum <file>... --json` |
 | Supported formats | `macpacker formats --json` |
 
@@ -63,12 +63,15 @@ fit fails on its own and the others still go through.
 
 ## Creating
 
-`create` options: `-t zip|7z` (default from the extension, else zip), `-l 0-9` level,
+`create` options: `-t zip|7z|tar.gz|…` (default from the extension, else zip), `-l 0-9` level,
 `-m` method, `-p`/`MACPACKER_PASSWORD` to encrypt (zip uses AES-256),
 `--encrypt-names` (7z: hide file names), `--volume-size 100m` to split,
 `--for-windows` (zip without Mac-specific data), `--exclude-mac-data`,
 `--each` (one archive per input, with `-o <folder>`), `--contents` (a folder's
-contents without the folder itself). MacPacker writes only zip and 7z. Adding to
+contents without the folder itself). MacPacker writes zip, 7z, tar, the tarballs
+tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lz4, tar.sz and tar.lrz, wim,
+iso and dmg, and adds to and removes from all of them but dmg; only zip and 7z
+take a password or volumes. Adding to
 an existing archive keeps its format and applies the options to what is added;
 an encrypted archive needs its password for that too.
 

@@ -24,6 +24,11 @@ public struct ArchiveTypeDto: Codable, Sendable {
 
     public let rules: [RuleGroupDto]
     public let engines: [EngineDto]
+
+    /// The format this one is a kind of, sharing its extensions: a file with
+    /// one of them is this format when it has this format's signature. A
+    /// bootable iso is an iso its writer would save without the boot record.
+    public let variantOf: String?
 }
 
 // MARK: - Split / Multi-Volume

@@ -33,6 +33,7 @@ public final class ArchiveSaveOptions: ObservableObject {
     public typealias Format = CompressionOptions.Format
     public typealias Method = CompressionOptions.Method
     public typealias Encryption = CompressionOptions.Encryption
+    public typealias LrzipVersion = CompressionOptions.LrzipVersion
 
     /// What is wrong with the password, for the panel to say.
     public enum PasswordProblem: Equatable, Sendable {
@@ -104,6 +105,8 @@ public final class ArchiveSaveOptions: ObservableObject {
     @Published public var encryptFileNames = false { didSet { autosave() } }
     /// `nil` writes one file.
     @Published public var volumeSize: UInt64? = nil
+    /// tar.lrz only: 0.6 opens in every lrzip, 0.7 only in 0.7 and newer.
+    @Published public var lrzipVersion: LrzipVersion = .v06 { didSet { autosave() } }
 
     private let defaults: UserDefaults
     private let storage: Storage
@@ -132,7 +135,9 @@ public final class ArchiveSaveOptions: ObservableObject {
 
     // MARK: What the current format and method offer
 
-    public var levels: [UInt32] { CompressionOptions.levels }
+    public var levels: [UInt32] { CompressionOptions.levels(for: format) }
+    /// zip and 7z only: the other formats have no password rows.
+    public var canEncrypt: Bool { CompressionOptions.canEncrypt(format) }
     public var methods: [Method] { CompressionOptions.methods(for: format) }
     public var dictionarySizes: [UInt64] { CompressionOptions.dictionarySizes(for: format, method: method) }
     public var wordSizes: [UInt32] { CompressionOptions.wordSizes(for: format, method: method) }
@@ -140,7 +145,9 @@ public final class ArchiveSaveOptions: ObservableObject {
     public var canEncryptFileNames: Bool { CompressionOptions.canEncryptFileNames(format) }
     public var hasSolidBlocks: Bool { CompressionOptions.hasSolidBlocks(format) }
     public var solidBlockSizes: [UInt64] { CompressionOptions.solidBlockSizes }
-    public var volumeSizes: [UInt64] { CompressionOptions.volumeSizes }
+    /// Empty where the format is not offered split.
+    public var volumeSizes: [UInt64] { CompressionOptions.canSplit(format) ? CompressionOptions.volumeSizes : [] }
+    public var lrzipVersions: [LrzipVersion] { CompressionOptions.lrzipVersions(for: format) }
 
     /// At Store nothing is compressed, so method, dictionary, word size and solid
     /// blocks do nothing.
@@ -149,6 +156,8 @@ public final class ArchiveSaveOptions: ObservableObject {
     // MARK: Checks
 
     public var passwordProblem: PasswordProblem? {
+        // A format without a password takes none, whatever the hidden fields hold.
+        guard canEncrypt else { return nil }
         if password.isEmpty && passwordConfirmation.isEmpty { return nil }
         if password != passwordConfirmation { return .mismatch }
         guard format == .zip,
@@ -164,6 +173,8 @@ public final class ArchiveSaveOptions: ObservableObject {
         switch format {
         case .zip: return encryption == .zipCrypto ? .zipCryptoIsWeak : .zipNamesStayReadable
         case .sevenZ: return .builtInToolsCannotOpen
+        // the other formats take no password
+        default: return nil
         }
     }
 
@@ -180,14 +191,15 @@ public final class ArchiveSaveOptions: ObservableObject {
             level: level,
             method: compresses ? method : nil,
             solidMode: compresses && hasSolidBlocks && solidBlockSize == 0 ? false : nil,
-            password: password.isEmpty ? nil : password,
+            password: canEncrypt && !password.isEmpty ? password : nil,
             encryption: format == .zip ? encryption : nil,
             encryptFileNames: canEncryptFileNames && encryptFileNames,
             dictionarySize: compresses ? dictionarySize : nil,
             wordSize: compresses ? wordSize : nil,
             solidBlockSize: compresses && hasSolidBlocks && (solidBlockSize ?? 0) > 0 ? solidBlockSize : nil,
             volumeSize: volumeSize,
-            excludeMacData: defaults.bool(forKey: Keys.excludeMacData))
+            excludeMacData: defaults.bool(forKey: Keys.excludeMacData),
+            lrzipVersion: lrzipVersion)
     }
 
     /// What the start page's drop area writes: the format picked there, defaults
@@ -229,19 +241,21 @@ public final class ArchiveSaveOptions: ObservableObject {
         var solidBlockSize: UInt64?
         var encryption: String?
         var encryptFileNames = false
+        var lrzipVersion: String?
     }
 
     private func snapshot() -> Remembered {
         Remembered(level: level, method: method?.rawValue, dictionarySize: dictionarySize,
                    wordSize: wordSize, solidBlockSize: solidBlockSize,
-                   encryption: encryption.rawValue, encryptFileNames: encryptFileNames)
+                   encryption: encryption.rawValue, encryptFileNames: encryptFileNames,
+                   lrzipVersion: lrzipVersion.rawValue)
     }
 
     /// Takes over `settings`, dropping whatever the current format does not offer.
     private func apply(_ settings: Remembered) {
         applying = true
         defer { applying = false }
-        level = levels.contains(settings.level) ? settings.level : 5
+        level = levels.contains(settings.level) ? settings.level : CompressionOptions.defaultLevel(for: format)
         method = settings.method.flatMap(Method.init(rawValue:)).flatMap { methods.contains($0) ? $0 : nil }
         dictionarySize = settings.dictionarySize.flatMap { dictionarySizes.contains($0) ? $0 : nil }
         wordSize = settings.wordSize.flatMap { wordSizes.contains($0) ? $0 : nil }
@@ -250,6 +264,7 @@ public final class ArchiveSaveOptions: ObservableObject {
             : nil
         encryption = settings.encryption.flatMap(Encryption.init(rawValue:)) ?? .aes256
         encryptFileNames = canEncryptFileNames && settings.encryptFileNames
+        lrzipVersion = settings.lrzipVersion.flatMap(LrzipVersion.init(rawValue:)) ?? .v06
     }
 
     /// A change of method can leave a dictionary or word size the new one does

@@ -114,7 +114,8 @@ extension SevenZipArchive {
                 throw SevenZipError.writeFailed(
                     "An encrypted archive can't be saved as \(options.format.rawValue) without a password: it would lose its encryption")
             }
-            rebuild = sourceArchive != nil && (!inPlace || rewrite) && (!encrypted || options.encrypts)
+            rebuild = sourceArchive != nil && (!inPlace || rewrite)
+                && (!encrypted || options.encrypts)
             // What is not rebuilt is updated, and an update is written by the handler
             // that read the source: it comes out in the source's format whatever
             // `options.format` says. That option still picks which format's settings
@@ -160,6 +161,11 @@ extension SevenZipArchive {
                     ? .aes256 : .zipCrypto
             }
 
+            // 7-Zip would write it in plain, without a word.
+            if options.encrypts, !CompressionOptions.canEncrypt(options.format) {
+                throw SevenZipError.writeFailed("A \(options.format.rawValue) can't be locked with a password")
+            }
+
             // 7-Zip would refuse it too, with nothing to say why.
             if options.encrypts, options.format == .zip,
                !CompressionOptions.isValidZipPassword(options.password ?? "", encryption: options.encryption) {
@@ -173,7 +179,7 @@ extension SevenZipArchive {
             if rebuild, let sourceArchive {
                 // extracting is the first half of the work, writing the second
                 let firstHalf = progress.map { report in
-                    { (done: UInt64, total: UInt64) in report(done, total * 2) }
+                    { (done: UInt64, total: UInt64) in report(done, total.plus(total)) }
                 }
                 kept = try materializeKeptEntries(
                     kept, from: sourceArchive, into: scratch, progress: firstHalf)
@@ -183,14 +189,19 @@ extension SevenZipArchive {
         // again, and keep them even when Mac data is left out — as a `.DS_Store`
         // the archive holds stays.
         var resolved = kept + added
-        resolved.append(contentsOf: try metadataSidecars(
-            for: options.excludeMacData ? kept : resolved, scratch: scratch))
+        let sidecars = try metadataSidecars(
+            for: options.excludeMacData ? kept : resolved, scratch: scratch, beside: false)
+        resolved += sidecars.map(\.sidecar)
 
         let writeProgress = rebuild
             ? progress.map { report in
-                { (done: UInt64, total: UInt64) in report(total + done, total * 2) }
+                { (done: UInt64, total: UInt64) in report(total.plus(done), total.plus(total)) }
             }
             : progress
+        // what it is updated as when not rebuilt: the source's format
+        guard Self.writtenFormats.contains(options.format) else {
+            throw SevenZipError.writeFailed("7-Zip doesn't write \(options.format.rawValue) archives")
+        }
         try performUpdate(
             source: rebuild ? nil : source,
             sourcePassword: sourcePassword,
@@ -199,6 +210,27 @@ extension SevenZipArchive {
             options: options,
             progress: writeProgress
         )
+    }
+
+    /// The archives 7-Zip writes here, and changes: everything else MacPacker
+    /// writes is another library's.
+    public static let writtenFormats: Set<CompressionOptions.Format> = [.zip, .sevenZ, .wim]
+
+    /// Compresses the file at `file` to `destination` as one gzip, bzip2 or xz
+    /// stream — the outside of a tarball — keeping `file`'s name in it where
+    /// the format has room for one.
+    public static func compress(
+        _ file: URL, to destination: URL, as format: CompressionOptions.Format, level: UInt32,
+        progress: WriteProgressHandler? = nil
+    ) throws {
+        guard let handler = format.tarCompressor, ["gzip", "bzip2", "xz"].contains(handler) else {
+            throw SevenZipError.writeFailed("7-Zip doesn't compress \(format.rawValue)")
+        }
+        try performUpdate(
+            source: nil, sourcePassword: nil, destination: destination,
+            resolvedItems: [.addFile(archivePath: file.lastPathComponent, diskPath: file,
+                                     modificationDate: nil, posixPermissions: nil)],
+            options: CompressionOptions(format: format, level: level), handler: handler, progress: progress)
     }
 
     /// A file next to `destination` named like one of its volumes — `x.zip.001`,
@@ -215,7 +247,7 @@ extension SevenZipArchive {
     // MARK: - Diff Resolution
 
     /// A resolved item ready for the C bridge.
-    private enum ResolvedItem {
+    enum ResolvedItem {
         case keep(sourceIndex: UInt32)
         case move(sourceIndex: UInt32, newPath: String)
         case addFile(archivePath: String, diskPath: URL,
@@ -224,6 +256,14 @@ extension SevenZipArchive {
                      modificationDate: Date?, posixPermissions: UInt16?)
         case addDirectory(archivePath: String, diskPath: URL?,
                           modificationDate: Date?, posixPermissions: UInt16?)
+
+        /// Where an added entry goes; `nil` for one kept from the source.
+        var archivePath: String? {
+            switch self {
+            case .addFile(let path, _, _, _), .addData(let path, _, _, _), .addDirectory(let path, _, _, _): path
+            case .keep, .move: nil
+            }
+        }
     }
 
     /// Resolves a user-facing diff into the full list the C bridge expects:
@@ -416,13 +456,17 @@ extension SevenZipArchive {
     /// is issue #189 seen from the writing end. `__MACOSX/` keeps every sidecar
     /// outside the bundle, and it is what Finder's "Compress" produces, so it is
     /// also the shape other tools already expect.
-    private static func sidecarPath(for archivePath: String) -> String {
+    ///
+    /// A tar takes `dir/._name` instead: the form macOS's own `tar` folds back.
+    /// The mirror it would extract as one more folder.
+    private static func sidecarPath(for archivePath: String, beside: Bool) -> String {
         var parts = archivePath.split(separator: "/", omittingEmptySubsequences: true)
         guard let name = parts.popLast() else { return archivePath }
         let directory = parts.joined(separator: "/")
+        let root = beside ? "" : "__MACOSX/"
         return directory.isEmpty
-            ? "__MACOSX/._\(name)"
-            : "__MACOSX/\(directory)/._\(name)"
+            ? "\(root)._\(name)"
+            : "\(root)\(directory)/._\(name)"
     }
 
     /// Extended attributes that describe this Mac rather than the file, and so
@@ -598,6 +642,16 @@ extension SevenZipArchive {
         func describesNothing(_ sidecar: Data) -> Bool { sidecar == sample }
     }
 
+    /// The AppleDouble of what macOS keeps outside `file`'s contents, as the
+    /// sidecars here carry it, for another library to store: nil when there is
+    /// nothing worth keeping, or `file` is a link.
+    public static func packedMetadata(of file: URL, scratch: URL) throws -> Data? {
+        guard try carriesMetadata(file),
+              try file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { return nil }
+        let bytes = try Data(contentsOf: packMetadata(of: file, into: scratch))
+        return try EmptyMetadata(scratch: scratch).describesNothing(bytes) ? nil : bytes
+    }
+
     /// The sidecar entries to store alongside `items`.
     ///
     /// Both files and directories get one. A directory is not an afterthought
@@ -609,9 +663,14 @@ extension SevenZipArchive {
     /// Symlinks are skipped: a link has no metadata worth carrying, and the
     /// extraction side refuses to unpack onto one anyway, since `copyfile` would
     /// follow it and write to whatever it points at.
-    private static func metadataSidecars(for items: [ResolvedItem], scratch: URL) throws -> [ResolvedItem] {
+    ///
+    /// Each comes with the path of the entry it describes; `beside` puts it next
+    /// to that entry rather than under `__MACOSX/`.
+    private static func metadataSidecars(
+        for items: [ResolvedItem], scratch: URL, beside: Bool
+    ) throws -> [(of: String, sidecar: ResolvedItem)] {
         let empty = try EmptyMetadata(scratch: scratch)
-        var sidecars: [ResolvedItem] = []
+        var sidecars: [(of: String, sidecar: ResolvedItem)] = []
 
         for item in items {
             let archivePath: String
@@ -644,14 +703,14 @@ extension SevenZipArchive {
             let bytes = try Data(contentsOf: packed)
             if empty.describesNothing(bytes) { continue }
 
-            sidecars.append(.addFile(
-                archivePath: sidecarPath(for: archivePath),
+            sidecars.append((archivePath, .addFile(
+                archivePath: sidecarPath(for: archivePath, beside: beside),
                 diskPath: packed,
                 // The sidecar carries the date of what it describes, as ditto's
                 // do — its own would be the moment the archive happened to be
                 // written, which says nothing about the file.
                 modificationDate: date ?? values.contentModificationDate,
-                posixPermissions: nil))
+                posixPermissions: nil)))
         }
 
         return sidecars
@@ -671,12 +730,14 @@ extension SevenZipArchive {
         return box.handler(completed, total)
     }
 
+    /// - Parameter handler: the 7-Zip handler that writes; the format's own for `nil`.
     private static func performUpdate(
         source: URL?,
         sourcePassword: String?,
         destination: URL,
         resolvedItems: [ResolvedItem],
         options: CompressionOptions,
+        handler: String? = nil,
         progress: WriteProgressHandler? = nil
     ) throws {
         var cItems: [SZUpdateItem] = []
@@ -771,7 +832,7 @@ extension SevenZipArchive {
 
                     // C strings the bridge borrows for the length of the call
                     func cString(_ s: String?) -> UnsafeMutablePointer<CChar>? { s.flatMap { strdup($0) } }
-                    let formatC = cString(options.format.rawValue)
+                    let formatC = cString(handler ?? options.format.handler)
                     // Level 0 is Store. 7-Zip reads an explicit method first and
                     // would still compress with it, at its lightest setting.
                     let methodC = cString(options.level == 0 ? nil : options.method?.rawValue)
@@ -810,6 +871,9 @@ extension SevenZipArchive {
                     if result == 2 {
                         throw SevenZipError.cancelled
                     }
+                    if result == 3 {
+                        throw SevenZipError.updateUnsupported
+                    }
                     if result != 0 {
                         let msg = errorPtr.map { ptr -> String in
                             let str = String(cString: ptr)
@@ -844,4 +908,14 @@ private func withArrayOfCStrings<R>(
         ptr.map { UnsafePointer($0) }
     }
     return try body(constPtrs)
+}
+
+private extension UInt64 {
+    /// `self + other`, at most `.max`: 7-Zip's totals are the sizes an archive
+    /// states, and a crafted one makes them add up past 64 bits (Core's
+    /// `addingClamped`, which this module can't see).
+    func plus(_ other: UInt64) -> UInt64 {
+        let (sum, overflow) = addingReportingOverflow(other)
+        return overflow ? .max : sum
+    }
 }

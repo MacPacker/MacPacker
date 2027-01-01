@@ -469,7 +469,7 @@ extension AllCoreTests {
             let center = ExtractionProgressCenter()
             let state = makeState(reportingTo: center)
 
-            #expect(await state.compress([project], to: dest, showingProgress: true))
+            #expect(await state.compress([project], to: dest, showingProgress: true) != nil)
 
             #expect(center.jobs.count == 1)
             let job = try #require(center.jobs.first)
@@ -491,7 +491,7 @@ extension AllCoreTests {
             let center = ExtractionProgressCenter()
             let state = makeState(reportingTo: center)
 
-            #expect(await state.compress([project], to: dest))
+            #expect(await state.compress([project], to: dest) != nil)
 
             #expect(center.jobs.isEmpty)
             #expect(FileManager.default.fileExists(atPath: dest.path))
@@ -513,7 +513,7 @@ extension AllCoreTests {
             let job = try #require(center.jobs.first, "the compress never showed up in the progress center")
             center.requestCancel(job.id)
 
-            #expect(await !compressing.value)
+            #expect(await compressing.value == nil)
             #expect(center.jobs.first?.state == .cancelled, "\(String(describing: center.jobs.first?.state))")
             #expect(!FileManager.default.fileExists(atPath: dest.path), "a cancelled compress left an archive")
             #expect(state.error == nil, "cancelling is not an error: \(state.error ?? "")")
@@ -536,7 +536,7 @@ extension AllCoreTests {
             let center = ExtractionProgressCenter()
             let state = makeState(reportingTo: center)
 
-            #expect(await !state.compress([project], to: dest, showingProgress: true))
+            #expect(await state.compress([project], to: dest, showingProgress: true) == nil)
 
             guard case .failed(let reason) = center.jobs.first?.state else {
                 Issue.record("the job did not fail: \(String(describing: center.jobs.first?.state))")
@@ -562,7 +562,7 @@ extension AllCoreTests {
             let state = makeState(reportingTo: center)
             state.scanFiles = { _, _, _ in throw DiskGone() }
 
-            #expect(await !state.compress([project], to: dest, showingProgress: true))
+            #expect(await state.compress([project], to: dest, showingProgress: true) == nil)
 
             #expect(state.error == "The disk went away.")
             #expect(center.jobs.first?.state == .failed("The disk went away."), "\(String(describing: center.jobs.first?.state))")
@@ -592,7 +592,7 @@ extension AllCoreTests {
             #expect(center.jobs.last?.state == .cancelled, "\(String(describing: center.jobs.last?.state))")
             #expect(!FileManager.default.fileExists(atPath: dest.path), "half an archive was left behind")
             #expect(center.jobs.first { $0.id == extraction }?.state == .running)
-            #expect(await !compressing.value)
+            #expect(await compressing.value == nil)
         }
 
         /// A job that does not stop holds the quit up only so long.

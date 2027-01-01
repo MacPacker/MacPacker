@@ -115,6 +115,21 @@ struct ListCommandTests {
         try tool.write("broken.zip", "not an archive")
         #expect(try tool.run("list", "broken.zip").code == 2)
     }
+
+    /// An archive whose entries state sizes past what 64 bits hold — a
+    /// crafted one — is listed with each engine that reads its sizes, its
+    /// size the most there is.
+    @Test(arguments: ["7zip", "xad"])
+    func sizesPastWhatFitsAreListed(engine: String) throws {
+        let tool = try Tool()
+        try craftedZip64(stating: [.max, 1 << 63, 1 << 62, 1 << 62, 1 << 62], at: tool.url("crafted.zip"))
+        let listed = try tool.run("list", "--engine", engine, "crafted.zip")
+        #expect(listed.code == 0, "\(listed.err)")
+        #expect(listed.out.contains("f4.bin"))
+        let info = try tool.run("info", "--json", "--engine", engine, "crafted.zip")
+        #expect(info.code == 0, "\(info.err)")
+        #expect((try json(info.out) as? [String: Any])?["size"] as? Int64 == .max, "\(info.out)")
+    }
 }
 
 struct ExtractCommandTests {
@@ -435,6 +450,11 @@ struct CreateCommandTests {
         }
         #expect(try tool.run("a", "-t7z", "g", "in").code == 0)
         #expect(tool.magic("g.7z") == Tool.sevenZipMagic)
+        // a tarball by its name, or by the option (#228)
+        #expect(try tool.run("create", "t.tar.gz", "in").code == 0)
+        #expect(tool.magic("t.tar.gz").hasPrefix("1f8b"))
+        #expect(try tool.run("create", "--format", "tgz", "u", "in").code == 0)
+        #expect(tool.magic("u.tar.gz").hasPrefix("1f8b"))
     }
 
     @Test(arguments: [
@@ -459,6 +479,13 @@ struct CreateCommandTests {
         ["create", "--encryption", "aes256", "e.zip", "in"],
         ["create", "-p", "", "e.zip", "in"],
         ["create", "-p", "pässwörd", "u.zip", "in"],
+        // a split that would not happen (Codex review of #520): the tool named
+        // a first volume that wasn't there
+        ["create", "--volume-size", "1m", "v.tar", "in"],
+        ["create", "--volume-size", "1m", "v.tar.gz", "in"],
+        ["create", "--volume-size", "1m", "v.iso", "in"],
+        ["create", "--volume-size", "1m", "v.wim", "in"],
+        ["create", "--volume-size", "1m", "v.dmg", "in"],
     ])
     func refusedOptions(args: [String]) throws {
         let tool = try prepared()
@@ -554,8 +581,14 @@ struct CreateCommandTests {
 
         #expect(try tool.run("create", "--format", "7z", "x.zip", "more").code == 7)
         #expect(try tool.run("create", "--volume-size", "10k", "x.zip", "more").code == 7)
+        // a tarball takes what is added and stays one (#228)
         try FileManager.default.copyItem(atPath: Tool.smoke("tar.gz"), toPath: tool.url("t.tar.gz").path)
-        #expect(try tool.run("create", "t.tar.gz", "more").code == 2)
+        #expect(try tool.run("create", "t.tar.gz", "more").code == 0)
+        #expect(tool.magic("t.tar.gz").hasPrefix("1f8b"), "no longer gzip")
+        let listed = try paths(listed: tool.run("list", "--json", "t.tar.gz").out)
+        #expect(listed.contains("hello world.txt") && listed.contains { $0.hasSuffix("c.txt") }, "\(listed)")
+        #expect(try tool.run("create", "--format", "tar.gz", "t.tar.gz", "more").code == 0)
+        #expect(try tool.run("create", "--format", "tar", "t.tar.gz", "more").code == 7)
     }
 
     /// A name without its extension is the archive with it, and
@@ -586,8 +619,11 @@ struct DeleteInfoFormatsTests {
         #expect(try paths(listed: tool.run("list", "--json", "copy.zip").out) == ["folder", "folder/README.md"])
         #expect(try tool.run("d", "copy.zip", "folder").code == 0)
         #expect(try tool.run("rm", "copy.zip", "nope").code == 2)
+        // a tarball loses it too, and stays one (#228)
         try FileManager.default.copyItem(atPath: Tool.smoke("tar.gz"), toPath: tool.url("t.tar.gz").path)
-        #expect(try tool.run("delete", "t.tar.gz", "hello world.txt").code == 2)
+        #expect(try tool.run("delete", "t.tar.gz", "hello world.txt").code == 0)
+        #expect(tool.magic("t.tar.gz").hasPrefix("1f8b"), "no longer gzip")
+        #expect(try paths(listed: tool.run("list", "--json", "t.tar.gz").out) == ["folder", "folder/README.md"])
     }
 
     @Test func info() throws {
@@ -609,7 +645,7 @@ struct DeleteInfoFormatsTests {
         let all = try #require(try json(tool.run("formats", "--json").out) as? [[String: Any]])
         let writes = Dictionary(uniqueKeysWithValues: all.map { ($0["id"] as? String ?? "", $0["writes"] as? Bool ?? false) })
         #expect(writes["zip"] == true && writes["7zip"] == true)
-        #expect(writes["rar"] == false && writes["tar"] == false)
+        #expect(writes["rar"] == false && writes["tar"] == true && writes["iso"] == true)
     }
 }
 

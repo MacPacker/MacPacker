@@ -293,8 +293,8 @@ public final actor ArchiveAnalyzer {
             .init(label: "Encrypted", value: "\(entries.filter(\.isEncrypted).count)"),
             .init(label: "Methods", value: methods.isEmpty ? "none"
                   : methods.sorted { $0.value > $1.value }.map { "\($0.key) ×\($0.value)" }.joined(separator: ", ")),
-            .init(label: "Size", value: bytes(Int64(clamping: files.reduce(0) { $0 + $1.size }))),
-            .init(label: "Packed", value: bytes(Int64(clamping: files.reduce(0) { $0 + $1.packedSize }))),
+            .init(label: "Size", value: bytes(Int64(clamping: files.sizeSum { $0.size }))),
+            .init(label: "Packed", value: bytes(Int64(clamping: files.sizeSum { $0.packedSize }))),
             .init(label: "Largest file", value: bytes(Int64(clamping: files.map(\.size).max() ?? 0))),
             .init(label: "Deepest path", value: "\(entries.map { $0.path.split(separator: "/").count }.max() ?? 0) levels"),
             .init(label: "Longest path", value: "\(entries.map(\.path.utf8.count).max() ?? 0) bytes"),

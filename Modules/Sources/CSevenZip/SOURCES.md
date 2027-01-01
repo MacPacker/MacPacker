@@ -349,6 +349,7 @@ Update `Package.swift` `cSevenZipSources` array whenever this file changes.
 ## Bridge files (Sources/CSevenZip/)
 
 - `Sources/CSevenZip/sevenzip_bridge.cpp` -- C bridge between 7-zip C++ internals and Swift
+- `Sources/CSevenZip/sevenzip_bridge_write.cpp` -- C bridge for creating and updating archives
 
 ## Excluded directories
 

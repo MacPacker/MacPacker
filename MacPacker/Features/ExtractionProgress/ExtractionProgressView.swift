@@ -517,7 +517,7 @@ private func formatBytes(_ bytes: Int64) -> String {
 
 // "/s" stays literal in every locale — deliberately not localized
 private func formatSpeed(_ bytesPerSecond: Double) -> String {
-    "\(Int64(bytesPerSecond).formatted(.byteCount(style: .file)))/s"
+    "\(Int64(saturating: bytesPerSecond).formatted(.byteCount(style: .file)))/s"
 }
 
 private func formatDuration(_ seconds: TimeInterval) -> String {

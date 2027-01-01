@@ -32,6 +32,10 @@ struct ArchiveLoaderLoadResult: Sendable {
     /// For a split archive, the resolved first volume — so the window shows the
     /// canonical `.z01`/`.zip.001` regardless of which part was opened. nil otherwise.
     let firstVolumeURL: URL?
+    /// The file the engine read: for a tar.gz the tar inside, unpacked into
+    /// `tempDirectory`, for a split its first volume, else the archive itself.
+    /// The numbers of the entries are this file's.
+    let listedURL: URL
 }
 
 struct ArchiveLoaderBuildTreeResult {
@@ -170,13 +174,30 @@ final actor ArchiveLoader {
                 throw ArchiveError.extractionFailed("Extraction of \(url.lastPathComponent) resulted in no files")
             }
             
-            let extractedArchiveURL = try await Sandbox.access(url: url) {
-                try await engine.extract(
-                    item: entries.first!.value,
-                    from: url,
-                    to: temp.url,
-                    passwordResolver: passwordResolver
-                )
+            // The tar comes out whole before anything shows: where the stream
+            // says how big it is, that much has to fit.
+            let unpacked = Int64(entries.first!.value.uncompressedSize)
+            if let short = FreeSpace.shortfall([.init(bytes: unpacked, at: temp.url)]) {
+                log.notice("Open refused: not enough free space to unpack", context: [
+                    "file": url.lastPathComponent, "needed": short.needed, "free": short.free
+                ])
+                throw ArchiveError.loadFailed(
+                    "Opening \(url.lastPathComponent) needs about \(short.needed) of free space on “\(short.volume)”, but only \(short.free) is free. Free up some space and try again.")
+            }
+            let extractedArchiveURL: URL
+            do {
+                extractedArchiveURL = try await Sandbox.access(url: url) {
+                    try await engine.extract(
+                        item: entries.first!.value,
+                        from: url,
+                        to: temp.url,
+                        passwordResolver: passwordResolver
+                    )
+                }
+            } catch where FreeSpace.isOutOfSpace(error) {
+                log.notice("Open ran out of space unpacking", context: ["file": url.lastPathComponent])
+                throw ArchiveError.loadFailed(
+                    "There isn't enough free space to open \(url.lastPathComponent). Free up some space and try again.")
             }
             archiveUrl = extractedArchiveURL
             log.notice("Compound unpacked", context: [
@@ -281,23 +302,36 @@ final actor ArchiveLoader {
             isEncrypted: engineLoadResult.isEncrypted,
             nameEncoding: engineLoadResult.nameEncoding,
             engineType: usedEngine,
-            firstVolumeURL: firstVolumeURL
+            firstVolumeURL: firstVolumeURL,
+            listedURL: archiveUrl
         )
         return result
     }
     
     /// Tests the archive at `url` without listing it: every entry is decoded and
     /// checked against its checksum, and nothing is written. It runs on the
-    /// engine the catalog says can test the format, whichever engine opens it,
-    /// and gets the file as it is, a split as its first volume, and a compound
-    /// as the compressed file around the archive, which holds all of it.
+    /// engine that opens the format, if it can test it, else, where MacPacker
+    /// picks the engines, on the first the catalog says can; an engine chosen
+    /// in Settings that can't is reported, not worked around. It gets the file
+    /// as it is, a split as its first volume, and a compound as the compressed
+    /// file around the archive, which holds all of it.
     public func test(url: URL, onProgress: ArchiveExtractionProgress?) async throws -> ArchiveTestResult {
         let detected = try detect(url)
         let type = detected.composition?.components.last.flatMap { archiveTypeDetector.type(for: $0) } ?? detected.type
-        guard let testing = type.engines.first(where: \.canTest),
-              let tester = ArchiveEngineType(configId: testing.id),
-              // the volumes are read by the engine that tests, not the one picked to open the format
-              detected.split == nil || testing.capabilities.contains("splitVolumes") else {
+        // the volumes are read by the engine that tests
+        let testers = type.engines.filter { $0.canTest && (detected.split == nil || $0.capabilities.contains("splitVolumes")) }
+        let opening = archiveEngineSelector.engineType(for: type.id)
+        let chosen = testers.first { ArchiveEngineType(configId: $0.id) == opening }
+        guard let testing = chosen ?? (archiveEngineSelector.allowsEngineFallback ? testers.first : nil),
+              let tester = ArchiveEngineType(configId: testing.id) else {
+            guard testers.isEmpty else {
+                log.notice("The engine chosen for the format cannot test it", context: [
+                    "file": url.lastPathComponent,
+                    "type": type.id,
+                    "engine": opening?.configId ?? "none"
+                ])
+                throw ArchiveError.testRefused("The engine selected for \(type.name) in Settings can't test it.")
+            }
             log.notice("No engine can test the format", context: ["file": url.lastPathComponent, "type": type.id])
             throw ArchiveError.testUnsupported
         }
@@ -306,7 +340,8 @@ final actor ArchiveLoader {
             file = try await firstVolume(of: url, split: split)
         }
         let engine = archiveEngineSelector.engine(for: tester)
-        log.info("Testing archive", context: [
+        // which engine checked it, in the logs a user sends us
+        log.notice("Testing archive", context: [
             "file": url.lastPathComponent,
             "type": type.id,
             "engine": tester.configId

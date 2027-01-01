@@ -45,6 +45,18 @@
       ]
     },
     {
+      "id": "brotli",
+      "name": "Brotli File",
+      "kind": "compression",
+      "uti": ["com.google.brotli-archive"],
+      "extensions": ["br"],
+      "mime": [],
+      "rules": [],
+      "engines": [
+        { "id": "brotli", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "bzip2",
       "name": "Bzip2 File",
       "kind": "compression",
@@ -165,8 +177,64 @@
           ] }
       ],
       "engines": [
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
         { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit"], "default": true }
+      ]
+    },
+    {
+      "id": "isohybrid",
+      "name": "Bootable or Hybrid Disc Image",
+      "kind": "image",
+      "variantOf": "iso",
+      "uti": [],
+      "extensions": ["iso"],
+      "mime": [],
+      "rules": [
+        { "policy": "any", "tests": [
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 34816},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 36864},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 38912},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 40960},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 43008},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 45056},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 47104},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 49152},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 51200},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 53248},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 55296},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 57344},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 59392},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 61440},
+          {"type": "signature", "bytes": "00 43 44 30 30 31 01 45 4C 20 54 4F 52 49 54 4F", "offset": 63488}
+          ] },
+        { "policy": "any", "tests": [
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 34817},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 36865},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 38913},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 40961},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 43009},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 45057},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 47105},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 49153},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 51201},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 53249},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 55297},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 57345},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 59393},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 61441},
+          {"type": "signature", "bytes": "42 45 41 30 31", "offset": 63489}
+          ] },
+        { "policy": "all", "tests": [{"type": "signature", "bytes": "55 AA", "offset": 510}, {"type": "signature", "bytes": "43 44 30 30 31", "offset": 32769}] },
+        { "policy": "all", "tests": [{"type": "signature", "bytes": "45 52", "offset": 0}, {"type": "signature", "bytes": "50 4D", "offset": 512}, {"type": "signature", "bytes": "43 44 30 30 31", "offset": 32769}] },
+        { "policy": "all", "tests": [{"type": "signature", "bytes": "48 2B", "offset": 1024}, {"type": "signature", "bytes": "43 44 30 30 31", "offset": 32769}] },
+        { "policy": "all", "tests": [{"type": "signature", "bytes": "48 58", "offset": 1024}, {"type": "signature", "bytes": "43 44 30 30 31", "offset": 32769}] },
+        { "policy": "all", "tests": [{"type": "signature", "bytes": "42 44", "offset": 1024}, {"type": "signature", "bytes": "43 44 30 30 31", "offset": 32769}] },
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "4D 49 43 52 4F 53 4F 46 54 2A 58 42 4F 58 2A 4D 45 44 49 41", "offset": 65536}] }
+      ],
+      "engines": [
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
+        { "id": "xad", "capabilities": ["listContents", "extractFiles"] }
       ]
     },
     {
@@ -189,6 +257,20 @@
       ]
     },
     {
+      "id": "lrzip",
+      "name": "Lrzip File",
+      "kind": "compression",
+      "uti": ["public.lrzip-archive"],
+      "extensions": ["lrz"],
+      "mime": ["application/x-lrzip"],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "4C 52 5A 49", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "lrzip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "lz4",
       "name": "LZ4 File",
       "kind": "compression",
@@ -199,7 +281,22 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "04 22 4D 18", "offset": 0}] }
       ],
       "engines": [
-        { "id": "swc", "capabilities": ["listContents", "extractFiles"], "default": true }
+        { "id": "lz4", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
+        { "id": "swc", "capabilities": ["listContents", "extractFiles"] }
+      ]
+    },
+    {
+      "id": "lzip",
+      "name": "Lzip File",
+      "kind": "compression",
+      "uti": ["public.lzip-archive"],
+      "extensions": ["lz"],
+      "mime": ["application/x-lzip"],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "4C 5A 49 50 01", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "lzlib", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
       ]
     },
     {
@@ -361,6 +458,20 @@
       ]
     },
     {
+      "id": "snappy",
+      "name": "Snappy File",
+      "kind": "compression",
+      "uti": ["com.google.snappy-archive"],
+      "extensions": ["sz"],
+      "mime": [],
+      "rules": [
+        { "policy": "any", "tests": [{"type": "signature", "bytes": "FF 06 00 00 73 4E 61 50 70 59", "offset": 0}] }
+      ],
+      "engines": [
+        { "id": "snappy", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+      ]
+    },
+    {
       "id": "squashfs",
       "name": "SquashFS Disk Image",
       "kind": "image",
@@ -386,9 +497,10 @@
           ] }
       ],
       "engines": [
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] },
         { "id": "xad", "capabilities": ["listContents", "extractFiles"] },
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
-        { "id": "swc", "capabilities": ["listContents", "extractFiles"] }
+        { "id": "swc", "capabilities": ["listContents", "extractFiles"] },
+        { "id": "libarchive", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
       ]
     },
     {
@@ -458,7 +570,7 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "4D 53 57 49 4D 00 00 00", "offset": 0}] }
       ],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "edit", "test"], "default": true }
       ]
     },
     {
@@ -554,11 +666,19 @@
         { "policy": "any", "tests": [{"type": "signature", "bytes": "28 B5 2F FD", "offset": 0}] }
       ],
       "engines": [
-        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"], "default": true }
+        { "id": "zstd", "capabilities": ["listContents", "extractFiles", "test"], "default": true },
+        { "id": "7zip", "capabilities": ["listContents", "extractFiles", "test"] }
       ]
     }
   ],
   "compounds": [
+    {
+      "id": "tar.br",
+      "name": "Brotli Tar Archive",
+      "uti": ["com.google.brotli-tar-archive"],
+      "extensions": ["tbr", "tar.br"],
+      "components": ["tar","brotli"]
+    },
     {
       "id": "tar.bz2",
       "name": "Bzip2 Tar Archive",
@@ -574,6 +694,20 @@
       "components": ["tar","gzip"]
     },
     {
+      "id": "tar.lrz",
+      "name": "Lrzip Tar Archive",
+      "uti": ["public.lrzip-tar-archive"],
+      "extensions": ["tlrz", "tar.lrz"],
+      "components": ["tar","lrzip"]
+    },
+    {
+      "id": "tar.lz",
+      "name": "Lzip Tar Archive",
+      "uti": ["public.lzip-tar-archive"],
+      "extensions": ["tlz", "tar.lz"],
+      "components": ["tar","lzip"]
+    },
+    {
       "id": "tar.lz4",
       "name": "LZ4 Tar Archive",
       "uti": ["public.lz4-tar-archive"],
@@ -586,6 +720,13 @@
       "uti": ["org.tukaani.tar-lzma-archive"],
       "extensions": ["tlzma", "tar.lzma"],
       "components": ["tar","lzma"]
+    },
+    {
+      "id": "tar.sz",
+      "name": "Snappy Tar Archive",
+      "uti": ["com.google.snappy-tar-archive"],
+      "extensions": ["tsz", "tsnz", "tar.sz"],
+      "components": ["tar","snappy"]
     },
     {
       "id": "tar.xz",

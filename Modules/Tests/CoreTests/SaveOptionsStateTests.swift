@@ -51,6 +51,23 @@ extension AllCoreTests {
             #expect(options.canSave)
         }
 
+        /// #228. The save panel opens with this name, and takes none after it
+        /// shows: the name's format ending goes as a whole, where swapping the
+        /// last extension made `x.tar.zip` and `x.gz`.
+        @Test(arguments: [
+            ("fixture.zip", CompressionOptions.Format.tarGz, "fixture.tar.gz"),
+            ("fixture.tar.gz", .zip, "fixture.zip"),
+            ("fixture.tar.gz", .tarXz, "fixture.tar.xz"),
+            ("fixture.tar", .tarZst, "fixture.tar.zst"),
+            ("Fixture.TAR.GZ", .sevenZ, "Fixture.7z"),
+            ("A vs. B.zip", .tarLrz, "A vs. B.tar.lrz"),
+            ("A vs. B", .iso, "A vs. B.iso"),
+            ("New Archive", .wim, "New Archive.wim"),
+        ])
+        func theNameTakesTheWholeEndingOfItsFormat(name: String, format: CompressionOptions.Format, expected: String) {
+            #expect(format.fileName(from: name) == expected)
+        }
+
         @Test func eachFormatKeepsItsOwnSettings() {
             let options = ArchiveSaveOptions(defaults: isolatedDefaults())
             options.method = .lzma
@@ -128,7 +145,7 @@ extension AllCoreTests {
 
         /// The writer holds the same line on its own: at level 0 a dictionary or
         /// word size is dropped, not passed on for 7-Zip to refuse.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func theWriterStoresWhateverCodecSettingsCome(_ format: CompressionOptions.Format) throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -295,6 +312,9 @@ extension AllCoreTests {
             #expect(options.passwordNote == .builtInToolsCannotOpen)
             options.passwordConfirmation = "secreT"
             #expect(options.passwordNote == .problem(.mismatch), "the problem comes first")
+            options.passwordConfirmation = "secret"
+            options.format = .tarGz
+            #expect(options.passwordNote == nil, "a tar.gz takes no password, whatever the hidden fields hold")
             options.password = ""
             options.passwordConfirmation = ""
             #expect(options.passwordNote == nil, "nothing is encrypted")
@@ -420,7 +440,7 @@ extension AllCoreTests {
                 written += 1
             }
 
-            for format in CompressionOptions.Format.allCases {
+            for format in CompressionOptions.Format.zipAnd7z {
                 options.format = format
                 for method in [nil] + options.methods {
                     options.method = method
@@ -530,7 +550,7 @@ extension AllCoreTests {
             return folder
         }
 
-        @MainActor @Test(arguments: CompressionOptions.Format.allCases)
+        @MainActor @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func newArchivesLeaveDSStoreOutOnlyWhenAsked(_ format: CompressionOptions.Format) async throws {
             for exclude in [false, true] {
                 let dir = try makeTempDir()
@@ -566,7 +586,7 @@ extension AllCoreTests {
 
         /// An edit adds nothing Finder-made, and takes nothing the archive already
         /// holds: removing entries is a job for the user, not for a save option.
-        @MainActor @Test(arguments: CompressionOptions.Format.allCases)
+        @MainActor @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func excludingKeepsWhatTheArchiveAlreadyHolds(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -626,7 +646,7 @@ extension AllCoreTests {
         /// The rest of the list behind the switch's info button (#236): with the
         /// switch on, a new archive holds the files and folders and nothing
         /// Mac-specific about them; off, all of it goes in.
-        @MainActor @Test(arguments: CompressionOptions.Format.allCases)
+        @MainActor @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func newArchivesLeaveMacDataOutOnlyWhenAsked(_ format: CompressionOptions.Format) async throws {
             for exclude in [false, true] {
                 let dir = try makeTempDir()
@@ -685,7 +705,7 @@ extension AllCoreTests {
         /// A Save As writes the archive's own entries again, their sidecars too:
         /// leaving Mac-specific data out is about what the save adds, as it is
         /// for `.DS_Store`.
-        @MainActor @Test(arguments: CompressionOptions.Format.allCases)
+        @MainActor @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func aSaveAsKeepsTheMacDataOfWhatTheArchiveHolds(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -727,7 +747,7 @@ extension AllCoreTests {
                 state.defaults = isolatedDefaults()
                 state.defaults.set(on, forKey: Keys.excludeMacData)
                 let target = dir.appendingPathComponent("Photos.zip")
-                #expect(await state.compress([folder], to: target))
+                #expect(await state.compress([folder], to: target) != nil)
 
                 let paths = try systemEntries(target)
                 #expect(paths.contains("Photos/a.jpg"))
@@ -1096,7 +1116,7 @@ extension AllCoreTests {
             return state
         }
 
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func aSplitSaveReopensItsFirstVolume(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1111,7 +1131,7 @@ extension AllCoreTests {
         /// Opening an archive inside the archive renames the window after the
         /// inner one; the window still holds, and saves, the outer one — which
         /// is no split set for all the names differ.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func anArchiveSavesWhileANestedOneIsOpen(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1224,7 +1244,7 @@ extension AllCoreTests {
 
         /// Every entry is written again with the chosen method — onto another file,
         /// and onto the archive's own, where the panel suggests saving.
-        @Test(arguments: CompressionOptions.Format.allCases, [false, true])
+        @Test(arguments: CompressionOptions.Format.zipAnd7z, [false, true])
         func saveAsCarriesTheChosenMethod(_ format: CompressionOptions.Format, ontoItsOwnFile: Bool) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }

@@ -296,7 +296,9 @@ typedef struct {
 ///                     false to abort — the write stops and returns non-zero.
 /// @param progress_context  Passed back to `progress`.
 /// @param error_out    On failure, receives a malloc'd UTF-8 error string (caller must free).
-/// @return 0 on success, non-zero on failure.
+/// @return 0 on success, 2 when `progress` aborted it, 3 when 7-Zip can't
+///         update this archive, only write its entries anew (E_NOTIMPL: a wim
+///         compressed with LZMS), any other non-zero on failure.
 int sz_update_archive(
     const char *source_path,
     const char *source_password,

@@ -62,7 +62,7 @@
   <a href="assets/readme/demo-light.gif#gh-light-mode-only"><img src="assets/readme/demo-light.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a><a href="assets/readme/demo-dark.gif#gh-dark-mode-only"><img src="assets/readme/demo-dark.gif" alt="MacPacker demo: opening an archive, browsing a zip inside it and previewing a file"></a>
 </p>
 
-MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP and 7z archives, optionally with a password and split into volumes. Open source, because essential tools should be free. A native Mac app that uses [7-Zip](https://www.7-zip.org) (LGPL) underneath.
+MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP, 7z, tar, tarballs, WIM and ISO archives (ZIP and 7z optionally with a password and split into volumes), and creates DMG images. Open source, because essential tools should be free. A native Mac app that uses [7-Zip](https://www.7-zip.org) (LGPL) underneath.
 
 ## Features
 
@@ -72,8 +72,8 @@ MacPacker is a free and open source archive manager for macOS. It opens 40+ arch
 - **Selective extraction** — Drag out exactly the files you need. No more 2 GB extractions for one config file.
 - **Favorite folders** — Keep the folders you extract to most in a sidebar, and drop files onto one to extract them there.
 - **Smart extraction** — Several top-level items land in a folder named after the archive; a single folder never ends up nested inside another. Optionally, opening an archive extracts it right away.
-- **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like.
-- **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, nested ones included, then save in place.
+- **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like. The Quick Compress window and Save As also write tar, tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lz4, tar.sz, tar.lrz, WIM, DMG and ISO. Finder also compresses to tar.gz.
+- **Edit & save** — Add, replace, and delete files in ZIP, 7z, tar, tarball, WIM and ISO archives, nested ones included, then save in place.
 - **Test archives** — Check an archive for damage without extracting it.
 - **Checksums** — See a file's CRC-32, MD5, SHA-1, SHA-256 and SHA-512 from Finder, and check a download against the checksum you copied.
 - **Split archives** — Open multi-volume ZIP and 7z archives, and split new ones into volumes.
@@ -88,14 +88,14 @@ MacPacker is a free and open source archive manager for macOS. It opens 40+ arch
 
 ## Supported Formats
 
-MacPacker reads and extracts 40+ formats across archives, disk images, and compression containers. ZIP and 7z archives can also be created, edited, and split into volumes.
+MacPacker reads and extracts 40+ formats across archives, disk images, and compression containers. ZIP and 7z archives can also be created, edited, and split into volumes; tar, tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lz4, tar.sz, tar.lrz, WIM and ISO created and edited; DMG created.
 
 | Category | Formats |
 | --- | --- |
 | **Archives** | 7z · aar · apk · ar · arj · cab · cbr · cbz · chm · cpio · deb · exe · jar · lha · lzh · lzx · msi · pkg · rar · rpm · sea · sit · tar · xar · zip · zipx |
 | **Disk images** | dmg · fat · iso · ntfs · qcow2 · squashfs · vdi · vhd · vhdx · vmdk · wim |
-| **Compression** | bz2 · gz · lz4 · lzma · xz · z · zst |
-| **Tarballs** | tar.gz (tgz) · tar.bz2 (tbz2) · tar.lzma (tlzma) · tar.xz (txz) · tar.lz4 · tar.z (taz) · tar.zst (tzst) |
+| **Compression** | br · bz2 · gz · lrz · lz · lz4 · lzma · sz · xz · z · zst |
+| **Tarballs** | tar.gz (tgz) · tar.bz2 (tbz2) · tar.br (tbr) · tar.lrz (tlrz) · tar.lz (tlz) · tar.lzma (tlzma) · tar.xz (txz) · tar.lz4 (tlz4) · tar.sz (tsz) · tar.z (taz) · tar.zst (tzst) |
 | **Split archives** | zip.001 · z01 · 7z.001 |
 
 See the [full format reference and per-format guides](https://macpacker.app/en/docs) on the website. Missing a format? See what is [planned](#roadmap), or [request it](https://github.com/sarensw/MacPacker/issues/new?template=feature_request.md).
@@ -199,7 +199,8 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 - [x] Checksums for files ([#233](https://github.com/sarensw/MacPacker/issues/233))
 - [ ] Choose what happens when an extracted file already exists ([#140](https://github.com/sarensw/MacPacker/issues/140))
 - [ ] Open more formats: DAR, ESD, Mach-O ([#276](https://github.com/sarensw/MacPacker/issues/276), [#379](https://github.com/sarensw/MacPacker/issues/379), [#369](https://github.com/sarensw/MacPacker/issues/369))
-- [ ] Create more formats: tar.gz, tar, xz, zstd, bzip2 ([#227](https://github.com/sarensw/MacPacker/issues/227), [#228](https://github.com/sarensw/MacPacker/issues/228))
+- [x] Create more formats: tar, tar.gz, tar.bz2, tar.xz, tar.lz, tar.zst, tar.br, tar.lz4, tar.sz, tar.lrz, WIM, DMG, ISO ([#228](https://github.com/sarensw/MacPacker/issues/228))
+- [x] Compress to tar.gz from Finder ([#227](https://github.com/sarensw/MacPacker/issues/227))
 - [ ] Convert an archive to another format ([#229](https://github.com/sarensw/MacPacker/issues/229))
 - [ ] Command line and automation ([#193](https://github.com/sarensw/MacPacker/issues/193))
 
@@ -207,7 +208,7 @@ The whole backlog is in the [issues](https://github.com/sarensw/MacPacker/issues
 
 ## Acknowledgements
 
-MacPacker uses [7-Zip](https://www.7-zip.org) (LGPL, with the unRAR restriction for RAR code) by Igor Pavlov to open, test, and write archives. [XADMaster](https://github.com/MacPaw/XADMaster) (LGPL) opens StuffIt and ZIPX, [SWCompression](https://github.com/tsolomko/SWCompression) (MIT) opens LZ4, and [Sparkle](https://sparkle-project.org) (MIT) updates the direct download.
+MacPacker uses [7-Zip](https://www.7-zip.org) (LGPL, with the unRAR restriction for RAR code) by Igor Pavlov to open, test, and write archives. [XADMaster](https://github.com/MacPaw/XADMaster) (LGPL) opens StuffIt and ZIPX, [LZ4](https://github.com/lz4/lz4) (BSD) opens and writes LZ4, [SWCompression](https://github.com/tsolomko/SWCompression) (MIT) opens it too, [libarchive](https://www.libarchive.org) (BSD) opens, writes and edits tar and ISO, [zlib](https://zlib.net) (zlib License) writes gzip, [Zstandard](https://github.com/facebook/zstd) (BSD) opens and writes zstd, [Brotli](https://github.com/google/brotli) (MIT) opens and writes brotli, [Snappy](https://github.com/google/snappy) (BSD) opens and writes snappy, [lzlib](https://www.nongnu.org/lzip/lzlib.html) (BSD) opens and writes lzip, [lrzip](https://github.com/ckolivas/lrzip) (GPL), run as programs of their own with LZ4, opens and writes lrzip: 0.7.3 opens it, and 0.660 writes the files older lrzip versions read, macOS's hdiutil makes DMG images, and [Sparkle](https://sparkle-project.org) (MIT) updates the direct download.
 
 The app lists every component with its license in Settings ▸ About ▸ Acknowledgements.
 

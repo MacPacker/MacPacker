@@ -247,7 +247,7 @@ public class SevenZipArchive {
 
     /// Where an extraction writes `path`, below its destination: the bridge drops
     /// every empty, "." and ".." part, so that nothing lands outside of it.
-    static func extractedPath(of path: String) -> String {
+    public static func extractedPath(of path: String) -> String {
         path.split(separator: "/").filter { $0 != "." && $0 != ".." }.joined(separator: "/")
     }
 

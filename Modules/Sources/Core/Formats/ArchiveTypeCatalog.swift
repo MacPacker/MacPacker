@@ -109,12 +109,15 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
 
     // MARK: - What the writer writes
 
-    // The writer names a format as files of it are called — `zip`, `7z` — so the
-    // catalog's format for one is the one that lists that name as an extension.
+    // The writer names a format as files of it are called — `zip`, `7z`,
+    // `tar.gz` — so the catalog's format for one is the one that lists that name
+    // as an extension, and for a tarball the compound that does.
 
-    /// The catalog's format for an archive written as `format`.
+    /// The catalog's format for an archive written as `format`: for a tarball,
+    /// the tar inside, as a window shows one.
     public func type(writtenAs format: CompressionOptions.Format) -> ArchiveTypeDto? {
         getType(where: { $0.extensions.contains(format.rawValue) })
+            ?? compound(listing: format.rawValue).flatMap { $0.components.first.flatMap(getType(for:)) }
     }
 
     /// The format a file with the extension `ext` is written in: the writer's
@@ -125,8 +128,38 @@ public final class ArchiveTypeCatalog: ArchiveTypeCatalogProtocol, Sendable {
         return writtenFormat(of: type)
     }
 
-    /// The format the writer writes `type` in; `nil` when it writes none.
+    /// The format the writer writes `type` in; `nil` when it writes none, as
+    /// for a variant: written as the format it varies, it would lose what
+    /// makes it the variant, a bootable iso its boot record.
     public func writtenFormat(of type: ArchiveTypeDto) -> CompressionOptions.Format? {
-        CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
+        guard type.variantOf == nil else { return nil }
+        return CompressionOptions.Format.allCases.first { type.extensions.contains($0.rawValue) }
+    }
+
+    /// The format a file called `name` is written in: the writer's for the
+    /// catalog's format of its extension — a `jar` is a zip, a `tgz` a tar.gz.
+    /// `nil` when the catalog has no format for it, or the writer none for that
+    /// format.
+    public func writtenFormat(forName name: String) -> CompressionOptions.Format? {
+        let lowered = name.lowercased()
+        let formats = CompressionOptions.Format.allCases
+        if let compound = allCompositions().first(where: { $0.extensions.contains { lowered.hasSuffix("." + $0) } }) {
+            return formats.first { compound.extensions.contains($0.rawValue) }
+        }
+        let ext = (lowered as NSString).pathExtension
+        guard let type = getType(where: { $0.extensions.contains(ext) }) else { return nil }
+        return formats.first { type.extensions.contains($0.rawValue) }
+    }
+
+    /// The format an archive of `type` is written in when it is saved as it
+    /// is — inside `composition`, a tarball. `nil` for one nothing writes.
+    public func writtenFormat(of type: ArchiveTypeDto, in composition: CompositionTypeDto?) -> CompressionOptions.Format? {
+        let formats = CompressionOptions.Format.allCases
+        if let composition { return formats.first { composition.extensions.contains($0.rawValue) } }
+        return formats.first { type.extensions.contains($0.rawValue) }
+    }
+
+    private func compound(listing ext: String) -> CompositionTypeDto? {
+        allCompositions().first { $0.extensions.contains(ext) }
     }
 }

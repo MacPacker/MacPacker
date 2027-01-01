@@ -87,6 +87,10 @@ enum EditableArchive: String, CaseIterable, Sendable, CustomTestStringConvertibl
 extension CompressionOptions.Format {
     /// The format's id in the catalog, which the engine settings are kept under.
     var typeId: String { ArchiveTypeCatalog().type(writtenAs: self)!.id }
+
+    /// The two formats with passwords, methods and edits in place: what the
+    /// suites written for them cover. The others have `WriteFormatTests`.
+    static let zipAnd7z: [Self] = [.sevenZ, .zip]
 }
 
 /// Packs `members` of the folder `source` into `archive`, with the format's own
@@ -244,7 +248,7 @@ extension AllCoreTests {
     @Suite(.enabled(if: testArchivesAvailable))
     struct ZipWriteTests {
 
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createNewArchiveWithFilesAndFolder(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -413,7 +417,7 @@ extension AllCoreTests {
             return payload
         }
 
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func reportsProgressWhileWriting(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -579,7 +583,7 @@ extension AllCoreTests {
             state.entries.values.first { $0.virtualPath == path }
         }
 
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createNewArchiveViaState(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -621,7 +625,7 @@ extension AllCoreTests {
         /// given, and which names are which format's is the catalog's to say:
         /// every extension it lists for a format the writer writes — `jar`, `apk`
         /// and `cbz` for zip — comes out in that format.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func aSaveWithoutOptionsWritesTheFormatTheCatalogHasItsNameUnder(
             _ format: CompressionOptions.Format
         ) async throws {
@@ -791,7 +795,7 @@ extension AllCoreTests {
             #expect(state.hasPendingChanges)
         }
 
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func mutationsRefusedWhileSaving(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1064,7 +1068,7 @@ extension AllCoreTests {
         /// made through its listing handed those numbers to 7-Zip's writer:
         /// deleting `helper` removed the sidecar of `icon.png`. An archive XAD
         /// opened is read-only.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func anArchiveXADOpenedCannotBeChanged(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1142,7 +1146,7 @@ extension AllCoreTests {
         /// outer archive's own entries stay: once, deleting `x.txt` inside
         /// deleted the outer `a.txt`, since both were entry 0. Whichever of the
         /// two is a zip and whichever a 7z.
-        @Test(arguments: CompressionOptions.Format.allCases, CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z, CompressionOptions.Format.zipAnd7z)
         func anArchiveOpenedInsideIsChangedAndWrittenBack(
             outer outerFormat: CompressionOptions.Format, inner innerFormat: CompressionOptions.Format
         ) async throws {
@@ -1481,7 +1485,7 @@ extension AllCoreTests {
         /// The open one stays on the engine that read it and numbered its entries:
         /// 7-Zip extracts by number, and would have taken XAD's number for `helper`
         /// for the sidecar of `icon.png`.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func anOpenArchiveKeepsTheEngineThatReadIt(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1531,7 +1535,7 @@ extension AllCoreTests {
         // which is the behaviour under test rather than a way to test it. What
         // the system tool is asked instead is whether the entries are in the
         // archive at all, which our reader hides by design.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createdArchiveKeepsExtendedAttributes(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1588,7 +1592,7 @@ extension AllCoreTests {
         // Driven through ArchiveState rather than the writer directly: adding a
         // folder is what a user does, and the folder's own URL reaching the entry
         // is the part that was missing.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createdArchiveKeepsACustomFolderIcon(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1656,7 +1660,7 @@ extension AllCoreTests {
         // AppleDouble has for it. macOS mirrors that bit onto UF_HIDDEN when the
         // attribute is written, so the flag itself comes back too — asserted here,
         // because it is that mirroring the fix relies on.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createdArchiveKeepsAFileHidden(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1696,7 +1700,7 @@ extension AllCoreTests {
         // at. Inside a framework or an .app the version symlinks are what hold the
         // bundle together, and extraction has restored links since #121 — so this
         // was the one direction that still flattened them.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createdArchiveStoresSymlinksAsLinks(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -1866,7 +1870,7 @@ extension AllCoreTests {
         // A folder is the subject rather than a file because it isolates the
         // metadata path: a directory entry stores no contents, so nothing else in
         // the write can fail first and pass the test for the wrong reason.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createdArchiveReportsMetadataItCouldNotRead(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             let folder = dir.appendingPathComponent("Unreadable")
@@ -1894,7 +1898,7 @@ extension AllCoreTests {
         // an empty FinderInfo whether or not there was anything to say, so a naive
         // implementation roughly doubles the entry count of every archive anyone
         // ever makes, to store nothing.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func createdArchiveAddsNoSidecarForOrdinaryFiles(_ format: CompressionOptions.Format) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -2192,7 +2196,7 @@ extension AllCoreTests {
             }
         }
 
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func saveAsAppliesPendingChanges(_ format: CompressionOptions.Format) throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -2274,7 +2278,7 @@ extension AllCoreTests {
         }
 
         // Save (in place) is an update on purpose: what it doesn't touch it copies as is.
-        @Test(arguments: CompressionOptions.Format.allCases)
+        @Test(arguments: CompressionOptions.Format.zipAnd7z)
         func saveInPlaceLeavesUntouchedEntriesAsTheyWere(_ format: CompressionOptions.Format) throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -2467,7 +2471,7 @@ struct WriteCase: Sendable, CustomTestStringConvertible {
     /// Each format, Automatic plus each method it offers, each of 7-Zip's levels —
     /// built from the same list the panel reads, so a method added there is under
     /// test without anyone writing a case for it.
-    static let all: [WriteCase] = CompressionOptions.Format.allCases.flatMap { format in
+    static let all: [WriteCase] = CompressionOptions.Format.zipAnd7z.flatMap { format in
         ([nil] + CompressionOptions.methods(for: format)).flatMap { method in
             [UInt32(0), 1, 3, 5, 7, 9].map { WriteCase(format: format, method: method, level: $0) }
         }

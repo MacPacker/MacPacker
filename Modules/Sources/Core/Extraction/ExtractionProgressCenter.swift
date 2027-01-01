@@ -132,7 +132,7 @@ public struct ExtractionJob: Identifiable, Equatable, Sendable {
         guard state == .running, let total = effectiveTotalBytes, total > 0 else { return nil }
         let speed = currentBytesPerSecond > 0 ? currentBytesPerSecond : averageBytesPerSecond
         guard speed > 0 else { return nil }
-        return max(0, Double(total - completedBytes)) / speed
+        return max(0, Double(total) - Double(completedBytes)) / speed
     }
 
     mutating func recordSpeed(completedBytes bytes: Int64, at date: Date) {
@@ -170,7 +170,7 @@ public struct ExtractionJob: Identifiable, Equatable, Sendable {
         // current raw speed
         while speedSamples.count - 1 < Self.maxSpeedSamples {
             let nextSlot = Int64(speedSamples.count)
-            let boundary = total * nextSlot / Int64(Self.maxSpeedSamples)
+            let boundary = total.scaled(nextSlot, of: Int64(Self.maxSpeedSamples))
             guard clamped >= boundary else { break }
             speedSamples.append(ExtractionSpeedSample(
                 elapsed: elapsed, completedBytes: boundary, bytesPerSecond: speed
@@ -319,7 +319,7 @@ public final class ExtractionProgressCenter: ObservableObject {
             while jobs[index].speedSamples.count - 1 < ExtractionJob.maxSpeedSamples,
                   !jobs[index].speedSamples.isEmpty {
                 let nextSlot = Int64(jobs[index].speedSamples.count)
-                let boundary = total * nextSlot / Int64(ExtractionJob.maxSpeedSamples)
+                let boundary = total.scaled(nextSlot, of: Int64(ExtractionJob.maxSpeedSamples))
                 jobs[index].speedSamples.append(ExtractionSpeedSample(
                     elapsed: elapsed, completedBytes: boundary, bytesPerSecond: lastSpeed
                 ))

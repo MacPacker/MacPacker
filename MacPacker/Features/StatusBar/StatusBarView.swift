@@ -97,11 +97,9 @@ struct StatusBarView: View {
                         Text(verbatim: text(for: dropHint))
                         Spacer()
                     } else if archiveState.isBusy {
-                        // a save can't be stopped halfway (#251 G6)
-                        if !archiveState.isSaving {
-                            CancelEngineActionButtonView() {
-                                archiveState.cancelCurrentOperation()
-                            }
+                        // a save too: stopped, it leaves the archive as it was
+                        CancelEngineActionButtonView() {
+                            archiveState.cancelCurrentOperation()
                         }
                         
                         ProgressView()
@@ -134,7 +132,7 @@ struct StatusBarView: View {
                         } else {
                             Text(.commonSelectedCount(archiveState.selectedItems.count))
                             Text(verbatim: " • ")
-                            Text(verbatim: "\(EntryText.size(archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
+                            Text(verbatim: "\(EntryText.size(archiveState.selectedSize))")
                         }
                     }
                 }

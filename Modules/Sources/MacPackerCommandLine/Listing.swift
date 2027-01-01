@@ -55,7 +55,7 @@ enum Listing {
         if let engine = state.activeEngine { info["engine"] = engine.rawValue }
         info["files"] = files.count
         info["folders"] = entries.count - files.count
-        let size = state.uncompressedSize ?? Int64(files.reduce(0) { $0 + max(0, $1.item.uncompressedSize) })
+        let size = state.uncompressedSize ?? files.sizeSum { Int64($0.item.uncompressedSize) }
         info["size"] = size
         let packed = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         info["packedSize"] = packed
@@ -106,8 +106,8 @@ enum Listing {
             let size = item.isFolder || item.uncompressedSize < 0 ? "" : "\(item.uncompressedSize)"
             let comp = item.isFolder || item.compressedSize < 0 ? "" : "\(item.compressedSize)"
             if !item.isFolder {
-                total += Int64(max(0, item.uncompressedSize))
-                packed += Int64(max(0, item.compressedSize))
+                total = total.addingClamped(Int64(max(0, item.uncompressedSize)))
+                packed = packed.addingClamped(Int64(max(0, item.compressedSize)))
             }
             Console.info("\(date) \(kind(item).padding(toLength: 7, withPad: " ", startingAt: 0)) \(pad(size, 12)) \(pad(comp, 12))  \(row.path)\(item.isFolder ? "/" : "")")
         }

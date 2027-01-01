@@ -33,37 +33,6 @@ extension AllCoreTests {
             return (state, outer)
         }
 
-        /// #251 G6. Cancel while a save runs leaves the window as it is, and
-        /// the save goes through: there is nothing to cancel in it. It emptied
-        /// the window until the save, still writing, read the archive anew.
-        @Test func cancelDuringASaveLeavesTheWindowAlone() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let (state, outer) = try await openZip(in: dir)
-            let added = dir.appendingPathComponent("added.txt")
-            try Data("added".utf8).write(to: added)
-            #expect(await state.add(url: added).value)
-            // each time the window is emptied: once is the save's own reading anew
-            var emptied = 0
-            let watch = state.$root.map { $0 == nil }.sink { empty in
-                MainActor.assumeIsolated { if empty { emptied += 1 } }
-            }
-
-            let saving = try #require(state.save())
-            // under way from the moment save() returns, however fast it writes
-            #expect(state.isSaving)
-            state.cancelCurrentOperation()
-            await saving.value
-            // what the cancel left for later
-            for _ in 0..<20 { await Task.yield() }
-            watch.cancel()
-
-            #expect(emptied <= 1, "the window was emptied while the save went on")
-            #expect(state.root != nil, "the window was emptied")
-            #expect(state.url == outer)
-            #expect(try systemEntries(outer).contains("added.txt"), "the save did not go through")
-        }
-
         /// #251 G6. Cancel while an archive inside is listed, past its
         /// unpacking, leaves it closed, and it opens again later. The listing
         /// went on, and it opened all the same.

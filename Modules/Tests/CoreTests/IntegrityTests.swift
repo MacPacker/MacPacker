@@ -58,6 +58,106 @@ extension AllCoreTests {
             #expect(job.testResult == ArchiveTestResult(damagedEntries: []))
         }
 
+        /// Each format #228 added a library for tests whole on the engine that
+        /// opens it — libarchive a tar, a compressed file's own library the
+        /// stream around a tarball — as the exported logs name it. An iso is
+        /// tested by 7-Zip, which finds an image cut short that libarchive reads
+        /// as whole.
+        @Test(arguments: [
+            ("defaultArchives/defaultArchive.tar", "libarchive"),
+            ("defaultArchives/defaultArchive.iso", "7zip"),
+            ("defaultArchives/defaultArchive.tar.zst", "zstd"),
+            ("defaultArchives/defaultArchive.tzst", "zstd"),
+            ("compressed/hello world.txt.zst", "zstd"),
+            ("defaultArchives/defaultArchive.tar.br", "brotli"),
+            ("defaultArchives/defaultArchive.tbr", "brotli"),
+            ("defaultArchives/defaultArchive.tar.lz", "lzlib"),
+            ("defaultArchives/defaultArchive.tlz", "lzlib"),
+            ("defaultArchives/defaultArchive.tar.lz4", "lz4"),
+            ("defaultArchives/defaultArchive.tlz4", "lz4"),
+            ("defaultArchives/defaultArchive.tar.lrz", "lrzip"),
+            ("defaultArchives/defaultArchive.tlrz", "lrzip"),
+            ("compressed/hello world.txt.lrz", "lrzip"),
+            ("defaultArchives/defaultArchive.wim", "7zip"),
+        ])
+        func aNewFormatTestsWholeOnTheEngineThatOpensIt(_ path: String, engine: String) async throws {
+            _ = builtLrzip
+            let since = Date()
+            let file = fixture(path)
+            let job = try await test(file, engines: catalogEngines())
+
+            #expect(job.state == .done)
+            #expect(job.testResult == ArchiveTestResult(damagedEntries: []))
+            let logs = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).ndjson")
+            defer { try? FileManager.default.removeItem(at: logs) }
+            try tb.exportRecentLogs(since: since, to: logs)
+            let messages = try String(contentsOf: logs, encoding: .utf8).split(separator: "\n")
+                .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+                .compactMap { $0["message"] as? String }
+                .filter { $0.hasPrefix("Testing archive") && $0.contains(file.lastPathComponent) }
+            #expect(messages.contains { $0.contains("\"engine\":\"\(engine)\"") }, "\(messages)")
+        }
+
+        /// A dmg MacPacker writes tests whole.
+        @Test func aDmgMacPackerWroteTestsWhole() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let file = dir.appendingPathComponent("a.txt")
+            try "a\n".write(to: file, atomically: true, encoding: .utf8)
+            let dmg = dir.appendingPathComponent("written.dmg")
+            let writer = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: catalogEngines())
+            writer.defaults = isolatedDefaults()
+            #expect(await writer.compress([file], to: dmg) != nil, "\(writer.saveError ?? "")")
+
+            let job = try await test(dmg, engines: catalogEngines())
+            #expect(job.state == .done)
+            #expect(job.testResult == ArchiveTestResult(damagedEntries: []))
+        }
+
+        /// A copy of a fixture cut short or with a byte changed tests as damaged,
+        /// and says how where it can tell: libarchive a tar, Zstandard, Brotli and
+        /// lzlib their streams. An iso is cut through its files: cut in half, it
+        /// loses only the padding after them, which 7-Zip's command line flags
+        /// from the size the image declares, and MacPacker's 7-Zip engine not.
+        @Test(arguments: [
+            ("defaultArchives/defaultArchive.tar", "cut", ArchiveDamage?.some(.endsEarly)),
+            ("defaultArchives/defaultArchive.tar", "header", .other),
+            ("defaultArchives/defaultArchive.iso", "files", nil),
+            ("defaultArchives/defaultArchive.tar.zst", "cut", .endsEarly),
+            ("defaultArchives/defaultArchive.tar.zst", "checksum", .checksum),
+            ("compressed/hello world.txt.zst", "checksum", .checksum),
+            ("defaultArchives/defaultArchive.tar.br", "cut", .endsEarly),
+            ("defaultArchives/defaultArchive.tar.lz", "cut", .endsEarly),
+            ("defaultArchives/defaultArchive.tar.lz", "checksum", .checksum),
+            ("defaultArchives/defaultArchive.tar.lrz", "cut", nil),
+        ] as [(String, String, ArchiveDamage?)])
+        func aDamagedCopyTestsDamagedOnTheEngineThatOpensIt(_ path: String, damage: String, as expected: ArchiveDamage?) async throws {
+            _ = builtLrzip
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let original = fixture(path)
+            var bytes = try Data(contentsOf: original)
+            switch damage {
+            case "cut": bytes.removeLast(bytes.count / 2)
+            // its files lie past the first 64 KiB and end before 120 KiB
+            case "files": bytes = bytes.prefix(100 << 10)
+            // the first header's checksum field
+            case "header": bytes[150] ^= 0x01
+            // zstd's and lzip's checksums come last but for lzip's sizes
+            default: bytes[bytes.count - (path.hasSuffix(".lz") ? 20 : 1)] ^= 0xFF
+            }
+            let copy = dir.appendingPathComponent(original.lastPathComponent)
+            try bytes.write(to: copy)
+
+            let job = try await test(copy, engines: catalogEngines())
+            guard case .failed = job.state else {
+                Issue.record("\(path), \(damage): ended \(job.state), not failed")
+                return
+            }
+            #expect(job.testResult?.isIntact == false, "\(String(describing: job.testResult))")
+            if let expected { #expect(job.testResult?.archiveDamage == expected, "\(String(describing: job.testResult))") }
+        }
+
         /// A Nextcloud download warns of a headers error, and holds nothing that
         /// is wrong: 7-Zip tests it OK, and a warning is not damage.
         @Test func aWarningIsNotDamage() async throws {
@@ -195,24 +295,55 @@ extension AllCoreTests {
             #expect(job.testResult == nil)
         }
 
-        /// A test runs on the engine the catalog says can test the format,
-        /// whichever engine was picked to open it: here XAD, which cannot test,
-        /// nor read a split set.
+        /// With the engines chosen in Settings, a test runs on the engine chosen
+        /// for the format or not at all, and says so: here XAD for zip, which
+        /// can't test, nor read a split set, and libarchive, left as the iso's
+        /// engine, which can't tell an image cut short from a whole one. Only an
+        /// engine MacPacker picked gives way to one that can test, as the iso
+        /// does on 7-Zip in `aNewFormatTestsWholeOnTheEngineThatOpensIt`.
         @Test(arguments: [
-            ("damaged/crc.zip", ["folder/README.md"]),
-            ("zip/split_pk.zip", []),
+            ("damaged/crc.zip", "zip", "xad", "ZIP Archive"),
+            ("zip/split_pk.zip", "zip", "xad", "ZIP Archive"),
+            ("defaultArchives/defaultArchive.iso", "iso", nil, "ISO Disk Image"),
         ])
-        func aTestRunsOnTheEngineThatCanTest(arg: (String, [String])) async throws {
+        func anEngineChosenInSettingsThatCantTestSaysSo(arg: (String, String, String?, String)) async throws {
             let catalog = ArchiveTypeCatalog()
             let store = ArchiveEngineConfigStore(catalog: catalog, defaults: isolatedDefaults())
             store.isAutomatic = false
-            store.setSelectedEngine(.xad, for: "zip")
+            if let engine = arg.2.flatMap(ArchiveEngineType.init(configId:)) {
+                store.setSelectedEngine(engine, for: arg.1)
+            }
 
             let job = try await test(
                 fixture(arg.0),
                 engines: ArchiveEngineSelector(catalog: catalog, configStore: store))
 
-            #expect(job.testResult == ArchiveTestResult(damagedEntries: arg.1))
+            #expect(job.state == .failed("The engine selected for \(arg.3) in Settings can't test it."))
+            #expect(job.testResult == nil)
+        }
+
+        /// An engine chosen in Settings that can test is the one that does,
+        /// though the format's own would too: 7-Zip for a tar, which libarchive
+        /// tests otherwise.
+        @Test func anEngineChosenInSettingsTests() async throws {
+            let catalog = ArchiveTypeCatalog()
+            let store = ArchiveEngineConfigStore(catalog: catalog, defaults: isolatedDefaults())
+            store.isAutomatic = false
+            store.setSelectedEngine(.`7zip`, for: "tar")
+            let since = Date()
+            let file = fixture("defaultArchives/defaultArchive.tar")
+
+            let job = try await test(file, engines: ArchiveEngineSelector(catalog: catalog, configStore: store))
+
+            #expect(job.testResult == ArchiveTestResult(damagedEntries: []))
+            let logs = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).ndjson")
+            defer { try? FileManager.default.removeItem(at: logs) }
+            try tb.exportRecentLogs(since: since, to: logs)
+            let tested = try String(contentsOf: logs, encoding: .utf8).split(separator: "\n")
+                .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+                .compactMap { $0["message"] as? String }
+                .filter { $0.hasPrefix("Testing archive") && $0.contains(file.lastPathComponent) }
+            #expect(tested.contains { $0.contains("\"engine\":\"7zip\"") }, "\(tested)")
         }
 
         /// The toolbar tests the archive the window opened, under that

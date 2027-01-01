@@ -87,7 +87,7 @@ extension AllCoreTests {
         func singleFolder() {
             #expect(FinderMenuSettings.visibleItems(files: 0, folders: 1, in: everythingOn()) == [
                 .addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows, .compressTo7z,
-                .compressToChosenFile, .compressFolderContents
+                .compressToTarGz, .compressToChosenFile, .compressFolderContents
             ])
         }
 
@@ -136,6 +136,7 @@ extension AllCoreTests {
         func formatAllowlist() {
             #expect(FinderMenuItem.isArchiveExtension("zip"))
             #expect(FinderMenuItem.isArchiveExtension("7z"))
+            #expect(FinderMenuItem.isArchiveExtension("tar.gz"))
             for unsafe in ["", "rar", "..", "../zip", "zip/../../evil", "7z/x"] {
                 #expect(!FinderMenuItem.isArchiveExtension(unsafe))
             }
@@ -154,7 +155,7 @@ extension AllCoreTests {
                 #expect(item.items(from: selection, isDirectory: isDirectory) == [archive, other])
             }
             for item in [FinderMenuItem.addToArchive, .compressToZip, .compressToDatedZip, .compressForWindows,
-                         .compressTo7z, .compressToChosenFile, .compressEachSeparately] {
+                         .compressTo7z, .compressToTarGz, .compressToChosenFile, .compressEachSeparately] {
                 #expect(item.items(from: selection, isDirectory: isDirectory) == selection)
             }
         }
@@ -165,6 +166,7 @@ extension AllCoreTests {
             #expect(FinderMenuItem.compressToDatedZip.archiveExtension == "zip")
             #expect(FinderMenuItem.compressForWindows.archiveExtension == "zip")
             #expect(FinderMenuItem.compressTo7z.archiveExtension == "7z")
+            #expect(FinderMenuItem.compressToTarGz.archiveExtension == "tar.gz")
             // Compress To… writes whatever format its panel picks
             for item in [FinderMenuItem.open, .extractHere, .extractToFolder, .extractToChosenFolder, .testArchive,
                          .addToArchive, .compressToChosenFile] {
@@ -207,6 +209,25 @@ extension AllCoreTests {
                 target: URL(fileURLWithPath: "/Users/me"))
             let url = try #require(request.url(scheme: "app.macpacker"))
             #expect(try AppUrl(url: url, scheme: "app.macpacker") == request)
+        }
+
+        /// #227: Compress to "<name>.tar.gz" is there for whoever wants it,
+        /// off until switched on, like Compress to 7z. It takes files and
+        /// folders, and asks the app for a tar.gz, which its url lets through.
+        @Test func compressToTarGzIsOptIn() throws {
+            let item = FinderMenuItem.compressToTarGz
+            #expect(!item.isEnabledByDefault)
+            #expect(item.applies(toFiles: 0, folders: 1))
+            #expect(item.applies(toFiles: 2, folders: 1))
+            #expect(item.action == .compress)
+
+            let request = AppUrl(
+                action: item.action,
+                files: [URL(fileURLWithPath: "/Users/me/project")],
+                target: URL(fileURLWithPath: "/Users/me"),
+                format: item.archiveExtension)
+            let url = try #require(request.url(scheme: "app.macpacker"))
+            #expect(try AppUrl(url: url, scheme: "app.macpacker").format == "tar.gz")
         }
     }
 }

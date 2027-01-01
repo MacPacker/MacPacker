@@ -23,8 +23,13 @@
                 <string>com.apple.xar-archive</string>
                 <string>com.facebook.tar-zst-archive</string>
                 <string>com.facebook.zst-archive</string>
+                <string>com.google.brotli-archive</string>
+                <string>com.google.brotli-tar-archive</string>
+                <string>com.google.snappy-archive</string>
+                <string>com.google.snappy-tar-archive</string>
 				<string>com.microsoft.cab</string>
                 <string>com.microsoft.lzx-archive</string>
+                <string>com.microsoft.wim-archive</string>
                 <string>com.pkware.zip-archive</string>
                 <string>com.rarlab.rar-archive</string>
                 <string>com.redhat.rpm-archive</string>
@@ -46,6 +51,8 @@
                 <string>public.iso-image</string>
                 <string>public.lz4-archive</string>
                 <string>public.lz4-tar-archive</string>
+                <string>public.lzip-archive</string>
+                <string>public.lzip-tar-archive</string>
                 <string>public.rpm-archive</string>
                 <string>public.tar-archive</string>
                 <string>public.xz-archive</string>

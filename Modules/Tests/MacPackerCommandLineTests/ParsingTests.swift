@@ -201,10 +201,17 @@ struct ValueTests {
         #expect(try format(nil, forWindows: true) == .zip)
         #expect(try format("7z", "b.dat") == .sevenZ)
         #expect(try format("zip", "b.zip", forWindows: true) == .zip)
+        // a tarball by its compound name, its short one, or the archive's (#228)
+        for name in ["tar.gz", "TGZ"] { #expect(try format(name) == .tarGz, "\(name)") }
+        #expect(try format("tar") == .tar)
+        #expect(try format(nil, "b.tar.gz") == .tarGz)
+        #expect(try format(nil, "b.TGZ") == .tarGz)
+        #expect(try format("tar.zst", "b.tar.zst") == .tarZst)
     }
 
     @Test(arguments: [
-        ("rar", nil, false), ("tar", nil, false),
+        ("rar", nil, false), ("lzh", nil, false), ("gz", nil, false),
+        ("tar.gz", "b.tar.xz", false), (nil, "b.gz", false),
         ("7z", "b.zip", false), ("zip", "b.7z", false),
         (nil, "b.dat", false), (nil, "b.rar", false),
         ("7z", nil, true), (nil, "b.7z", true),

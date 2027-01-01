@@ -33,9 +33,10 @@ public enum CompressDestination {
     /// First non-existing variant of `name` in `dir`: "x.zip", "x 2.zip", "x 3.zip", …
     /// Never overwrites — a repeated drop of the same selection makes a new file.
     /// So does any volume of a split archive: "x.zip.001", "x.zip.002", …
+    /// A tarball's number goes before its whole ending: "x 2.tar.gz".
     public static func unique(named name: String, in dir: URL) -> URL {
-        let stem = (name as NSString).deletingPathExtension
-        let ext = (name as NSString).pathExtension
+        let ext = CompressionOptions.Format(fileName: name)?.rawValue ?? (name as NSString).pathExtension
+        let stem = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
         var candidate = dir.appendingPathComponent(name)
         var counter = 2
         while taken(candidate) {

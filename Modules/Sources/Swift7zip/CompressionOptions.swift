@@ -4,12 +4,74 @@ import Foundation
 /// MacPacker's own, one set for every write.
 public struct CompressionOptions: Sendable {
 
-    /// Supported output archive formats.
+    /// Supported output archive formats, named as their files end.
     public enum Format: String, Sendable, CaseIterable {
         /// 7z format (LZMA2 by default).
         case sevenZ = "7z"
         /// Zip format (Deflate by default).
         case zip = "zip"
+        /// A tar, uncompressed.
+        case tar = "tar"
+        /// A tar, compressed as a whole: the tarballs.
+        case tarGz = "tar.gz"
+        case tarBz2 = "tar.bz2"
+        case tarXz = "tar.xz"
+        case tarLz = "tar.lz"
+        case tarZst = "tar.zst"
+        case tarBr = "tar.br"
+        case tarLz4 = "tar.lz4"
+        case tarSz = "tar.sz"
+        case tarLrz = "tar.lrz"
+        /// Windows Imaging, uncompressed: 7-Zip writes no other kind.
+        case wim = "wim"
+        /// A Mac disk image, HFS+ compressed with zlib: macOS's hdiutil makes it.
+        case dmg = "dmg"
+        /// A disc image, ISO 9660 with Rock Ridge and Joliet: libarchive makes it.
+        case iso = "iso"
+
+        /// What compresses the tar of a tarball, by its format's name; `nil`
+        /// for every other format.
+        public var tarCompressor: String? {
+            switch self {
+            case .tarGz: "gzip"
+            case .tarBz2: "bzip2"
+            case .tarXz: "xz"
+            case .tarLz: "lzip"
+            case .tarZst: "zstd"
+            case .tarBr: "brotli"
+            case .tarLz4: "lz4"
+            case .tarSz: "snappy"
+            case .tarLrz: "lrzip"
+            case .sevenZ, .zip, .tar, .wim, .dmg, .iso: nil
+            }
+        }
+
+        /// Whether the format is a tar, compressed or not.
+        public var isTar: Bool { self == .tar || tarCompressor != nil }
+
+        /// 7-Zip's name for the handler that writes the entries: the tar, for a
+        /// tarball.
+        public var handler: String { isTar ? "tar" : rawValue }
+
+        /// The format a file called `name` is written in, by its ending:
+        /// `x.tar.gz` is a tarball, `x.gz` none. Other names a format goes by —
+        /// `tgz`, `jar` — are the catalog's to know.
+        public init?(fileName name: String) {
+            let lowered = name.lowercased()
+            guard let format = Self.allCases
+                .filter({ lowered.hasSuffix("." + $0.rawValue) })
+                .max(by: { $0.rawValue.count < $1.rawValue.count }) else { return nil }
+            self = format
+        }
+
+        /// `name` in this format: its format ending swapped as a whole, any
+        /// other extension dropped. `x.tar.gz` becomes `x.zip`, where swapping
+        /// the last extension, as the save panel does, would leave `x.tar.zip`.
+        public func fileName(from name: String) -> String {
+            let base = Self(fileName: name).map { String(name.dropLast($0.rawValue.count + 1)) }
+                ?? (name as NSString).deletingPathExtension
+            return base + "." + rawValue
+        }
     }
 
     /// Compression method.
@@ -40,8 +102,30 @@ public struct CompressionOptions: Sendable {
     /// Archive format. Default: `.sevenZ`.
     public var format: Format
 
-    /// 7-Zip's levels, Store through Ultra.
-    public static let levels: [UInt32] = [0, 1, 3, 5, 7, 9]
+    /// 7-Zip's levels `format` offers, Store through Ultra: one for a format that
+    /// does not compress, no Store for one that only does.
+    public static func levels(for format: Format) -> [UInt32] {
+        switch format {
+        case .sevenZ, .zip: [0, 1, 3, 5, 7, 9]
+        case .tar, .wim, .iso: [0]
+        case .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarLrz, .dmg: [1, 3, 5, 7, 9]
+        // snappy's two: its default, and smaller and slower
+        case .tarSz: [5, 9]
+        }
+    }
+
+    /// Normal where `format` offers it, else its only level.
+    public static func defaultLevel(for format: Format) -> UInt32 {
+        let levels = levels(for: format)
+        return levels.contains(5) ? 5 : levels[0]
+    }
+
+    /// Whether `format` can be locked with a password: zip and 7z only.
+    public static func canEncrypt(_ format: Format) -> Bool { format == .zip || format == .sevenZ }
+
+    /// Whether `format` is offered split into volumes: zip and 7z, the split
+    /// sets the catalog opens again. The writer splits any format.
+    public static func canSplit(_ format: Format) -> Bool { format == .zip || format == .sevenZ }
 
     /// What `method` stands for in `format`: the format's default for `nil`.
     public static func effectiveMethod(_ method: Method?, in format: Format) -> Method {
@@ -54,6 +138,7 @@ public struct CompressionOptions: Sendable {
     /// dictionary in memory.
     public static func dictionarySizes(for format: Format, method: Method?) -> [UInt64] {
         let mb: UInt64 = 1 << 20
+        guard !methods(for: format).isEmpty else { return [] }
         switch effectiveMethod(method, in: format) {
         case .lzma, .lzma2: return [64 << 10, 1 * mb, 4 * mb, 16 * mb, 32 * mb, 64 * mb, 128 * mb, 256 * mb]
         case .ppmd: return [4 * mb, 16 * mb, 64 * mb, 256 * mb]
@@ -65,6 +150,7 @@ public struct CompressionOptions: Sendable {
     /// Word sizes worth offering: fast bytes for LZMA and Deflate, the model
     /// order for PPMd. Empty where the method has nothing to choose.
     public static func wordSizes(for format: Format, method: Method?) -> [UInt32] {
+        guard !methods(for: format).isEmpty else { return [] }
         switch effectiveMethod(method, in: format) {
         case .lzma, .lzma2: return [16, 32, 64, 128, 273]
         case .deflate: return [32, 64, 128, 258]
@@ -106,10 +192,12 @@ public struct CompressionOptions: Sendable {
 
     /// Methods 7-Zip's writer accepts for this container, best first. Picking
     /// one outside this list makes the write fail, so the UI offers only these.
+    /// Empty where the format has one way to compress, or none.
     public static func methods(for format: Format) -> [Method] {
         switch format {
         case .zip:    return [.deflate, .bzip2, .lzma, .ppmd]
         case .sevenZ: return [.lzma2, .lzma, .ppmd, .bzip2, .copy]
+        case .tar, .tarGz, .tarBz2, .tarXz, .tarLz, .tarZst, .tarBr, .tarLz4, .tarSz, .tarLrz, .wim, .dmg, .iso: return []
         }
     }
 
@@ -157,6 +245,22 @@ public struct CompressionOptions: Sendable {
     /// stay, with their sidecars.
     public var excludeMacData: Bool
 
+    /// tar.lrz only: which lrzip writes it. Default: 0.6.
+    public var lrzipVersion: LrzipVersion
+
+    /// The lrzip that writes a tar.lrz. lrzip 0.7 changed the format: what it
+    /// writes, lrzip 0.6 can't read — the lrzip of Keka and of most Linux
+    /// distributions. lrzip 0.7 reads both.
+    public enum LrzipVersion: String, CaseIterable, Codable, Sendable {
+        case v06 = "0.6"
+        case v07 = "0.7"
+    }
+
+    /// The lrzip versions to pick from: tar.lrz's, none for any other format.
+    public static func lrzipVersions(for format: Format) -> [LrzipVersion] {
+        format == .tarLrz ? LrzipVersion.allCases : []
+    }
+
     /// Whether this writes an encrypted archive.
     public var encrypts: Bool { !(password ?? "").isEmpty }
 
@@ -173,7 +277,8 @@ public struct CompressionOptions: Sendable {
         wordSize: UInt32? = nil,
         solidBlockSize: UInt64? = nil,
         volumeSize: UInt64? = nil,
-        excludeMacData: Bool = false
+        excludeMacData: Bool = false,
+        lrzipVersion: LrzipVersion = .v06
     ) {
         self.format = format
         self.level = level
@@ -187,5 +292,6 @@ public struct CompressionOptions: Sendable {
         self.solidBlockSize = solidBlockSize
         self.volumeSize = volumeSize
         self.excludeMacData = excludeMacData
+        self.lrzipVersion = lrzipVersion
     }
 }

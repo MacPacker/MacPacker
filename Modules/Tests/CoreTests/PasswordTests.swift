@@ -744,6 +744,7 @@ extension AllCoreTests {
             case .`7zip`: ArchiveEngineSelector7zip()
             case .xad:    ArchiveEngineSelectorXad()
             case .swc:    ArchiveEngineSelectorSwc()
+            default:      ArchiveEngineSelectorPinned(type: engine)
             }
             return ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: selector)
         }

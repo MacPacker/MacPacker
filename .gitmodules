@@ -11,3 +11,30 @@
 [submodule "Modules/Sources/XADMaster/XADMaster"]
 	path = Modules/Sources/XADMaster/XADMaster
 	url = https://github.com/MacPaw/XADMaster.git
+[submodule "Modules/Sources/CZstd/vendor/zstd"]
+	path = Modules/Sources/CZstd/vendor/zstd
+	url = https://github.com/facebook/zstd.git
+[submodule "Modules/Sources/CBrotli/vendor/brotli"]
+	path = Modules/Sources/CBrotli/vendor/brotli
+	url = https://github.com/google/brotli.git
+[submodule "Modules/Sources/CArchive/vendor/libarchive"]
+	path = Modules/Sources/CArchive/vendor/libarchive
+	url = https://github.com/libarchive/libarchive.git
+[submodule "Modules/Sources/CLrzip/vendor/lrzip"]
+	path = Modules/Sources/CLrzip/vendor/lrzip
+	url = https://github.com/ckolivas/lrzip.git
+[submodule "Modules/Sources/CLz4/vendor/lz4"]
+	path = Modules/Sources/CLz4/vendor/lz4
+	url = https://github.com/lz4/lz4.git
+[submodule "Modules/Sources/CLzlib/vendor/lzlib"]
+	path = Modules/Sources/CLzlib/vendor/lzlib
+	url = https://github.com/MacPacker/lzlib.git
+[submodule "Modules/Sources/CLrzip06/vendor/lrzip"]
+	path = Modules/Sources/CLrzip06/vendor/lrzip
+	url = https://github.com/ckolivas/lrzip.git
+[submodule "Modules/Sources/CSnappy/vendor/snappy"]
+	path = Modules/Sources/CSnappy/vendor/snappy
+	url = https://github.com/google/snappy.git
+[submodule "Modules/Sources/CZlib/vendor/zlib"]
+	path = Modules/Sources/CZlib/vendor/zlib
+	url = https://github.com/madler/zlib.git

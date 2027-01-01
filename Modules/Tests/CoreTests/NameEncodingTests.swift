@@ -21,11 +21,7 @@ private final class ChangingSelector: ArchiveEngineSelectorProtocol, @unchecked 
     func engine(for id: String) -> ArchiveEngine? { engine(for: configured) }
 
     func engine(for type: ArchiveEngineType) -> ArchiveEngine {
-        switch type {
-        case .`7zip`: Archive7ZipEngine()
-        case .xad: ArchiveXadEngine()
-        case .swc: ArchiveSwcEngine()
-        }
+        type.makeEngine()
     }
 
     func engineType(for id: String) -> ArchiveEngineType? { configured }
@@ -174,6 +170,42 @@ extension AllCoreTests {
         fileprivate func listsTheNames(selector: any ArchiveEngineSelectorProtocol, fixture: Fixture) async throws {
             let state = try await open(fixture.file, with: selector)
             #expect(tree(of: state) == fixture.tree.sorted())
+        }
+
+        /// A tar opens with libarchive, the engine that edits it, unless another
+        /// is picked: it reads the names as 7-Zip does, legacy code pages, pax
+        /// records and stray bytes alike, and extracts them under those names.
+        @Test(arguments: ["gbk.tar", "gbk_pax.tar", "gbk_accident.tar", "utf8_stray_latin1.tar"])
+        func aTarReadsItsNamesWithTheDefaultEngineAs7ZipDoes(_ file: String) async throws {
+            let state = try await open(file, with: catalogEngines())
+            #expect(state.activeEngine == .libarchive)
+            let sevenZip = try await open(file)
+            #expect(tree(of: state) == tree(of: sevenZip))
+            let folder = try temporaryFolder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            await extractAll(state, to: folder)
+            #expect(try files(in: folder) == tree(of: sevenZip))
+        }
+
+        /// libarchive says what it read a tar's names in, and reads them again in
+        /// what the user picks: the names it says nothing about, not the ones a
+        /// pax record declares.
+        @Test func aTarsNamesAreReadAgainInWhatIsPicked() async throws {
+            let state = try await open("gbk_pax.tar", with: catalogEngines())
+            #expect(state.activeEngine == .libarchive)
+            #expect(state.nameEncoding == .gb18030)
+            let gbk = tree(of: state)
+
+            state.readNames(as: .big5)
+            try await state.openTask?.value
+            #expect(state.chosenNameEncoding == .big5)
+            let big5 = tree(of: state)
+            #expect(big5 != gbk)
+            #expect(big5.contains("Señor.txt") && big5.contains("Отчёт.txt"), "\(big5)")
+
+            state.readNames(as: nil)
+            try await state.openTask?.value
+            #expect(tree(of: state) == gbk)
         }
 
         // MARK: Extraction
@@ -725,15 +757,19 @@ extension AllCoreTests {
 
         /// `../中文.txt`, `./中文.txt` and `中文.txt` land on one path, and a Save As
         /// extracts everything before writing it again. Each has to go in with
-        /// its own content, or one file's bytes quietly replace the others'.
-        @Test func aSaveAsKeepsFilesThatLandOnOnePath() async throws {
+        /// its own content, or one file's bytes quietly replace the others'. A
+        /// tar is written from what the engine that listed the zip extracted
+        /// (Codex review of #520).
+        @Test(arguments: [CompressionOptions.Format.zip, .tar])
+        func aSaveAsKeepsFilesThatLandOnOnePath(_ format: CompressionOptions.Format) async throws {
             let folder = try temporaryFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
-            let copy = folder.appendingPathComponent("copy.zip")
+            let copy = folder.appendingPathComponent("copy.\(format.rawValue)")
             let state = try await open("gbk_twins.zip")
 
-            try await save(state, to: copy)
-            #expect(state.error == nil)
+            let saving = try #require(state.save(to: copy, options: .init(format: format)))
+            await saving.value
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
 
             let archive = try SevenZipArchive(url: copy)
             var contents: [String] = []
@@ -743,7 +779,21 @@ extension AllCoreTests {
                 let landed = try #require(try archive.extract(index: entry.index, to: out)[entry.index])
                 contents.append(try String(contentsOf: landed, encoding: .utf8))
             }
-            #expect(contents.sorted() == ["from above", "from here", "plain"])
+            #expect(contents.sorted() == ["from above", "from here", "plain"], "\(contents.sorted())")
+        }
+
+        /// Codex review of #520: a dmg is a disk, where the three are one file.
+        /// The save is refused, naming it, and nothing is written.
+        @Test func aDmgRefusesFilesThatLandOnOnePath() async throws {
+            let folder = try temporaryFolder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let image = folder.appendingPathComponent("copy.dmg")
+            let state = try await open("gbk_twins.zip")
+
+            let saving = try #require(state.save(to: image, options: .init(format: .dmg)))
+            await saving.value
+            #expect(state.saveError?.contains("can't hold two files named “中文.txt”") == true, "\(state.saveError ?? "saved")")
+            #expect(!FileManager.default.fileExists(atPath: image.path))
         }
 
         /// The pick is the window's, so a save reopening the archive keeps it.

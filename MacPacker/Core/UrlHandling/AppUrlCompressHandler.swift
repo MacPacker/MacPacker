@@ -50,8 +50,8 @@ private func writeArchive(
     }
 }
 
-/// Finder actions "Compress to <name>.zip" and ".7z", optionally with the
-/// date and time in the name, and "Compress to <name>.zip for Windows":
+/// Finder actions "Compress to <name>.zip", ".7z" and ".tar.gz", optionally
+/// with the date and time in the name, and "Compress to <name>.zip for Windows":
 /// creates the archive next to the selected files without further questions
 /// (one folder-access prompt is unavoidable under the sandbox).
 class AppUrlCompressHandler: AppUrlHandler {

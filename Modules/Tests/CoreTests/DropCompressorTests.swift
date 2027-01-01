@@ -37,6 +37,9 @@ extension AllCoreTests {
             }
             #expect(written.lastPathComponent == (volumeSize == nil ? "noise.zip" : "noise.zip.001"))
             #expect(FileManager.default.fileExists(atPath: written.path), "\(written.lastPathComponent) is not there")
+            // no window shows it: not read again, which took as long as a save's
+            // own write for a big tar.gz
+            #expect(job.state.url == nil, "the archive was read again once written")
         }
 
         /// A folder that can't be read fails the job, and nothing is written.

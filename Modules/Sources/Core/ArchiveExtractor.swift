@@ -210,7 +210,7 @@ final actor ArchiveExtractor {
         try await runBlocking {
             let itemsById = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let size = { (item: ArchiveItem) in item.diskURL == nil ? 0 : Int64(max(0, item.uncompressedSize)) }
-            let total = items.reduce(0) { $0 + size($1) }
+            let total = items.sizeSum(size)
             var copied: Int64 = 0
             var urls = extracted
             var folders: [(source: URL, url: URL)] = []
@@ -226,9 +226,9 @@ final actor ArchiveExtractor {
                     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
                     if let source = item.diskURL { folders.append((source, url)) }
                 } else if let source = item.diskURL {
-                    try Self.copy(source, to: url) { [copied] in onProgress?(copied + $0, total) ?? true }
+                    try Self.copy(source, to: url) { [copied] in onProgress?(copied.addingClamped($0), total) ?? true }
                 }
-                copied += size(item)
+                copied = copied.addingClamped(size(item))
                 urls[item.id] = url
                 return url
             }
