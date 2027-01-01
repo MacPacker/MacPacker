@@ -479,6 +479,13 @@ struct CreateCommandTests {
         ["create", "--encryption", "aes256", "e.zip", "in"],
         ["create", "-p", "", "e.zip", "in"],
         ["create", "-p", "pässwörd", "u.zip", "in"],
+        // a split that would not happen (Codex review of #520): the tool named
+        // a first volume that wasn't there
+        ["create", "--volume-size", "1m", "v.tar", "in"],
+        ["create", "--volume-size", "1m", "v.tar.gz", "in"],
+        ["create", "--volume-size", "1m", "v.iso", "in"],
+        ["create", "--volume-size", "1m", "v.wim", "in"],
+        ["create", "--volume-size", "1m", "v.dmg", "in"],
     ])
     func refusedOptions(args: [String]) throws {
         let tool = try prepared()

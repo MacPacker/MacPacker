@@ -347,6 +347,20 @@ extension AllCoreTests {
             #expect(paths == (format == .dmg ? ["out", "out/a.txt", "out/dir", "out/dir/b.txt"] : ["a.txt", "dir", "dir/b.txt"]))
         }
 
+        /// Codex review of #520: a split asked for where the format has none is
+        /// refused, not left out, as a password is. Written whole, the save named
+        /// a first volume that wasn't there.
+        @Test(arguments: [CompressionOptions.Format.tar, .tarGz, .iso, .wim, .dmg])
+        func aSplitIsRefusedWhereTheFormatHasNone(_ format: CompressionOptions.Format) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openedZip(in: dir)
+            let target = dir.appendingPathComponent("out.\(format.rawValue)")
+            await state.save(to: target, options: .init(format: format, volumeSize: 1 << 20))?.value
+            #expect(state.saveError?.contains("split") == true, "\(state.saveError ?? "saved")")
+            #expect(!FileManager.default.fileExists(atPath: target.path))
+        }
+
         /// Codex review of #520: names that climb out, `../escaped_rel.txt` and
         /// `/escaped_abs.txt`, go into the image where the window lists them,
         /// at its top. Taken as they are, the first landed beside the folder the

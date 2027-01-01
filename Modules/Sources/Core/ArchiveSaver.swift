@@ -164,6 +164,11 @@ final actor ArchiveSaver {
             log.notice("Refusing a password for a format without encryption", context: ["format": format.rawValue])
             throw ArchiveError.saveRefused("A \(format.rawValue) can't be locked with a password.")
         }
+        // nor a split: the save would name a first volume that isn't there
+        if (options.volumeSize ?? 0) > 0, !CompressionOptions.canSplit(format) {
+            log.notice("Refusing a split for a format without volumes", context: ["format": format.rawValue])
+            throw ArchiveError.saveRefused("A \(format.rawValue) can't be split into volumes.")
+        }
         log.info("Writing archive", context: [
             "file": target.lastPathComponent,
             "format": format.rawValue,

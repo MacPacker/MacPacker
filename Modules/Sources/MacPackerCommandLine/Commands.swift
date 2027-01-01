@@ -450,6 +450,10 @@ struct Create: AsyncParsableCommand {
         if encryptNames, !CompressionOptions.canEncryptFileNames(format) {
             throw CommandFailure(message: "--encrypt-names is for 7z: a \(format.rawValue) lists its names in the clear.", code: ExitStatus.usage)
         }
+        // as is a split that would not happen: the first volume named wouldn't be there
+        if volumeSize != nil, !CompressionOptions.canSplit(format) {
+            throw CommandFailure(message: "--volume-size is for zip and 7z: a \(format.rawValue) is written as one file.", code: ExitStatus.usage)
+        }
         var opts = CompressionOptions(format: format, level: level ?? 5)
         if let method {
             guard let m = CompressionOptions.Method(rawValue: method.lowercased()),
