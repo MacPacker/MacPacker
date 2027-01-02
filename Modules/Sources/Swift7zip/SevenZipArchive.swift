@@ -364,6 +364,31 @@ public class SevenZipArchive {
 
     // MARK: - Testing
 
+    /// Decodes a single entry in memory without writing to disk, verifying the
+    /// password and checksum. Returns `false` when the entry failed for a
+    /// non-password reason (such as an unsupported compression method).
+    /// Throws `SevenZipError.passwordMissing` or `SevenZipError.passwordWrong`
+    /// when decryption fails due to the password.
+    @discardableResult
+    public func test(index: UInt32) throws -> Bool {
+        var raw = SZEntry()
+        guard sz_get_entry(handle.ref, index, &raw) else {
+            throw SevenZipError.entryAccessFailed(index)
+        }
+        let entry = SevenZipEntry(bridgeEntry: raw)
+        if entry.isEncrypted && !hasPassword {
+            throw SevenZipError.passwordMissing
+        }
+        var errorPtr: UnsafeMutablePointer<CChar>?
+        let result = sz_test_entry(handle.ref, index, &errorPtr)
+        if result == SZ_TEST_DAMAGED {
+            if let errorPtr { free(errorPtr) }
+            return false
+        }
+        try Self.check(result, errorPtr)
+        return true
+    }
+
     /// Decodes every entry and checks it against its checksum, writing nothing.
     /// - Parameter progress: Optional byte-progress callback; return `false` to abort.
     /// - Returns: the entries that did not decode or did not match their

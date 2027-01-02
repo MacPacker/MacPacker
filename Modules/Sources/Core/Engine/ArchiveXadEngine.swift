@@ -151,7 +151,8 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
     static func open(
         url: URL,
         attempts: ArchivePasswordAttempts,
-        delegate: XADArchiveDelegate
+        delegate: XADArchiveDelegate,
+        verifyPassword: Bool = false
     ) async throws -> XADArchiveWithPasswordSupport {
         while true {
             let (opened, openError) = try await openArchive(at: url, delegate: delegate)
@@ -199,6 +200,19 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
                let password = try await attempts.nextIfOffered() {
                 delegate.setPassword(password)
                 continue
+            }
+            if verifyPassword,
+               delegate.currentPassword != nil,
+               let probeIndex = handle.passwordProbeIndex() {
+                let error = try await runBlocking { XADTestEntry(opened, probeIndex) }
+                if error != 0 {
+                    let isPasswordError = error == XADPasswordError
+                        || (handle.hasEncryptedEntry && Self.passwordSuspectErrors.contains(error))
+                    if isPasswordError {
+                        delegate.setPassword(try await attempts.next())
+                        continue
+                    }
+                }
             }
             return handle
         }
@@ -258,6 +272,44 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
         return found
     }
     private var cachedHasEncryptedEntry: Bool?
+
+    /// Picks the cheapest encrypted non-directory entry to probe when verifying
+    /// a password on open. Prefers non-empty data-fork entries, then non-empty
+    /// compressed data-fork entries, then any encrypted data-fork entry, and
+    /// finally encrypted resource-fork entries.
+    private func passwordProbeIndex() -> Int32? {
+        let count = archive.numberOfEntries()
+        var nonEmptyData: (size: Int64, packed: Int64, index: Int32)?
+        var fallbackData: (packedRank: Int, packed: Int64, index: Int32)?
+        var fallbackResource: Int32?
+
+        for i in 0..<count {
+            guard archive.entryIsEncrypted(i), !archive.entryIsDirectory(i) else { continue }
+            if archive.dataForkParserDictionary(forEntry: i) != nil {
+                let size = archive.uncompressedSize(ofEntry: i)
+                let packed = archive.compressedSize(ofEntry: i)
+                if size > 0 {
+                    let candidate = (size: size, packed: packed, index: i)
+                    if let current = nonEmptyData {
+                        if candidate < current { nonEmptyData = candidate }
+                    } else {
+                        nonEmptyData = candidate
+                    }
+                } else {
+                    let candidate = (packedRank: packed > 0 ? 0 : 1, packed: packed, index: i)
+                    if let current = fallbackData {
+                        if candidate < current { fallbackData = candidate }
+                    } else {
+                        fallbackData = candidate
+                    }
+                }
+            } else if archive.entryHasResourceFork(i), fallbackResource == nil {
+                fallbackResource = i
+            }
+        }
+
+        return nonEmptyData?.index ?? fallbackData?.index ?? fallbackResource
+    }
 
     /// Entry numbers by the path the entry has in the archive.
     ///
@@ -529,7 +581,8 @@ final actor ArchiveXadEngine: ArchiveEngine {
     private func open(
         url: URL,
         passwordResolver: @escaping ArchivePasswordResolver,
-        delegate: XADArchiveDelegate
+        delegate: XADArchiveDelegate,
+        verifyPassword: Bool = false
     ) async throws -> (XADArchiveWithPasswordSupport, ArchiveNameEncoding?) {
         // as the 7-Zip engine logs its opens (#413)
         log.notice("XAD opening", context: ["file": url.lastPathComponent])
@@ -537,7 +590,8 @@ final actor ArchiveXadEngine: ArchiveEngine {
         let archive = try await XADArchiveWithPasswordSupport.open(
             url: url,
             attempts: ArchivePasswordAttempts(url: url, resolver: passwordResolver),
-            delegate: delegate
+            delegate: delegate,
+            verifyPassword: verifyPassword
         )
         let names = try await archive.readNames(chosen: nameEncoding)
         log.notice("XAD opened", context: [
@@ -552,7 +606,8 @@ final actor ArchiveXadEngine: ArchiveEngine {
         passwordResolver: @escaping ArchivePasswordResolver
     ) async throws -> ArchiveEngineLoadResult {
         let (archive, nameEncoding) = try await open(
-            url: url, passwordResolver: passwordResolver, delegate: XADArchiveDelegate())
+            url: url, passwordResolver: passwordResolver, delegate: XADArchiveDelegate(),
+            verifyPassword: true)
 
         var entries: [UUID: ArchiveItem] = [:]
         var uncompressedSizeOverall: Int64 = 0
@@ -646,7 +701,8 @@ final actor ArchiveXadEngine: ArchiveEngine {
         let delegate = XADArchiveDelegate(
             onProgress: onProgress, totalBytes: totalBytes, usesGlobalCounters: false)
         let (archive, _) = try await open(
-            url: url, passwordResolver: passwordResolver, delegate: delegate)
+            url: url, passwordResolver: passwordResolver, delegate: delegate,
+            verifyPassword: false)
 
         var urlsByItemID: [UUID: URL] = [:]
 
@@ -812,7 +868,8 @@ final actor ArchiveXadEngine: ArchiveEngine {
         let delegate = XADArchiveDelegate(
             onProgress: onProgress, totalBytes: 0, usesGlobalCounters: true)
         let (archive, _) = try await open(
-            url: url, passwordResolver: passwordResolver, delegate: delegate)
+            url: url, passwordResolver: passwordResolver, delegate: delegate,
+            verifyPassword: false)
 
         do {
             try await archive.extract(to: destination.path)

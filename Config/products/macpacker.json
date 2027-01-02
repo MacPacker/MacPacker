@@ -22,6 +22,35 @@
         "version": "1.6.0",
         "items": [
           {
+            "type": "fix",
+            "title": {
+                "en": "Reject wrong archive passwords on open",
+                "zh-Hans": "打开压缩包时拒绝错误密码",
+                "fr": "Refuser les mots de passe erronés à l’ouverture",
+                "de": "Falsche Archivpasswörter beim Öffnen ablehnen",
+                "it": "Rifiuta password archivio errate all’apertura",
+                "ja": "アーカイブを開く際に誤ったパスワードを拒否",
+                "fa": "رد کردن گذرواژه اشتباه آرشیو هنگام باز کردن",
+                "pl": "Odrzucaj błędne hasła archiwum przy otwieraniu",
+                "pt-BR": "Rejeitar senhas incorretas ao abrir arquivos",
+                "ru": "Отклонять неверные пароли архива при открытии",
+                "uk": "Відхиляти хибні паролі архіву під час відкриття",
+                "es-MX": "Rechazar contraseñas incorrectas al abrir archivos",
+                "ko": "압축 파일을 열 때 잘못된 암호 거부",
+                "nl": "Onjuiste archiefwachtwoorden weigeren bij openen",
+                "tr": "Arşiv açılırken yanlış parolaları reddet",
+                "vi": "Từ chối mật khẩu tệp nén sai khi mở",
+                "ar": "رفض كلمات مرور الأرشيف الخاطئة عند الفتح",
+                "ca": "Rebutja contrasenyes errònies en obrir l’arxiu",
+                "el": "Απόρριψη λανθασμένων κωδικών αρχείου κατά το άνοιγμα",
+                "nb": "Avvis feil arkivpassord ved åpning",
+                "zh-TW": "開啟壓縮檔時拒絕錯誤密碼",
+                "hi": "आर्काइव खोलते समय गलत पासवर्ड अस्वीकार करें",
+                "cs": "Odmítat nesprávná hesla archivu při otevírání"
+            },
+            "issues": ["449"]
+          },
+          {
             "type": "core",
             "highlight": true,
             "title": {

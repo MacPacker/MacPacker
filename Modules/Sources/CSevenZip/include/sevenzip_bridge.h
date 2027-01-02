@@ -162,6 +162,11 @@ int sz_extract_all(SZArchiveRef archive, const char *dest_dir,
 
 // --- Testing ---
 
+/// Decodes a single entry in memory and checks its password/CRC, writing nothing.
+/// Returns SZ_EXTRACT_OK, SZ_EXTRACT_WRONG_PASSWORD, SZ_TEST_DAMAGED (non-password
+/// decode/method/archive failure), SZ_EXTRACT_ABORTED, or SZ_EXTRACT_FAILED.
+int sz_test_entry(SZArchiveRef archive, uint32_t index, char **error_out);
+
 /// The test found damage: see sz_test_all.
 #define SZ_TEST_DAMAGED 4
 
