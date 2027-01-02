@@ -22,6 +22,35 @@
         "version": "1.6.0",
         "items": [
           {
+            "type": "feat",
+            "title": {
+                "en": "Detect Windows-1251 file names automatically",
+                "zh-Hans": "自动检测 Windows-1251 文件名",
+                "fr": "Détecter automatiquement les noms Windows-1251",
+                "de": "Windows-1251-Dateinamen automatisch erkennen",
+                "it": "Rilevare automaticamente i nomi file Windows-1251",
+                "ja": "Windows-1251 のファイル名を自動検出",
+                "fa": "تشخیص خودکار نام فایل‌های Windows-1251",
+                "pl": "Automatyczne wykrywanie nazw plików Windows-1251",
+                "pt-BR": "Detectar automaticamente nomes de arquivos Windows-1251",
+                "ru": "Автоопределение имён файлов в Windows-1251",
+                "uk": "Автовизначення імен файлів у Windows-1251",
+                "es-MX": "Detectar automáticamente nombres de archivo Windows-1251",
+                "ko": "Windows-1251 파일 이름 자동 감지",
+                "nl": "Windows-1251-bestandsnamen automatisch detecteren",
+                "tr": "Windows-1251 dosya adlarını otomatik algılama",
+                "vi": "Tự động phát hiện tên tệp Windows-1251",
+                "ar": "اكتشاف أسماء ملفات Windows-1251 تلقائيًا",
+                "ca": "Detecta automàticament els noms de fitxer Windows-1251",
+                "el": "Αυτόματη ανίχνευση ονομάτων αρχείων Windows-1251",
+                "nb": "Oppdag Windows-1251-filnavn automatisk",
+                "zh-TW": "自動偵測 Windows-1251 檔案名稱",
+                "hi": "Windows-1251 फ़ाइल नाम अपने आप पहचानें",
+                "cs": "Automatické rozpoznání názvů souborů Windows-1251"
+            },
+            "issues": ["529"]
+          },
+          {
             "type": "core",
             "highlight": true,
             "title": {

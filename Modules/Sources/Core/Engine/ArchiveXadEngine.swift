@@ -372,7 +372,7 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
     /// not change what it is called.
     ///
     /// - Returns: the encoding used, `nil` when every name is declared or UTF-8.
-    func readNames(chosen: ArchiveNameEncoding?) async throws -> ArchiveNameEncoding? {
+    func readNames(chosen: ArchiveNameEncoding?, preferredLanguages: [String]) async throws -> ArchiveNameEncoding? {
         let encoding = try await read { archive -> ArchiveNameEncoding? in
             let undeclared = (0..<archive.numberOfEntries()).compactMap { index -> XADPath? in
                 let entry = archive.dataForkParserDictionary(forEntry: index)
@@ -382,7 +382,9 @@ private final class XADArchiveWithPasswordSupport: @unchecked Sendable {
             }
             // StuffIt is the Mac's own, whatever the file is called: a `.sea` is one.
             let western: ArchiveNameEncoding = archive.formatName()?.hasPrefix("StuffIt") == true ? .macRoman : .dosLatin
-            var encoding = ArchiveNameEncoding.of(undeclared.map { $0.data() }, chosen: chosen, western: western)
+            var encoding = ArchiveNameEncoding.of(
+                undeclared.map { $0.data() }, chosen: chosen, western: western, preferredLanguages: preferredLanguages
+            )
             // XAD decodes a path whole, and one that fails comes back with its
             // folders flattened into the name. Unreadable names in the right
             // folders are better, as `Automatic` is what an archive opens with, and
@@ -497,14 +499,16 @@ private func isContained(_ url: URL, in directory: URL) -> Bool {
 final actor ArchiveXadEngine: ArchiveEngine {
     /// What the user picked for this archive's names; `nil` leaves it to detection.
     private let nameEncoding: ArchiveNameEncoding?
+    private let preferredLanguages: [String]
     private var statusContinuation: AsyncStream<EngineStatus>.Continuation?
 
-    init(nameEncoding: ArchiveNameEncoding? = nil) {
+    init(nameEncoding: ArchiveNameEncoding? = nil, preferredLanguages: [String] = Locale.preferredLanguages) {
+        self.preferredLanguages = preferredLanguages
         self.nameEncoding = nameEncoding
     }
 
     nonisolated func readingNames(as encoding: ArchiveNameEncoding?) -> any ArchiveEngine {
-        ArchiveXadEngine(nameEncoding: encoding)
+        ArchiveXadEngine(nameEncoding: encoding, preferredLanguages: preferredLanguages)
     }
 
     func statusStream() -> AsyncStream<EngineStatus> {
@@ -539,7 +543,7 @@ final actor ArchiveXadEngine: ArchiveEngine {
             attempts: ArchivePasswordAttempts(url: url, resolver: passwordResolver),
             delegate: delegate
         )
-        let names = try await archive.readNames(chosen: nameEncoding)
+        let names = try await archive.readNames(chosen: nameEncoding, preferredLanguages: preferredLanguages)
         log.notice("XAD opened", context: [
             "file": url.lastPathComponent,
             "seconds": String(format: "%.3f", Date().timeIntervalSince(start))

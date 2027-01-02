@@ -103,25 +103,39 @@ extension ArchiveNameEncoding {
     /// proves nothing: `图片` in GBK does too, so a pick stays open. `nil` when there
     /// are no such names: then there is nothing to read differently.
     ///
-    /// - Parameter western: what the format at hand writes Western names in. Every
-    ///   byte is a letter in CP850 and in Mac Roman alike (0x8E is `Ä` and `é`), so
-    ///   the format is all that tells them apart.
+    /// - Parameters:
+    ///   - western: what the format at hand writes Western names in. Every
+    ///     byte is a letter in CP850 and in Mac Roman alike (0x8E is `Ä` and `é`), so
+    ///     the format is all that tells them apart.
+    ///   - preferredLanguages: the user's preferred language identifiers. When any
+    ///     resolves to the Cyrillic script, Windows-1251 is tried before East Asian
+    ///     encodings.
     static func of(
         _ names: [Data],
         chosen: ArchiveNameEncoding?,
-        western: ArchiveNameEncoding = .dosLatin
+        western: ArchiveNameEncoding = .dosLatin,
+        preferredLanguages: [String] = Locale.preferredLanguages
     ) -> ArchiveNameEncoding? {
         guard !names.isEmpty else { return nil }
         if let chosen { return chosen }
         let legacy = names.filter { String(data: $0, encoding: .utf8) == nil }
-        return legacy.isEmpty ? .utf8 : detect(in: legacy, western: western)
+        return legacy.isEmpty ? .utf8 : detect(in: legacy, western: western, preferredLanguages: preferredLanguages)
     }
 
-    /// Windows-1251 and the other code pages take a pick by hand: nothing tells
-    /// their bytes from these reliably.
-    static func detect(in names: [Data], western: ArchiveNameEncoding = .dosLatin) -> ArchiveNameEncoding {
+    /// Windows-1251 is tried only when a preferred language uses the Cyrillic
+    /// script, as its bytes overlap with other code pages; the rest take a pick
+    /// by hand.
+    static func detect(
+        in names: [Data],
+        western: ArchiveNameEncoding = .dosLatin,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> ArchiveNameEncoding {
         if names.allSatisfy({ reads($0, asLatin: western) }) { return western }
-        if names.allSatisfy(readsAsCyrillic) { return .dosCyrillic }
+        if names.allSatisfy({ reads($0, asCyrillic: .dosCyrillic) }) { return .dosCyrillic }
+        if prefersCyrillic(preferredLanguages),
+           names.allSatisfy({ reads($0, asCyrillic: .windowsCyrillic) }) {
+            return .windowsCyrillic
+        }
 
         var text = Data()
         for name in names where text.count < detectionBytes {
@@ -176,14 +190,22 @@ extension ArchiveNameEncoding {
         return inWords * 2 >= characters
     }
 
+    private static func prefersCyrillic(_ preferredLanguages: [String]) -> Bool {
+        preferredLanguages.contains { identifier in
+            let language = Locale.Language(identifier: identifier)
+            let script = language.script ?? Locale.Language(identifier: language.maximalIdentifier).script
+            return script == .cyrillic
+        }
+    }
+
     private static func reads(_ name: Data, asLatin encoding: ArchiveNameEncoding) -> Bool {
         reads(name, as: encoding, alphabet: 0..<0x250, besideASCIILetters: true)
     }
 
     /// A Russian name has no use for a Latin letter inside a word. Kana do: a lead
     /// byte of `Г` with a second byte in ASCII.
-    private static func readsAsCyrillic(_ name: Data) -> Bool {
-        reads(name, as: .dosCyrillic, alphabet: 0x400..<0x530, besideASCIILetters: false)
+    private static func reads(_ name: Data, asCyrillic encoding: ArchiveNameEncoding) -> Bool {
+        reads(name, as: encoding, alphabet: 0x400..<0x530, besideASCIILetters: false)
     }
 
     /// Whether `name` reads as words in a single-byte code page: letters of
