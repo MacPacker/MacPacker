@@ -98,6 +98,11 @@ public final class ArchiveOutlineController: NSViewController {
     public var onFileDrag: ((ArchiveFileDrag) -> Void)?
     /// Where the drop goes, as the last check of the drag found it.
     private var dropTargetItem: ArchiveItem?
+    /// Where the drag pointer was last seen, in window coordinates, and the
+    /// list's scroll origin when the drop target was last resolved (#525).
+    private var lastDragLocation: NSPoint?
+    private var lastDropOrigin = NSPoint.zero
+    private var scrollSubscription: AnyCancellable?
 
     /// A file is being dragged over the list: rows that can't take it fade.
     private(set) var isDraggingOver = false
@@ -147,8 +152,14 @@ public final class ArchiveOutlineController: NSViewController {
 
     public override func loadView() {
         let clipView = NSClipView()
+        clipView.postsBoundsChangedNotifications = true
         clipView.documentView = outlineView
         scrollView.contentView = clipView
+        scrollSubscription = NotificationCenter.default
+            .publisher(for: NSView.boundsDidChangeNotification, object: clipView)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshDropAfterScroll() }
+            }
         scrollView.hasVerticalScroller = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
@@ -593,15 +604,47 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     public func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        guard features.contains(.dropTargets), let state, !(info.draggingSource is ArchiveOutlineView),
+        guard features.contains(.dropTargets), state != nil, !(info.draggingSource is ArchiveOutlineView),
               !info.draggingPasteboard.holdsArchiveRow else { return [] }
         if !isDraggingOver { beginDragOver() }
-        let proposed = item as? ArchiveItem
+        lastDragLocation = info.draggingLocation
+        lastDropOrigin = outlineView.visibleRect.origin
+        return updateDropTarget(proposedItem: item as? ArchiveItem, proposedChildIndex: index, retargetAlways: false)
+    }
+
+    /// Recomputes the drop target, highlight, and status bar hint when the list
+    /// scrolls under a stationary drag pointer (#525).
+    private func refreshDropAfterScroll() {
+        guard isDraggingOver, let location = lastDragLocation else { return }
+        guard outlineView.visibleRect.origin != lastDropOrigin else { return }
+        refreshDrop(at: location)
+    }
+
+    private func refreshDrop(at location: NSPoint) {
+        lastDragLocation = location
+        lastDropOrigin = outlineView.visibleRect.origin
+        let point = outlineView.convert(location, from: nil)
+        let row = outlineView.row(at: point)
+        let proposed = row >= 0 ? outlineView.item(atRow: row) as? ArchiveItem : nil
+        updateDropTarget(proposedItem: proposed, proposedChildIndex: NSOutlineViewDropOnItemIndex, retargetAlways: true)
+    }
+
+    @discardableResult
+    private func updateDropTarget(
+        proposedItem proposed: ArchiveItem?,
+        proposedChildIndex index: Int,
+        retargetAlways: Bool
+    ) -> NSDragOperation {
+        guard let state else { return [] }
         let position = dropPosition(on: proposed, at: index)
-        if position.item !== proposed || position.index != index {
-            outlineView.setDropItem(position.item, dropChildIndex: position.index)
+        guard let target = dropTarget(for: proposed) else {
+            if retargetAlways {
+                dropTargetItem = nil
+                outlineView.setDropRow(-1, dropOperation: .above)
+                hint(nil)
+            }
+            return []
         }
-        guard let target = dropTarget(for: proposed) else { return [] }
         // the hover's archive stops unpacking once the drag has moved on
         if let load = hoverLoad, load.item !== proposed, !(proposed.map { isInside($0, load.item) } ?? false) {
             load.cancel.cancel()
@@ -617,9 +660,17 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         dropTargetItem = target
 
         guard state.canChange(target) else {
+            if retargetAlways {
+                outlineView.setDropRow(-1, dropOperation: .above)
+            } else if position.item !== proposed || position.index != index {
+                outlineView.setDropItem(position.item, dropChildIndex: position.index)
+            }
             let blocking = state.archiveThatCantBeChanged(down: target)
             hint(.cantChange(blocking?.name ?? state.name ?? ""))
             return []
+        }
+        if retargetAlways || position.item !== proposed || position.index != index {
+            outlineView.setDropItem(position.item, dropChildIndex: position.index)
         }
         if loadingItems.contains(target.id), !quietLoads.contains(target.id) {
             hint(.opening(target.name))
@@ -633,6 +684,9 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     public func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+        if isDraggingOver, outlineView.visibleRect.origin != lastDropOrigin {
+            refreshDrop(at: info.draggingLocation)
+        }
         let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         let target = dropTargetItem.flatMap { target in
             !urls.isEmpty && state?.canChange(target) == true ? target : nil
@@ -697,6 +751,8 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         }
         openedAfterHover = []
         dropTargetItem = nil
+        lastDragLocation = nil
+        lastDropOrigin = .zero
         hint(nil)
         if reloadsWhenTheDragEnds {
             reloadsWhenTheDragEnds = false
