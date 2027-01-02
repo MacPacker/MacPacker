@@ -48,6 +48,87 @@ public class SevenZipArchive {
         return BridgeHandle(ref: ref)
     }
 
+    /// Recovered metadata for one entry of a non-Zip64 zip >4 GiB whose
+    /// 32-bit sizes/offsets wrapped modulo 2^32.
+    public struct ZipOverflowEntry: Equatable, Sendable {
+        public let compressedSize: UInt64
+        public let uncompressedSize: UInt64
+        public let localHeaderOffset: UInt64
+        public let virtualLocalHeaderOffset: UInt64
+
+        public init(
+            compressedSize: UInt64,
+            uncompressedSize: UInt64,
+            localHeaderOffset: UInt64,
+            virtualLocalHeaderOffset: UInt64
+        ) {
+            self.compressedSize = compressedSize
+            self.uncompressedSize = uncompressedSize
+            self.localHeaderOffset = localHeaderOffset
+            self.virtualLocalHeaderOffset = virtualLocalHeaderOffset
+        }
+    }
+
+    private final class ReadAtBox {
+        let reader: (UInt64, UnsafeMutableBufferPointer<UInt8>) -> Bool
+        init(_ reader: @escaping (UInt64, UnsafeMutableBufferPointer<UInt8>) -> Bool) {
+            self.reader = reader
+        }
+    }
+
+    private static let readAtThunk: sz_read_at_fn = { context, offset, buffer, length in
+        guard let context, let buffer else { return false }
+        let box = Unmanaged<ReadAtBox>.fromOpaque(context).takeUnretainedValue()
+        return box.reader(offset, UnsafeMutableBufferPointer(start: buffer, count: Int(length)))
+    }
+
+    /// Runs the bridge's non-Zip64 >4 GiB overflow planner against an abstract
+    /// random-access reader. Returns the recovered entries when repair applies,
+    /// or `nil` when the archive needs no repair or cannot be safely recovered.
+    public static func planZipOverflowRepair(
+        fileSize: UInt64,
+        readAt: @escaping (UInt64, UnsafeMutableBufferPointer<UInt8>) -> Bool
+    ) -> [ZipOverflowEntry]? {
+        let box = ReadAtBox(readAt)
+        var count: UInt32 = 0
+        guard withExtendedLifetime(box, {
+            sz_plan_zip_overflow_repair(
+                fileSize,
+                Self.readAtThunk,
+                Unmanaged.passUnretained(box).toOpaque(),
+                nil,
+                0,
+                &count
+            )
+        }) else {
+            return nil
+        }
+
+        var raw = Array(repeating: SZZipOverflowEntry(), count: Int(count))
+        var written: UInt32 = 0
+        let ok = withExtendedLifetime(box) {
+            raw.withUnsafeMutableBufferPointer { buf in
+                sz_plan_zip_overflow_repair(
+                    fileSize,
+                    Self.readAtThunk,
+                    Unmanaged.passUnretained(box).toOpaque(),
+                    buf.baseAddress,
+                    count,
+                    &written
+                )
+            }
+        }
+        guard ok else { return nil }
+        return raw.prefix(Int(written)).map {
+            ZipOverflowEntry(
+                compressedSize: $0.compressed_size,
+                uncompressedSize: $0.uncompressed_size,
+                localHeaderOffset: $0.local_header_offset,
+                virtualLocalHeaderOffset: $0.virtual_local_header_offset
+            )
+        }
+    }
+
     // MARK: - Inspection
 
     /// Version of the embedded 7-Zip library, e.g. `26.07`.

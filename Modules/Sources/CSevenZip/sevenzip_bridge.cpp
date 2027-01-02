@@ -447,6 +447,705 @@ public:
     }
 };
 
+// --- Classic (>4 GiB, non-Zip64) zip overflow recovery ---
+//
+// Some tools write zip archives larger than 4 GiB with classic 32-bit headers
+// only, storing sizes and offsets modulo 2^32 and omitting Zip64 records.
+// 7-Zip already recovers offset-only wraps (entries <4 GiB each) via its
+// Overflow32bit path. When a stored entry itself exceeds 4 GiB, however,
+// 7-Zip's ReadLocals() trusts the wrapped 32-bit PackSize, lands mid-payload,
+// discards the central directory, reports the wrong wrapped size, and drops
+// every entry that follows it.
+//
+// CZipOverflowInStream validates the archive strictly (classic EOCD, clean
+// central directory, monotonic local headers with matching names/methods/CRCs,
+// and exact modulo-2^32 payload gaps for stored entries) and presents a
+// zero-copy virtual Zip64 view to 7-Zip without modifying the file on disk.
+
+static inline uint16_t zGet16(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+static inline uint32_t zGet32(const uint8_t *p) {
+    return (uint32_t)p[0]
+        | ((uint32_t)p[1] << 8)
+        | ((uint32_t)p[2] << 16)
+        | ((uint32_t)p[3] << 24);
+}
+
+static inline void zPut16(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v & 0xFF);
+    p[1] = (uint8_t)((v >> 8) & 0xFF);
+}
+
+static inline void zPut32(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v & 0xFF);
+    p[1] = (uint8_t)((v >> 8) & 0xFF);
+    p[2] = (uint8_t)((v >> 16) & 0xFF);
+    p[3] = (uint8_t)((v >> 24) & 0xFF);
+}
+
+static inline void zAppend16(std::vector<uint8_t> &out, uint16_t v) {
+    out.push_back((uint8_t)(v & 0xFF));
+    out.push_back((uint8_t)((v >> 8) & 0xFF));
+}
+
+static inline void zAppend32(std::vector<uint8_t> &out, uint32_t v) {
+    for (int i = 0; i < 4; i++)
+        out.push_back((uint8_t)((v >> (i * 8)) & 0xFF));
+}
+
+static inline void zAppend64(std::vector<uint8_t> &out, uint64_t v) {
+    for (int i = 0; i < 8; i++)
+        out.push_back((uint8_t)((v >> (i * 8)) & 0xFF));
+}
+
+static bool hasZip64ExtraField(const uint8_t *extra, size_t extraLen) {
+    size_t pos = 0;
+    while (pos < extraLen) {
+        if (extraLen - pos < 4) return false;
+        const uint16_t id = zGet16(extra + pos);
+        const uint16_t size = zGet16(extra + pos + 2);
+        pos += 4;
+        if (size > extraLen - pos) return false;
+        if (id == 0x0001) return true;
+        pos += size;
+    }
+    return false;
+}
+
+static bool validateExtraFieldsStrict(const uint8_t *extra, size_t extraLen) {
+    size_t pos = 0;
+    while (pos < extraLen) {
+        if (extraLen - pos < 4) return false;
+        const uint16_t id = zGet16(extra + pos);
+        const uint16_t size = zGet16(extra + pos + 2);
+        pos += 4;
+        if (size > extraLen - pos) return false;
+        if (id == 0x0001) return false; // Zip64 extra already present
+        pos += size;
+    }
+    return true;
+}
+
+struct ZipOverflowEntry {
+    size_t cdRecordOffset = 0;
+    size_t cdRecordLen = 0;
+    uint16_t flags = 0;
+    uint16_t method = 0;
+    uint32_t crc = 0;
+    uint32_t comp32 = 0;
+    uint32_t uncomp32 = 0;
+    uint16_t nameLen = 0;
+    uint16_t extraLen = 0;
+    uint16_t commentLen = 0;
+    uint32_t lhOff32 = 0;
+
+    uint64_t lhOff = 0;
+    uint64_t dataOffset = 0;
+    uint64_t comp64 = 0;
+    uint64_t uncomp64 = 0;
+    uint64_t virtualLhOff = 0;
+    uint32_t ddLen = 0;
+    uint16_t lhOrigExtraLen = 0;
+};
+
+struct ZipVirtualSegment {
+    uint64_t vStart = 0;
+    uint64_t length = 0;
+    uint64_t fileStart = 0;
+    size_t memOffset = 0;
+    bool isMem = false;
+};
+
+struct ZipOverflowPlan {
+    std::vector<ZipOverflowEntry> entries;
+    std::vector<uint8_t> mem;
+    std::vector<ZipVirtualSegment> segments;
+    uint64_t totalSize = 0;
+};
+
+static bool checkDataDescriptor(
+    sz_read_at_fn readAt,
+    void *ctx,
+    uint64_t endPos,
+    const ZipOverflowEntry &entry,
+    uint32_t &ddLenOut
+) {
+    // 16-byte descriptor with PK\x07\x08 signature
+    if (endPos >= entry.dataOffset + 16) {
+        uint8_t dd[16];
+        if (readAt(ctx, endPos - 16, dd, 16)
+            && zGet32(dd) == 0x08074B50U
+            && zGet32(dd + 4) == entry.crc
+            && zGet32(dd + 8) == entry.comp32
+            && zGet32(dd + 12) == entry.uncomp32) {
+            ddLenOut = 16;
+            return true;
+        }
+    }
+    // 12-byte descriptor without signature
+    if (endPos >= entry.dataOffset + 12) {
+        uint8_t dd[12];
+        if (readAt(ctx, endPos - 12, dd, 12)
+            && zGet32(dd) == entry.crc
+            && zGet32(dd + 4) == entry.comp32
+            && zGet32(dd + 8) == entry.uncomp32) {
+            ddLenOut = 12;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool finalizePrevEntrySize(
+    sz_read_at_fn readAt,
+    void *ctx,
+    uint64_t boundaryOffset,
+    ZipOverflowEntry &prev,
+    bool &anyWrappedSize
+) {
+    uint32_t ddLen = 0;
+    if (prev.flags & 0x0008U) {
+        if (!checkDataDescriptor(readAt, ctx, boundaryOffset, prev, ddLen))
+            return false;
+    }
+    if (boundaryOffset < prev.dataOffset + ddLen)
+        return false;
+
+    const uint64_t actualComp64 = (boundaryOffset - ddLen) - prev.dataOffset;
+    if (actualComp64 < prev.comp32)
+        return false;
+    if ((actualComp64 & 0xFFFFFFFFULL) != prev.comp32)
+        return false;
+
+    prev.ddLen = ddLen;
+    if (actualComp64 > 0xFFFFFFFFULL) {
+        // Only stored entries let us recover the exact 64-bit uncompressed size
+        // without decompressing the stream.
+        if (prev.method != 0 || prev.comp32 != prev.uncomp32)
+            return false;
+        prev.comp64 = actualComp64;
+        prev.uncomp64 = actualComp64;
+        anyWrappedSize = true;
+    } else {
+        prev.comp64 = prev.comp32;
+        prev.uncomp64 = prev.uncomp32;
+    }
+    return true;
+}
+
+static bool planZipOverflowRepair(
+    uint64_t fileSize,
+    sz_read_at_fn readAt,
+    void *ctx,
+    ZipOverflowPlan &plan,
+    bool buildSegments
+) {
+    static const uint64_t kMax32 = 0xFFFFFFFFULL;
+    static const uint64_t kWrap = 1ULL << 32;
+    static const uint64_t kMaxTail = 65557ULL; // 22-byte EOCD + 65535-byte comment
+    static const uint64_t kMaxCdSize = 64ULL << 20;
+
+    if (fileSize <= kMax32 || fileSize >= (1ULL << 62))
+        return false;
+
+    // Fast reject for non-zip files.
+    uint8_t headSig[4];
+    if (!readAt(ctx, 0, headSig, 4) || zGet32(headSig) != 0x04034B50U)
+        return false;
+
+    const uint64_t tailLen = std::min(fileSize, kMaxTail);
+    if (tailLen < 22)
+        return false;
+    const uint64_t tailStart = fileSize - tailLen;
+    std::vector<uint8_t> tail((size_t)tailLen);
+    if (!readAt(ctx, tailStart, tail.data(), (uint32_t)tailLen))
+        return false;
+
+    // Locate the classic EOCD whose comment runs exactly to EOF. Continue
+    // scanning past any decoy PK\x05\x06 inside the comment that happens to
+    // align with EOF (e.g. a 22-byte empty EOCD at the very end of the comment).
+    bool foundEocd = false;
+    uint64_t eocdOffset = 0;
+    uint64_t cdAbsOffset = 0;
+    uint32_t cdSize32 = 0;
+    uint16_t commentLen = 0;
+    const uint8_t *eocd = nullptr;
+    for (size_t i = (size_t)tailLen - 22; ; i--) {
+        if (zGet32(tail.data() + i) == 0x06054B50U) {
+            const uint8_t *cand = tail.data() + i;
+            const uint16_t cLen = zGet16(cand + 20);
+            if (i + 22 + cLen == (size_t)tailLen) {
+                const uint64_t cOff = tailStart + i;
+                const uint16_t thisDisk = zGet16(cand + 4);
+                const uint16_t cdDisk = zGet16(cand + 6);
+                const uint16_t numEntriesDisk = zGet16(cand + 8);
+                const uint16_t numEntriesTotal = zGet16(cand + 10);
+                const uint32_t cCdSize32 = zGet32(cand + 12);
+                const uint32_t cCdOff32 = zGet32(cand + 16);
+
+                if (thisDisk == 0 && cdDisk == 0 && numEntriesDisk == numEntriesTotal
+                    && cCdSize32 > 0 && cCdSize32 != 0xFFFFFFFFU && cCdOff32 != 0xFFFFFFFFU
+                    && cCdSize32 <= cOff && cCdSize32 <= kMaxCdSize) {
+                    const uint64_t cCdAbs = cOff - cCdSize32;
+                    uint8_t cdSig[4];
+                    if ((cCdAbs & kMax32) == cCdOff32
+                        && readAt(ctx, cCdAbs, cdSig, 4)
+                        && zGet32(cdSig) == 0x02014B50U) {
+                        eocd = cand;
+                        eocdOffset = cOff;
+                        cdAbsOffset = cCdAbs;
+                        cdSize32 = cCdSize32;
+                        commentLen = cLen;
+                        foundEocd = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (i == 0) break;
+    }
+    if (!foundEocd)
+        return false;
+
+    // Reject archives that already carry a Zip64 EOCD locator.
+    if (eocdOffset >= 20) {
+        uint8_t locSig[4];
+        if (!readAt(ctx, eocdOffset - 20, locSig, 4))
+            return false;
+        if (zGet32(locSig) == 0x07064B50U)
+            return false;
+    }
+
+    std::vector<uint8_t> cdBuf(cdSize32);
+    if (!readAt(ctx, cdAbsOffset, cdBuf.data(), cdSize32))
+        return false;
+
+    plan.entries.clear();
+    size_t pos = 0;
+    while (pos < cdSize32) {
+        if (cdSize32 - pos < 46)
+            return false;
+        const uint8_t *rec = cdBuf.data() + pos;
+        if (zGet32(rec) != 0x02014B50U)
+            return false;
+
+        ZipOverflowEntry e;
+        e.cdRecordOffset = pos;
+        e.flags = zGet16(rec + 8);
+        e.method = zGet16(rec + 10);
+        e.crc = zGet32(rec + 16);
+        e.comp32 = zGet32(rec + 20);
+        e.uncomp32 = zGet32(rec + 24);
+        e.nameLen = zGet16(rec + 28);
+        e.extraLen = zGet16(rec + 30);
+        e.commentLen = zGet16(rec + 32);
+        const uint16_t diskStart = zGet16(rec + 34);
+        e.lhOff32 = zGet32(rec + 42);
+
+        const size_t recLen = 46 + (size_t)e.nameLen + e.extraLen + e.commentLen;
+        if (recLen > cdSize32 - pos)
+            return false;
+        if (diskStart != 0)
+            return false;
+        if (e.comp32 == 0xFFFFFFFFU || e.uncomp32 == 0xFFFFFFFFU || e.lhOff32 == 0xFFFFFFFFU)
+            return false;
+        if (e.extraLen > 0 && !validateExtraFieldsStrict(rec + 46 + e.nameLen, e.extraLen))
+            return false;
+
+        e.cdRecordLen = recLen;
+        plan.entries.push_back(std::move(e));
+        pos += recLen;
+    }
+
+    if (pos != cdSize32 || plan.entries.empty())
+        return false;
+
+    bool anyWrappedSize = false;
+    uint64_t minPos = 0;
+
+    for (size_t i = 0; i < plan.entries.size(); i++) {
+        ZipOverflowEntry &e = plan.entries[i];
+        const uint8_t *cdName = cdBuf.data() + e.cdRecordOffset + 46;
+
+        uint64_t cand = e.lhOff32;
+        if (cand < minPos) {
+            const uint64_t wraps = (minPos - cand + kWrap - 1) / kWrap;
+            if (wraps > (cdAbsOffset / kWrap) + 1)
+                return false;
+            cand += wraps * kWrap;
+        }
+
+        bool matched = false;
+        for (; cand + 30 <= cdAbsOffset; cand += kWrap) {
+            uint8_t lh[30];
+            if (!readAt(ctx, cand, lh, 30))
+                return false;
+            if (zGet32(lh) != 0x04034B50U)
+                continue;
+
+            const uint16_t lFlags = zGet16(lh + 6);
+            const uint16_t lMethod = zGet16(lh + 8);
+            const uint32_t lCrc = zGet32(lh + 14);
+            const uint32_t lComp32 = zGet32(lh + 18);
+            const uint32_t lUncomp32 = zGet32(lh + 22);
+            const uint16_t lNameLen = zGet16(lh + 26);
+            const uint16_t lExtraLen = zGet16(lh + 28);
+
+            if ((lFlags & 0x0808U) != (e.flags & 0x0808U))
+                continue;
+            if (lMethod != e.method || lNameLen != e.nameLen)
+                continue;
+            if (lComp32 == 0xFFFFFFFFU || lUncomp32 == 0xFFFFFFFFU)
+                return false;
+            if (!(e.flags & 0x0008U)) {
+                if (lCrc != e.crc || lComp32 != e.comp32 || lUncomp32 != e.uncomp32)
+                    continue;
+            }
+            if (cand + 30 + lNameLen + lExtraLen > cdAbsOffset)
+                continue;
+
+            std::vector<uint8_t> lName(lNameLen);
+            if (lNameLen > 0 && !readAt(ctx, cand + 30, lName.data(), lNameLen))
+                return false;
+            if (lNameLen > 0 && memcmp(lName.data(), cdName, lNameLen) != 0)
+                continue;
+
+            std::vector<uint8_t> lExtra(lExtraLen);
+            if (lExtraLen > 0 && !readAt(ctx, cand + 30 + lNameLen, lExtra.data(), lExtraLen))
+                return false;
+            if (lExtraLen > 0 && hasZip64ExtraField(lExtra.data(), lExtraLen))
+                return false;
+
+            if (i > 0) {
+                if (!finalizePrevEntrySize(readAt, ctx, cand, plan.entries[i - 1], anyWrappedSize))
+                    continue;
+            }
+
+            e.lhOff = cand;
+            e.dataOffset = cand + 30 + lNameLen + lExtraLen;
+            e.lhOrigExtraLen = lExtraLen;
+            matched = true;
+            minPos = e.dataOffset + e.comp32;
+            break;
+        }
+        if (!matched)
+            return false;
+    }
+
+    if (!finalizePrevEntrySize(readAt, ctx, cdAbsOffset, plan.entries.back(), anyWrappedSize))
+        return false;
+
+    // Offset-only wraps (all entries <4 GiB) are already handled cleanly by 7-Zip.
+    if (!anyWrappedSize)
+        return false;
+
+    // Compute virtual local header offsets (each patched >4 GiB local header
+    // grows by 20 bytes for its Zip64 extra field, and a patched entry with a
+    // data descriptor expands its DD to 24 bytes).
+    uint64_t delta = 0;
+    for (size_t i = 0; i < plan.entries.size(); i++) {
+        ZipOverflowEntry &e = plan.entries[i];
+        e.virtualLhOff = e.lhOff + delta;
+        if (e.comp64 > kMax32) {
+            if ((uint32_t)e.lhOrigExtraLen + 20 > 65535U)
+                return false;
+            delta += 20;
+            if (e.flags & 0x0008U)
+                delta += (24 - e.ddLen);
+        }
+    }
+
+    if (!buildSegments)
+        return true;
+
+    plan.mem.clear();
+    plan.segments.clear();
+    uint64_t vCursor = 0;
+
+    auto pushFileSeg = [&](uint64_t fileStart, uint64_t length) {
+        if (length == 0) return;
+        ZipVirtualSegment seg;
+        seg.vStart = vCursor;
+        seg.length = length;
+        seg.fileStart = fileStart;
+        seg.isMem = false;
+        plan.segments.push_back(seg);
+        vCursor += length;
+    };
+
+    auto pushMemSeg = [&](size_t memOffset, uint64_t length) {
+        if (length == 0) return;
+        ZipVirtualSegment seg;
+        seg.vStart = vCursor;
+        seg.length = length;
+        seg.memOffset = memOffset;
+        seg.isMem = true;
+        plan.segments.push_back(seg);
+        vCursor += length;
+    };
+
+    if (plan.entries[0].lhOff > 0)
+        pushFileSeg(0, plan.entries[0].lhOff);
+
+    for (size_t i = 0; i < plan.entries.size(); i++) {
+        const ZipOverflowEntry &e = plan.entries[i];
+        const uint64_t nextRawStart = (i + 1 < plan.entries.size()) ? plan.entries[i + 1].lhOff : cdAbsOffset;
+
+        if (e.comp64 > kMax32) {
+            const size_t rawLhLen = (size_t)(e.dataOffset - e.lhOff);
+            const size_t memStart = plan.mem.size();
+            plan.mem.resize(memStart + rawLhLen + 20);
+            if (!readAt(ctx, e.lhOff, plan.mem.data() + memStart, (uint32_t)rawLhLen))
+                return false;
+
+            uint8_t *lh = plan.mem.data() + memStart;
+            const uint16_t verNeeded = zGet16(lh + 4);
+            if (verNeeded < 45) zPut16(lh + 4, 45);
+            zPut32(lh + 18, 0xFFFFFFFFU);
+            zPut32(lh + 22, 0xFFFFFFFFU);
+            zPut16(lh + 28, (uint16_t)(e.lhOrigExtraLen + 20));
+
+            uint8_t *z64 = lh + rawLhLen;
+            zPut16(z64, 0x0001U);
+            zPut16(z64 + 2, 16);
+            for (int b = 0; b < 8; b++) z64[4 + b] = (uint8_t)((e.uncomp64 >> (b * 8)) & 0xFF);
+            for (int b = 0; b < 8; b++) z64[12 + b] = (uint8_t)((e.comp64 >> (b * 8)) & 0xFF);
+
+            pushMemSeg(memStart, rawLhLen + 20);
+            pushFileSeg(e.dataOffset, e.comp64);
+
+            if (e.flags & 0x0008U) {
+                const size_t ddStart = plan.mem.size();
+                zAppend32(plan.mem, 0x08074B50U);
+                zAppend32(plan.mem, e.crc);
+                zAppend64(plan.mem, e.comp64);
+                zAppend64(plan.mem, e.uncomp64);
+                pushMemSeg(ddStart, 24);
+            }
+        } else {
+            pushFileSeg(e.lhOff, nextRawStart - e.lhOff);
+        }
+    }
+
+    // Build virtual Central Directory with Zip64 extra fields where needed.
+    const uint64_t vCdOffset = vCursor;
+    const size_t cdMemStart = plan.mem.size();
+    for (const ZipOverflowEntry &e : plan.entries) {
+        const bool needUncomp64 = (e.uncomp64 > kMax32);
+        const bool needComp64 = (e.comp64 > kMax32);
+        const bool needOff64 = (e.virtualLhOff > kMax32);
+        const uint16_t z64Payload = (uint16_t)((needUncomp64 ? 8 : 0) + (needComp64 ? 8 : 0) + (needOff64 ? 8 : 0));
+
+        const size_t recStart = plan.mem.size();
+        const uint8_t *src = cdBuf.data() + e.cdRecordOffset;
+        plan.mem.insert(plan.mem.end(), src, src + e.cdRecordLen);
+
+        if (z64Payload > 0) {
+            if ((uint32_t)e.extraLen + 4 + z64Payload > 65535U)
+                return false;
+            uint8_t *dst = plan.mem.data() + recStart;
+            if (zGet16(dst + 6) < 45) zPut16(dst + 6, 45);
+            if (needComp64) zPut32(dst + 20, 0xFFFFFFFFU);
+            if (needUncomp64) zPut32(dst + 24, 0xFFFFFFFFU);
+            if (needOff64) zPut32(dst + 42, 0xFFFFFFFFU);
+            zPut16(dst + 30, (uint16_t)(e.extraLen + 4 + z64Payload));
+
+            // Insert Zip64 extra right after existing extra bytes (before comment).
+            std::vector<uint8_t> z64Block;
+            z64Block.reserve(4 + z64Payload);
+            zAppend16(z64Block, 0x0001U);
+            zAppend16(z64Block, z64Payload);
+            if (needUncomp64) zAppend64(z64Block, e.uncomp64);
+            if (needComp64) zAppend64(z64Block, e.comp64);
+            if (needOff64) zAppend64(z64Block, e.virtualLhOff);
+
+            const size_t insertPos = recStart + 46 + e.nameLen + e.extraLen;
+            plan.mem.insert(plan.mem.begin() + (ptrdiff_t)insertPos, z64Block.begin(), z64Block.end());
+        }
+    }
+    const uint64_t vCdSize = plan.mem.size() - cdMemStart;
+    pushMemSeg(cdMemStart, vCdSize);
+
+    // Zip64 EOCD (56 bytes)
+    const uint64_t vEcd64Offset = vCursor;
+    const size_t tailMemStart = plan.mem.size();
+    zAppend32(plan.mem, 0x06064B50U);
+    zAppend64(plan.mem, 44);
+    zAppend16(plan.mem, 45);
+    zAppend16(plan.mem, 45);
+    zAppend32(plan.mem, 0);
+    zAppend32(plan.mem, 0);
+    zAppend64(plan.mem, plan.entries.size());
+    zAppend64(plan.mem, plan.entries.size());
+    zAppend64(plan.mem, vCdSize);
+    zAppend64(plan.mem, vCdOffset);
+
+    // Zip64 EOCD Locator (20 bytes)
+    zAppend32(plan.mem, 0x07064B50U);
+    zAppend32(plan.mem, 0);
+    zAppend64(plan.mem, vEcd64Offset);
+    zAppend32(plan.mem, 1);
+
+    // Classic EOCD (22 bytes + original comment)
+    const uint16_t clampedEntries = plan.entries.size() >= 0xFFFF ? 0xFFFFU : (uint16_t)plan.entries.size();
+    zAppend32(plan.mem, 0x06054B50U);
+    zAppend16(plan.mem, 0);
+    zAppend16(plan.mem, 0);
+    zAppend16(plan.mem, clampedEntries);
+    zAppend16(plan.mem, clampedEntries);
+    zAppend32(plan.mem, vCdSize > kMax32 ? 0xFFFFFFFFU : (uint32_t)vCdSize);
+    zAppend32(plan.mem, 0xFFFFFFFFU);
+    zAppend16(plan.mem, commentLen);
+    if (commentLen > 0)
+        plan.mem.insert(plan.mem.end(), eocd + 22, eocd + 22 + commentLen);
+
+    pushMemSeg(tailMemStart, plan.mem.size() - tailMemStart);
+    plan.totalSize = vCursor;
+    return true;
+}
+
+static bool readInStreamAt(void *ctx, uint64_t offset, uint8_t *buffer, uint32_t length) {
+    IInStream *stream = static_cast<IInStream *>(ctx);
+    if (length == 0) return true;
+    if (offset >= (1ULL << 62)) return false;
+    if (stream->Seek((Int64)offset, STREAM_SEEK_SET, nullptr) != S_OK)
+        return false;
+    size_t processed = length;
+    if (ReadStream(stream, buffer, &processed) != S_OK)
+        return false;
+    return processed == length;
+}
+
+class CZipOverflowInStream final : public IInStream, public CMyUnknownImp {
+    Z7_COM_UNKNOWN_IMP_1(IInStream)
+
+    CMyComPtr<IInStream> _stream;
+    ZipOverflowPlan _plan;
+    uint64_t _pos = 0;
+
+public:
+    CZipOverflowInStream(IInStream *stream, ZipOverflowPlan &&plan)
+        : _stream(stream), _plan(std::move(plan)) {}
+
+    Z7_COM7F_IMF(Read(void *data, UInt32 size, UInt32 *processedSize)) {
+        if (processedSize) *processedSize = 0;
+        if (size == 0 || _pos >= _plan.totalSize)
+            return S_OK;
+
+        uint8_t *dst = static_cast<uint8_t *>(data);
+        UInt32 remaining = size;
+        UInt32 totalRead = 0;
+
+        while (remaining > 0 && _pos < _plan.totalSize) {
+            auto it = std::upper_bound(
+                _plan.segments.begin(),
+                _plan.segments.end(),
+                _pos,
+                [](uint64_t p, const ZipVirtualSegment &seg) { return p < seg.vStart; }
+            );
+            if (it == _plan.segments.begin())
+                return E_FAIL;
+            --it;
+
+            const uint64_t inSeg = _pos - it->vStart;
+            const uint64_t avail = it->length - inSeg;
+            const UInt32 chunk = (UInt32)std::min<uint64_t>(remaining, avail);
+
+            if (it->isMem) {
+                memcpy(dst + totalRead, _plan.mem.data() + it->memOffset + (size_t)inSeg, chunk);
+                _pos += chunk;
+                totalRead += chunk;
+                remaining -= chunk;
+            } else {
+                const uint64_t filePos = it->fileStart + inSeg;
+                if (_stream->Seek((Int64)filePos, STREAM_SEEK_SET, nullptr) != S_OK)
+                    return E_FAIL;
+                UInt32 got = 0;
+                const HRESULT hr = _stream->Read(dst + totalRead, chunk, &got);
+                _pos += got;
+                totalRead += got;
+                remaining -= got;
+                if (hr != S_OK || got == 0) {
+                    if (processedSize) *processedSize = totalRead;
+                    return hr;
+                }
+            }
+        }
+
+        if (processedSize) *processedSize = totalRead;
+        return S_OK;
+    }
+
+    Z7_COM7F_IMF(Seek(Int64 offset, UInt32 seekOrigin, UInt64 *newPosition)) {
+        __int128 base = 0;
+        switch (seekOrigin) {
+        case STREAM_SEEK_SET: base = 0; break;
+        case STREAM_SEEK_CUR: base = (__int128)_pos; break;
+        case STREAM_SEEK_END: base = (__int128)_plan.totalSize; break;
+        default: return STG_E_INVALIDFUNCTION;
+        }
+        const __int128 target = base + (__int128)offset;
+        if (target < 0)
+            return E_INVALIDARG;
+        if (target > (__int128)(1ULL << 62))
+            return E_INVALIDARG;
+        _pos = (uint64_t)target;
+        if (newPosition) *newPosition = _pos;
+        return S_OK;
+    }
+};
+
+extern "C" bool sz_plan_zip_overflow_repair(
+    uint64_t file_size,
+    sz_read_at_fn read_at,
+    void *context,
+    SZZipOverflowEntry *out_entries,
+    uint32_t max_entries,
+    uint32_t *out_entry_count
+) {
+    if (!read_at) return false;
+    ZipOverflowPlan plan;
+    if (!planZipOverflowRepair(file_size, read_at, context, plan, false)) {
+        if (out_entry_count) *out_entry_count = 0;
+        return false;
+    }
+    if (out_entry_count) *out_entry_count = (uint32_t)plan.entries.size();
+    if (out_entries) {
+        const uint32_t n = std::min(max_entries, (uint32_t)plan.entries.size());
+        for (uint32_t i = 0; i < n; i++) {
+            const ZipOverflowEntry &e = plan.entries[i];
+            out_entries[i].compressed_size = e.comp64;
+            out_entries[i].uncompressed_size = e.uncomp64;
+            out_entries[i].local_header_offset = e.lhOff;
+            out_entries[i].virtual_local_header_offset = e.virtualLhOff;
+        }
+    }
+    return true;
+}
+
+/// Opens `stream` with the zip handler `archive`, wrapping classic >4 GiB
+/// non-Zip64 archives whose stored entry sizes wrapped modulo 2^32.
+static HRESULT openZip(IInArchive *archive, IInStream *stream, const UInt64 *maxCheckStart,
+                       IArchiveOpenCallback *callback)
+{
+    UInt64 fileSize = 0;
+    if (stream->Seek(0, STREAM_SEEK_END, &fileSize) == S_OK && fileSize > 0xFFFFFFFFULL) {
+        ZipOverflowPlan plan;
+        if (planZipOverflowRepair(fileSize, readInStreamAt, stream, plan, true)) {
+            auto *repaired = new CZipOverflowInStream(stream, std::move(plan));
+            CMyComPtr<IInStream> repairedRef = repaired;
+            const HRESULT hr = archive->Open(repaired, maxCheckStart, callback);
+            if (hr == S_OK)
+                return S_OK;
+            archive->Close();
+        }
+    }
+    stream->Seek(0, STREAM_SEEK_SET, nullptr);
+    return archive->Open(stream, maxCheckStart, callback);
+}
+
 /// Opens `stream` with the ISO handler `archive`, see CJolietFirstInStream.
 static HRESULT openIso(IInArchive *archive, IInStream *stream, const UInt64 *maxCheckStart,
                        IArchiveOpenCallback *callback)
@@ -515,7 +1214,8 @@ static HRESULT tryOpenStream(
         const std::string format = PropVariantToUTF8(propName);
 
         hr = format == "Iso" ? openIso(archive, stream, &maxCheckStart, callback)
-                             : archive->Open(stream, &maxCheckStart, callback);
+             : format == "zip" ? openZip(archive, stream, &maxCheckStart, callback)
+                               : archive->Open(stream, &maxCheckStart, callback);
         if (hr == S_OK) {
             archiveOut = archive;
             formatOut = format;
