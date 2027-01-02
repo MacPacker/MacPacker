@@ -2179,6 +2179,40 @@ static bool reportsDamage(IInArchive *archive, UInt32 &found, std::string &messa
     return own != 0 || hasMessage;
 }
 
+int sz_test_entry(SZArchiveRef archive, uint32_t index, char **error_out) {
+    if (!archive) {
+        if (error_out) *error_out = strdup("Invalid arguments");
+        return SZ_EXTRACT_FAILED;
+    }
+    try {
+        auto *handle = static_cast<SZArchiveHandle *>(archive);
+
+        auto *callback = new CExtractCallback(handle->activeArchive(), handle->sourceName,
+                                                handle->decodedPaths, FString(),
+                                                handle->password, handle->hasPassword,
+                                                nullptr, nullptr);
+        CMyComPtr<IArchiveExtractCallback> callbackRef(callback);
+        callback->testing = true;
+
+        const HRESULT hr = handle->activeArchive()->Extract(&index, 1, 1, callback);
+
+        if (callback->aborted || hr == E_ABORT)
+            return SZ_EXTRACT_ABORTED;
+        if (callback->failedOpResult == NArchive::NExtract::NOperationResult::kWrongPassword)
+            return SZ_EXTRACT_WRONG_PASSWORD;
+        if (hr != S_OK && hr != S_FALSE) {
+            if (error_out) *error_out = strdup("The entry could not be tested");
+            return SZ_EXTRACT_FAILED;
+        }
+        if (!callback->failedEntries.empty() || hr == S_FALSE)
+            return SZ_TEST_DAMAGED;
+        return SZ_EXTRACT_OK;
+    } catch (...) {
+        if (error_out) *error_out = strdup("Internal error during the test");
+        return SZ_EXTRACT_FAILED;
+    }
+}
+
 int sz_test_all(SZArchiveRef archive,
                 sz_progress_callback progress, void *progress_context,
                 uint32_t **damaged_out, int32_t **damaged_results_out,

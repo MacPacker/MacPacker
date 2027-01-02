@@ -259,7 +259,9 @@ extension AllCoreTests {
                 let destination = try tempDirectory()
                 defer { try? FileManager.default.removeItem(at: destination) }
 
-                let load = try await engine.loadArchive(url: url, passwordResolver: answers.resolver)
+                // Load without answering so extract itself is exercised with
+                // the wrong password and verified not to leave a 0-byte file.
+                let load = try await engine.loadArchive(url: url, passwordResolver: neverResolves)
                 let hello = try #require(load.items.values.first { $0.virtualPath == helloPath })
 
                 await #expect(throws: (any Error).self, "\(engineName)/\(name): wrong password reported success") {
@@ -285,12 +287,10 @@ extension AllCoreTests {
         @Test(arguments: ["zip_zipcrypto.zip", "zip_aes256.zip", "7z_aes256.7z"])
         func wrongPasswordIsRepromptedThenSucceeds(name: String) async throws {
             for (engineName, engine) in engines() {
-                // Three answers for two openings and one correction: listing the
-                // archive opens it and takes the first, extracting opens it again
-                // and takes the second, and only then does the wrong password
-                // show — nothing in a zip or a 7z lets one be checked earlier.
-                // That third request is the one that has to arrive as attempt 2.
-                let answers = PasswordAnswers("wrong-first-try", "wrong-again", correctPassword)
+                // Load verifies the password on open: attempt 1 is rejected and
+                // reprompted as attempt 2; extract then receives the accepted
+                // password on its own fresh open (attempt 1).
+                let answers = PasswordAnswers("wrong-first-try", correctPassword, correctPassword)
                 let url = fixture(name)
                 let destination = try tempDirectory()
                 defer { try? FileManager.default.removeItem(at: destination) }
@@ -312,7 +312,7 @@ extension AllCoreTests {
                 )
                 let attempts = await answers.attempts
                 #expect(
-                    attempts.suffix(2) == [1, 2],
+                    attempts == [1, 2, 1],
                     "\(engineName)/\(name): attempt counter did not advance, got \(attempts)"
                 )
             }
@@ -360,20 +360,28 @@ extension AllCoreTests {
                 let destination = try tempDirectory()
                 defer { try? FileManager.default.removeItem(at: destination) }
 
-                let load = try await engine.loadArchive(url: url, passwordResolver: answers.resolver)
+                await #expect(throws: (any Error).self, "\(engineName)/\(name) load") {
+                    _ = try await engine.loadArchive(url: url, passwordResolver: answers.resolver)
+                }
+                let loadPrompted = await answers.callCount
+                #expect(loadPrompted <= 21, "\(engineName)/\(name) load: asked \(loadPrompted) times before giving up")
+
+                // Also verify extract itself terminates when loaded without a password.
+                let extractAnswers = PasswordAnswers.always("definitely-not-the-password")
+                let load = try await engine.loadArchive(url: url, passwordResolver: neverResolves)
                 let hello = try #require(load.items.values.first { $0.virtualPath == helloPath })
 
-                await #expect(throws: (any Error).self, "\(engineName)/\(name)") {
+                await #expect(throws: (any Error).self, "\(engineName)/\(name) extract") {
                     _ = try await engine.extract(
                         items: [hello],
                         from: url,
                         to: destination,
-                        passwordResolver: answers.resolver
+                        passwordResolver: extractAnswers.resolver
                     )
                 }
 
-                let prompted = await answers.callCount
-                #expect(prompted <= 21, "\(engineName)/\(name): asked \(prompted) times before giving up")
+                let extractPrompted = await extractAnswers.callCount
+                #expect(extractPrompted <= 21, "\(engineName)/\(name) extract: asked \(extractPrompted) times before giving up")
             }
         }
 
@@ -391,10 +399,8 @@ extension AllCoreTests {
             state.open(url: fixture("zip_aes256.zip"))
             try await state.openTask?.value
 
-            let hello = try #require(state.entries.values.first { $0.virtualPath == helloPath })
-            await #expect(throws: (any Error).self) {
-                _ = try await state.extractToTemp(item: hello)
-            }
+            #expect(state.error != nil, "open accepted an always-wrong password")
+            #expect(state.entries.isEmpty, "archive stayed open after exhausting attempts")
 
             let count = await prompts.value
             #expect(count > 1, "the cached wrong password was never re-asked")
@@ -677,7 +683,7 @@ extension AllCoreTests {
                 // afterwards. Covered by xadCannotOpenHeaderEncryptedArchives.
                 if engineName == "xad" && name.contains("encrypted_header") { continue }
 
-                let answers = PasswordAnswers("wrong-first-try", correctPassword)
+                let answers = PasswordAnswers("wrong-first-try", correctPassword, correctPassword)
                 let url = fixture(name)
                 let destination = try tempDirectory()
                 defer { try? FileManager.default.removeItem(at: destination) }
@@ -1457,11 +1463,12 @@ extension AllCoreTests {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             let center = ExtractionProgressCenter()
             state.progressCenter = center
-            state.passwordProvider = { _ in "definitely-not-the-password" }
-
+            // Open without a prompt so listing succeeds and extraction itself
+            // exercises exhausting password attempts into the progress window.
             state.open(url: fixture("zip_aes256.zip"))
             try await state.openTask?.value
 
+            state.passwordProvider = { _ in "definitely-not-the-password" }
             let hello = try #require(state.entries.values.first { $0.virtualPath == helloPath })
             state.extract(items: [hello], to: try tempDirectory(), smart: false)
 
@@ -1769,6 +1776,435 @@ extension AllCoreTests {
             _ = try await engine.extract(items: Array(loaded.items.values), from: archive,
                                          to: out, passwordResolver: { _ in correctPassword })
             #expect(contents(of: out.appendingPathComponent("secret.txt")) == plainContents, "through \(reader)")
+        }
+
+        // MARK: - Wrong password rejected on open (#449)
+
+        enum OpenFixtureKind: String, CaseIterable, Sendable {
+            case zipCryptoCLI
+            case zipAES256
+            case sevenZAES256
+        }
+
+        private func encryptedOpenFixture(
+            _ kind: OpenFixtureKind,
+            password: String = correctPassword,
+            in dir: URL
+        ) throws -> (url: URL, entryPath: String, expectedContents: String) {
+            switch kind {
+            case .zipCryptoCLI:
+                let source = dir.appendingPathComponent("cli-src-\(UUID().uuidString)")
+                try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+                let fileName = "secret.txt"
+                let text = "secret zipcrypto payload\n"
+                try Data(text.utf8).write(to: source.appendingPathComponent(fileName))
+                let archive = dir.appendingPathComponent("cli-\(UUID().uuidString).zip")
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+                process.currentDirectoryURL = source
+                process.arguments = ["-P", password, "-q", archive.path, fileName]
+                try process.run()
+                process.waitUntilExit()
+                #expect(process.terminationStatus == 0, "/usr/bin/zip exited with \(process.terminationStatus)")
+                return (archive, fileName, text)
+            case .zipAES256:
+                let archive = dir.appendingPathComponent("aes-\(UUID().uuidString).zip")
+                let text = "secret aes payload\n"
+                try SevenZipArchive.writeArchive(
+                    destination: archive,
+                    items: [.addData(archivePath: "secret.txt", data: Data(text.utf8))],
+                    options: .init(format: .zip, password: password, encryption: .aes256))
+                return (archive, "secret.txt", text)
+            case .sevenZAES256:
+                let archive = dir.appendingPathComponent("aes-\(UUID().uuidString).7z")
+                let text = "secret 7z payload\n"
+                try SevenZipArchive.writeArchive(
+                    destination: archive,
+                    items: [.addData(archivePath: "secret.txt", data: Data(text.utf8))],
+                    options: .init(format: .sevenZ, password: password))
+                return (archive, "secret.txt", text)
+            }
+        }
+
+        private func zeroByteAndNonEmptyArchive(
+            encryption: CompressionOptions.Encryption,
+            in dir: URL
+        ) throws -> URL {
+            let archive = dir.appendingPathComponent("zero-and-nonempty-\(encryption.rawValue)-\(UUID().uuidString).zip")
+            try SevenZipArchive.writeArchive(
+                destination: archive,
+                items: [
+                    .addData(archivePath: "empty.txt", data: Data()),
+                    .addData(archivePath: "nonempty.txt", data: Data("non-empty payload\n".utf8)),
+                ],
+                options: .init(format: .zip, password: correctPassword, encryption: encryption))
+            return archive
+        }
+
+        private func zeroByteAndNonEmpty7z(in dir: URL) throws -> URL {
+            let archive = dir.appendingPathComponent("zero-and-nonempty-\(UUID().uuidString).7z")
+            try SevenZipArchive.writeArchive(
+                destination: archive,
+                items: [
+                    .addData(archivePath: "empty.txt", data: Data()),
+                    .addData(archivePath: "nonempty.txt", data: Data("non-empty payload\n".utf8)),
+                ],
+                options: .init(format: .sevenZ, password: correctPassword))
+            return archive
+        }
+
+        private func zeroByteOnlyZip(
+            encryption: CompressionOptions.Encryption,
+            in dir: URL
+        ) throws -> URL {
+            let archive = dir.appendingPathComponent("zero-only-\(encryption.rawValue)-\(UUID().uuidString).zip")
+            try SevenZipArchive.writeArchive(
+                destination: archive,
+                items: [.addData(archivePath: "empty.txt", data: Data())],
+                options: .init(format: .zip, password: correctPassword, encryption: encryption))
+            return archive
+        }
+
+        /// #449: a wrong password must be rejected during `loadArchive` itself
+        /// and reprompted with `attempt == 2` before extraction is even attempted.
+        @Test(arguments: ZipReader.allCases, OpenFixtureKind.allCases)
+        func wrongPasswordIsRejectedOnOpenAndReprompted(
+            _ reader: ZipReader,
+            _ kind: OpenFixtureKind
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try encryptedOpenFixture(kind, in: dir)
+
+            let answers = PasswordAnswers("wrong-first-try", correctPassword)
+            let loaded = try await reader.engine.loadArchive(
+                url: fixture.url,
+                passwordResolver: answers.resolver
+            )
+
+            let attempts = await answers.attempts
+            #expect(attempts == [1, 2],
+                    "\(reader)/\(kind.rawValue): expected [1, 2] during loadArchive, got \(attempts)")
+            #expect(loaded.items.values.contains { $0.virtualPath == fixture.entryPath })
+        }
+
+        /// After a wrong-first-then-right open on a Finder-tagged archive, XAD
+        /// (and 7-Zip) must still restore the Finder tag when extracting.
+        @Test(arguments: ZipReader.allCases, formats)
+        func finderTagSurvivesWrongFirstPasswordAtOpen(
+            _ reader: ZipReader,
+            _ format: CompressionOptions.Format
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try taggedArchive(format, in: dir)
+
+            let answers = PasswordAnswers("wrong-first-try", correctPassword)
+            let engine = reader.engine
+            let loaded = try await engine.loadArchive(
+                url: archive,
+                passwordResolver: answers.resolver
+            )
+            #expect(await answers.attempts == [1, 2],
+                    "\(reader)/\(format.rawValue): expected [1, 2] during loadArchive")
+
+            let out = dir.appendingPathComponent("out")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            _ = try await engine.extract(
+                items: Array(loaded.items.values),
+                from: archive,
+                to: out,
+                passwordResolver: { _ in correctPassword }
+            )
+
+            #expect(contents(of: out.appendingPathComponent("tagged.txt")) == taggedContents)
+            #expect(extendedAttribute(tagName, at: out.appendingPathComponent("tagged.txt"))
+                    == Data(tagValue.utf8),
+                    "Finder tag lost through \(reader) on \(format.rawValue)")
+        }
+
+        /// Wrong password followed by Cancel (`nil`) must reject the open
+        /// instead of opening the archive with the wrong password.
+        @Test(arguments: ZipReader.allCases, OpenFixtureKind.allCases)
+        func wrongPasswordThenCancelRejectsOpen(
+            _ reader: ZipReader,
+            _ kind: OpenFixtureKind
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try encryptedOpenFixture(kind, in: dir)
+
+            let answers = PasswordAnswers("wrong-first-try")
+            do {
+                _ = try await reader.engine.loadArchive(
+                    url: fixture.url,
+                    passwordResolver: answers.resolver
+                )
+                Issue.record("\(reader)/\(kind.rawValue): open accepted a wrong password then cancel")
+            } catch ArchiveError.passwordCancelled {
+                // expected
+            } catch {
+                Issue.record("\(reader)/\(kind.rawValue): expected passwordCancelled, got \(error)")
+            }
+            let attempts = await answers.attempts
+            #expect(attempts == [1, 2],
+                    "\(reader)/\(kind.rawValue): got \(attempts)")
+        }
+
+        /// An always-wrong password at open must terminate within the attempt
+        /// ceiling with a readable error instead of accepting or looping forever.
+        @Test(.timeLimit(.minutes(1)), arguments: ZipReader.allCases, OpenFixtureKind.allCases)
+        func alwaysWrongPasswordAtOpenTerminatesWithinLimit(
+            _ reader: ZipReader,
+            _ kind: OpenFixtureKind
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try encryptedOpenFixture(kind, in: dir)
+
+            let answers = PasswordAnswers.always("definitely-not-the-password")
+            do {
+                _ = try await reader.engine.loadArchive(
+                    url: fixture.url,
+                    passwordResolver: answers.resolver
+                )
+                Issue.record("\(reader)/\(kind.rawValue): open accepted an always-wrong password")
+            } catch {
+                #expect(
+                    error.localizedDescription.localizedCaseInsensitiveContains("password"),
+                    "\(reader)/\(kind.rawValue): expected readable password error, got \(error.localizedDescription)"
+                )
+            }
+            let count = await answers.callCount
+            #expect(count > 1, "\(reader)/\(kind.rawValue): never reprompted")
+            #expect(count <= 21, "\(reader)/\(kind.rawValue): asked \(count) times before giving up")
+        }
+
+        /// When an archive has both a 0-byte encrypted file and a non-empty
+        /// encrypted file, probing must skip the 0-byte file and still reject
+        /// a wrong password at open.
+        @Test(arguments: ZipReader.allCases, CompressionOptions.Encryption.allCases)
+        func zeroBytePlusNonEmptyZipRejectsWrongPasswordOnOpen(
+            _ reader: ZipReader,
+            _ encryption: CompressionOptions.Encryption
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try zeroByteAndNonEmptyArchive(encryption: encryption, in: dir)
+
+            let answers = PasswordAnswers("wrong-first-try", correctPassword)
+            _ = try await reader.engine.loadArchive(url: archive, passwordResolver: answers.resolver)
+            let attempts = await answers.attempts
+            #expect(attempts == [1, 2],
+                    "\(reader)/\(encryption.rawValue): got \(attempts)")
+        }
+
+        @Test(arguments: ZipReader.allCases)
+        func zeroBytePlusNonEmpty7zRejectsWrongPasswordOnOpen(_ reader: ZipReader) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try zeroByteAndNonEmpty7z(in: dir)
+
+            let answers = PasswordAnswers("wrong-first-try", correctPassword)
+            _ = try await reader.engine.loadArchive(url: archive, passwordResolver: answers.resolver)
+            let attempts = await answers.attempts
+            #expect(attempts == [1, 2],
+                    "\(reader)/7z: got \(attempts)")
+        }
+
+        /// A 0-byte-only encrypted zip (ZipCrypto or WinZip AES) must reject a
+        /// wrong password at open without crashing or accepting the wrong one.
+        @Test(arguments: ZipReader.allCases, CompressionOptions.Encryption.allCases)
+        func zeroByteOnlyEncryptedZipRejectsWrongPasswordOnOpen(
+            _ reader: ZipReader,
+            _ encryption: CompressionOptions.Encryption
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try zeroByteOnlyZip(encryption: encryption, in: dir)
+
+            let answers = PasswordAnswers("wrong-first-try", correctPassword)
+            _ = try await reader.engine.loadArchive(url: archive, passwordResolver: answers.resolver)
+            let attempts = await answers.attempts
+            #expect(attempts == [1, 2],
+                    "\(reader)/\(encryption.rawValue): got \(attempts)")
+        }
+
+        /// End-to-end `ArchiveState.open(url:)`: wrong password on attempt 1
+        /// is rejected and reprompted with `attempt == 2` during open; the right
+        /// password is cached so `extractToTemp` needs 0 additional prompts.
+        @MainActor
+        @Test(arguments: ZipReader.allCases, OpenFixtureKind.allCases)
+        func archiveStateOpenRejectsWrongPasswordCachesRight(
+            _ reader: ZipReader,
+            _ kind: OpenFixtureKind
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try encryptedOpenFixture(kind, in: dir)
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: reader.selector)
+            let requests = RequestLog()
+            state.passwordProvider = { request in
+                await requests.record(request)
+                return request.attempt == 1 ? "wrong-first-try" : correctPassword
+            }
+
+            state.open(url: fixture.url)
+            try await state.openTask?.value
+
+            let openSeen = await requests.seen
+            let name = fixture.url.lastPathComponent
+            #expect(openSeen == ["\(name)@1", "\(name)@2"],
+                    "\(reader)/\(kind.rawValue): expected reprompt during open, got \(openSeen)")
+            #expect(state.error == nil, "\(reader)/\(kind.rawValue): \(state.error ?? "")")
+            #expect(state.openError == nil)
+
+            let item = try #require(state.entries.values.first { $0.virtualPath == fixture.entryPath })
+            let extracted = try await state.extractToTemp(item: item)
+            #expect(contents(of: extracted) == fixture.expectedContents)
+            let allSeen = await requests.seen
+            #expect(allSeen.count == 2,
+                    "\(reader)/\(kind.rawValue): expected cached password with 0 extra prompts, got \(allSeen)")
+        }
+
+        /// End-to-end `ArchiveState.openInPlace(item:)` (disclosure triangle):
+        /// wrong password is rejected during nested open, reprompted with
+        /// `attempt == 2`, right password cached for subsequent extraction.
+        @MainActor
+        @Test(arguments: ZipReader.allCases)
+        func archiveStateOpenInPlaceRejectsWrongPasswordCachesRight(_ reader: ZipReader) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let inner = try encryptedOpenFixture(.zipAES256, in: dir)
+            let outer = dir.appendingPathComponent("outer-\(UUID().uuidString).zip")
+            try SevenZipArchive.writeArchive(
+                destination: outer,
+                items: [.addFile(archivePath: "inner.zip", diskPath: inner.url)],
+                options: .init(format: .zip))
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: reader.selector)
+            let requests = RequestLog()
+            state.passwordProvider = { request in
+                await requests.record(request)
+                return request.attempt == 1 ? "wrong-first-try" : correctPassword
+            }
+
+            state.open(url: outer)
+            try await state.openTask?.value
+
+            let innerItem = try #require(state.entries.values.first { $0.name == "inner.zip" })
+            try await state.openInPlace(item: innerItem)
+
+            let openSeen = await requests.seen
+            #expect(openSeen == ["inner.zip@1", "inner.zip@2"],
+                    "\(reader): expected reprompt during openInPlace, got \(openSeen)")
+            #expect(innerItem.children != nil, "\(reader): nested archive did not open")
+
+            let secret = try #require(state.entries.values.first { $0.name == inner.entryPath })
+            let extracted = try await state.extractToTemp(item: secret)
+            #expect(contents(of: extracted) == inner.expectedContents)
+            let allSeen = await requests.seen
+            #expect(allSeen.count == 2,
+                    "\(reader): expected 0 extra prompts after openInPlace, got \(allSeen)")
+        }
+
+        /// Wrong password then cancel during `ArchiveState.open(url:)` leaves
+        /// the archive closed (`entries.isEmpty`) and does not cache the wrong
+        /// password.
+        @MainActor
+        @Test(arguments: ZipReader.allCases, OpenFixtureKind.allCases)
+        func archiveStateOpenWrongThenCancelStaysClosedAndDropsCache(
+            _ reader: ZipReader,
+            _ kind: OpenFixtureKind
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try encryptedOpenFixture(kind, in: dir)
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: reader.selector)
+            let firstRequests = RequestLog()
+            state.passwordProvider = { request in
+                await firstRequests.record(request)
+                return request.attempt == 1 ? "wrong-first-try" : nil
+            }
+
+            state.open(url: fixture.url)
+            try await state.openTask?.value
+
+            #expect(state.entries.isEmpty,
+                    "\(reader)/\(kind.rawValue): archive stayed open after wrong password + cancel")
+            #expect(state.hasArchive == false)
+            #expect(state.openError != nil)
+            let firstSeen = await firstRequests.seen
+            #expect(firstSeen.count == 2,
+                    "\(reader)/\(kind.rawValue): got \(firstSeen)")
+
+            // Reopening must start fresh at attempt 1 rather than reusing the wrong password.
+            let secondRequests = RequestLog()
+            state.passwordProvider = { request in
+                await secondRequests.record(request)
+                return request.attempt == 1 ? correctPassword : nil
+            }
+            state.open(url: fixture.url)
+            try await state.openTask?.value
+
+            let name = fixture.url.lastPathComponent
+            let secondSeen = await secondRequests.seen
+            #expect(secondSeen == ["\(name)@1"],
+                    "\(reader)/\(kind.rawValue): wrong password remained cached, got \(secondSeen)")
+            #expect(!state.entries.isEmpty)
+        }
+
+        /// Quick Look / Finder Extract Here (`passwordProvider == nil`) still
+        /// opens encrypted archives cleanly to show names without verifying.
+        @MainActor
+        @Test(arguments: ZipReader.allCases)
+        func archiveStateOpenWithoutProviderListsCleanly(_ reader: ZipReader) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try encryptedOpenFixture(.zipAES256, in: dir)
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: reader.selector)
+            // deliberately nil passwordProvider
+            state.open(url: fixture.url)
+            try await state.openTask?.value
+
+            #expect(state.openError == nil, "\(reader): \(state.openError ?? "")")
+            #expect(state.entries.values.contains { $0.virtualPath == fixture.entryPath }, "\(reader)")
+            #expect(state.isEncrypted == true, "\(reader)")
+        }
+
+        /// Drag-hover (`openInPlace(item:, askingForPassword: false)`) still
+        /// succeeds cleanly without prompting or verifying.
+        @MainActor
+        @Test(arguments: ZipReader.allCases)
+        func archiveStateOpenInPlaceWithoutAskingListsCleanly(_ reader: ZipReader) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let inner = try encryptedOpenFixture(.zipAES256, in: dir)
+            let outer = dir.appendingPathComponent("outer-\(UUID().uuidString).zip")
+            try SevenZipArchive.writeArchive(
+                destination: outer,
+                items: [.addFile(archivePath: "inner.zip", diskPath: inner.url)],
+                options: .init(format: .zip))
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: reader.selector)
+            let requests = RequestLog()
+            state.passwordProvider = { request in
+                await requests.record(request)
+                return "wrong-never-used"
+            }
+
+            state.open(url: outer)
+            try await state.openTask?.value
+
+            let innerItem = try #require(state.entries.values.first { $0.name == "inner.zip" })
+            try await state.openInPlace(item: innerItem, askingForPassword: false)
+
+            let seen = await requests.seen
+            #expect(seen.isEmpty, "\(reader): drag-hover prompted \(seen)")
+            #expect(innerItem.children != nil, "\(reader): drag-hover did not list nested archive")
         }
     }
 }

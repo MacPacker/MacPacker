@@ -632,7 +632,7 @@ let package = Package(
         .target(
             name: "XADMaster",
             path: "Sources/XADMaster",
-            sources: xadMasterSources + xadMasterMacSources + ["UniversalDetector/UniversalDetector.m"],
+            sources: xadMasterSources + xadMasterMacSources + ["UniversalDetector/UniversalDetector.m", "XADTestEntry.m"],
             publicHeadersPath: "include",
             cSettings: [
                 .headerSearchPath("XADMaster"),

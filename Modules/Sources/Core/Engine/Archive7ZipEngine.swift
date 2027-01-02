@@ -49,7 +49,8 @@ final actor Archive7ZipEngine: ArchiveEngine {
         let (szip, nameEncoding) = try await Self.open(
             url: url,
             attempts: ArchivePasswordAttempts(url: url, resolver: passwordResolver),
-            nameEncoding: nameEncoding)
+            nameEncoding: nameEncoding,
+            verifyPassword: true)
 
         var items: [UUID: ArchiveItem] = [:]
         var uncompressedSizeOverall: Int64 = 0
@@ -295,10 +296,26 @@ final actor Archive7ZipEngine: ArchiveEngine {
     /// - Parameter nameEncoding: what the user picked for the names, if anything.
     /// - Returns: the archive, with its names read, and the encoding they were
     ///   read in, for an archive that does not declare one.
+    /// Picks the cheapest encrypted non-directory entry to probe when verifying
+    /// a password on open. Prefers non-empty entries so a 0-byte file cannot
+    /// skip decryption checks when real encrypted data exists.
+    private static func passwordProbeEntry(in entries: [SevenZipEntry]) -> SevenZipEntry? {
+        let encryptedFiles = entries.filter { $0.isEncrypted && !$0.isDirectory }
+        if let nonEmpty = encryptedFiles.filter({ $0.size > 0 })
+            .min(by: { ($0.size, $0.packedSize, $0.index) < ($1.size, $1.packedSize, $1.index) }) {
+            return nonEmpty
+        }
+        return encryptedFiles.min(by: {
+            ($0.packedSize > 0 ? 0 : 1, $0.packedSize, $0.index)
+                < ($1.packedSize > 0 ? 0 : 1, $1.packedSize, $1.index)
+        })
+    }
+
     private static func open(
         url: URL,
         attempts: ArchivePasswordAttempts,
-        nameEncoding: ArchiveNameEncoding?
+        nameEncoding: ArchiveNameEncoding?,
+        verifyPassword: Bool = false
     ) async throws -> (SevenZipArchive, ArchiveNameEncoding?) {
         // Every open is logged before 7-Zip reads anything, and once the names
         // are read: a hang between the two is in 7-Zip, or in a password prompt
@@ -316,9 +333,25 @@ final actor Archive7ZipEngine: ArchiveEngine {
             }
         }()
 
-        if !archive.hasPassword, try archive.entries.contains(where: \.isEncrypted),
-           let password = try await attempts.nextIfOffered() {
-            archive.setPassword(password)
+        let entries = try archive.entries
+        if !archive.hasPassword, entries.contains(where: \.isEncrypted),
+           let firstPassword = try await attempts.nextIfOffered() {
+            if verifyPassword, let probe = Self.passwordProbeEntry(in: entries) {
+                var candidate = firstPassword
+                while true {
+                    archive.setPassword(candidate)
+                    do {
+                        _ = try await runBlocking {
+                            try archive.test(index: probe.index)
+                        }
+                        break
+                    } catch SevenZipError.passwordMissing, SevenZipError.passwordWrong {
+                        candidate = try await attempts.next()
+                    }
+                }
+            } else {
+                archive.setPassword(firstPassword)
+            }
         }
         // blocking work, for as many names as the archive has
         let encoding = try await runBlocking { readNames(of: archive, chosen: nameEncoding) }

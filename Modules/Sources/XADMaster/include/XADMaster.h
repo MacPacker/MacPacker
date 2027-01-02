@@ -15,3 +15,7 @@
 #import "../XADMaster/XADSimpleUnarchiver.h"
 #import "../XADMaster/XADArchiveParserDescriptions.h"
 #import "../XADMaster/CSMemoryHandle.h"
+
+/// Decodes a single entry in memory and checks its password and checksum,
+/// writing nothing to disk. Returns XADNoError on success or an XADError code.
+XADError XADTestEntry(XADArchive *archive, int index);
