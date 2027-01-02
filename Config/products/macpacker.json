@@ -22,6 +22,35 @@
         "version": "1.6.0",
         "items": [
           {
+            "type": "fix",
+            "title": {
+                "en": "Dropped files follow the scrolled list",
+                "zh-Hans": "拖放的文件会跟随列表滚动位置",
+                "fr": "Les fichiers déposés suivent le défilement de la liste",
+                "de": "Abgelegte Dateien folgen der gescrollten Liste",
+                "it": "I file rilasciati seguono lo scorrimento dell'elenco",
+                "ja": "ドロップしたファイルがスクロール後の位置に追従",
+                "fa": "فایل‌های رهاشده از اسکرول فهرست پیروی می‌کنند",
+                "pl": "Upuszczane pliki podążają za przewiniętą listą",
+                "pt-BR": "Arquivos soltos seguem a lista rolada",
+                "ru": "Перетаскиваемые файлы учитывают прокрутку списка",
+                "uk": "Перетягнуті файли враховують прокручування списку",
+                "es-MX": "Los archivos soltados siguen la lista desplazada",
+                "ko": "드롭한 파일이 스크롤된 목록 위치를 따름",
+                "nl": "Neergezette bestanden volgen de gescrolde lijst",
+                "tr": "Bırakılan dosyalar kaydırılan listeyi izler",
+                "vi": "Tệp thả vào theo đúng vị trí danh sách đã cuộn",
+                "ar": "الملفات المُسقطة تتبع القائمة بعد التمرير",
+                "ca": "Els fitxers deixats anar segueixen la llista desplaçada",
+                "el": "Τα αρχεία που αποθέτετε ακολουθούν την κύλιση της λίστας",
+                "nb": "Slupne filer følger den rullede listen",
+                "zh-TW": "拖放的檔案會跟隨列表捲動位置",
+                "hi": "ड्रॉप की गई फ़ाइलें स्क्रॉल की गई सूची का पालन करती हैं",
+                "cs": "Přetažené soubory sledují posunutý seznam"
+            },
+            "issues": ["525"]
+          },
+          {
             "type": "core",
             "highlight": true,
             "title": {

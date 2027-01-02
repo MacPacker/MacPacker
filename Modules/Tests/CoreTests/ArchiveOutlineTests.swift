@@ -1639,6 +1639,209 @@ extension AllCoreTests {
             #expect(rarList.outlineView.registeredDraggedTypes.isEmpty)
             #expect(preview.outlineView.registeredDraggedTypes.isEmpty, "Quick Look takes drops")
         }
+
+        /// #525. A list with 60 folders `f01`..`f60` in a window too small for
+        /// all of them.
+        private func scrollableFolders(count: Int = 60, in dir: URL) async throws -> (ArchiveState, ArchiveOutlineController, NSWindow) {
+            let source = dir.appendingPathComponent("source")
+            for number in 1...count {
+                let folder = source.appendingPathComponent(String(format: "f%02d", number))
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
+            let outer = dir.appendingPathComponent("folders.zip")
+            try run("/usr/bin/zip", ["-r", outer.path, "."], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.listDefaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.open(url: outer)
+            try await state.openTask?.value
+            let list = makeList(.window, for: state)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = list.view
+            list.view.layoutSubtreeIfNeeded()
+            return (state, list, window)
+        }
+
+        /// #525. When the list scrolls under a stationary drag pointer, both
+        /// the status bar hint and the drop itself target the folder now under
+        /// the pointer, not the one scrolled out of sight.
+        @Test func aDropAfterScrollingTargetsTheFolderUnderThePointer() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, window) = try await scrollableFolders(in: dir)
+            let outline = list.outlineView
+
+            let visible = outline.rows(in: outline.visibleRect)
+            #expect(visible.length > 2 && visible.upperBound < outline.numberOfRows, "list did not overflow the window")
+            let initialRow = visible.upperBound - 2
+            let initialFolder = try #require(outline.item(atRow: initialRow) as? ArchiveItem)
+            let initialRect = outline.rect(ofRow: initialRow)
+            let windowPoint = outline.convert(NSPoint(x: initialRect.midX, y: initialRect.midY), to: nil)
+
+            let (_, file) = try drag("dropped.txt", in: dir)
+            file.location = windowPoint
+            #expect(hover(list, file, over: initialFolder) == .copy)
+            #expect(state.dropHint == .addInto([initialFolder.name]))
+
+            // Scroll to the bottom without moving the pointer or calling validateDrop again.
+            outline.scrollRowToVisible(outline.numberOfRows - 1)
+            let scrolledRow = outline.row(at: outline.convert(windowPoint, from: nil))
+            let scrolledFolder = try #require(outline.item(atRow: scrolledRow) as? ArchiveItem)
+            #expect(scrolledFolder !== initialFolder, "scrolling did not move a different folder under the pointer")
+
+            // Status bar must already reflect the folder now under the pointer before the drop.
+            #expect(state.dropHint == .addInto([scrolledFolder.name]),
+                    "status bar still shows stale target \(String(describing: state.dropHint)) instead of \(scrolledFolder.name)")
+
+            // Drop arrives with AppKit's stale proposed item (initialFolder), while pointer is over scrolledFolder.
+            #expect(list.outlineView(outline, acceptDrop: file, item: initialFolder, childIndex: NSOutlineViewDropOnItemIndex))
+            #expect(try await eventually {
+                state.displayedChildren(of: scrolledFolder).contains { $0.name == "dropped.txt" }
+            }, "dropped into \(initialFolder.name) instead of \(scrolledFolder.name)")
+            #expect(!state.displayedChildren(of: initialFolder).contains { $0.name == "dropped.txt" },
+                    "file went into the out-of-sight folder \(initialFolder.name)")
+            withExtendedLifetime(window) {}
+        }
+
+        /// #525. Scrolling upward while dragging also updates the status bar
+        /// and drop target to the row now under the pointer.
+        @Test func aDropAfterScrollingUpTargetsTheFolderUnderThePointer() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, window) = try await scrollableFolders(in: dir)
+            let outline = list.outlineView
+
+            outline.scrollRowToVisible(outline.numberOfRows - 1)
+            let visible = outline.rows(in: outline.visibleRect)
+            #expect(visible.location > 0 && visible.length > 4)
+            let initialRow = visible.location + 3
+            let initialFolder = try #require(outline.item(atRow: initialRow) as? ArchiveItem)
+            let initialRect = outline.rect(ofRow: initialRow)
+            let windowPoint = outline.convert(NSPoint(x: initialRect.midX, y: initialRect.midY), to: nil)
+
+            let (_, file) = try drag("up.txt", in: dir)
+            file.location = windowPoint
+            #expect(hover(list, file, over: initialFolder) == .copy)
+            #expect(state.dropHint == .addInto([initialFolder.name]))
+
+            outline.scrollRowToVisible(0)
+            let scrolledRow = outline.row(at: outline.convert(windowPoint, from: nil))
+            let scrolledFolder = try #require(outline.item(atRow: scrolledRow) as? ArchiveItem)
+            #expect(scrolledFolder !== initialFolder)
+            #expect(state.dropHint == .addInto([scrolledFolder.name]))
+
+            #expect(list.outlineView(outline, acceptDrop: file, item: initialFolder, childIndex: NSOutlineViewDropOnItemIndex))
+            #expect(try await eventually {
+                state.displayedChildren(of: scrolledFolder).contains { $0.name == "up.txt" }
+            })
+            #expect(!state.displayedChildren(of: initialFolder).contains { $0.name == "up.txt" })
+            withExtendedLifetime(window) {}
+        }
+
+        /// #525. Scrolling onto a file row inside an expanded folder targets
+        /// its parent folder, and scrolling after a drag leaves does nothing.
+        @Test func scrollingOntoAFileTargetsItsParentAndNormalScrollingDoesNothing() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            for number in 1...40 {
+                try FileManager.default.createDirectory(at: source.appendingPathComponent(String(format: "f%02d", number)), withIntermediateDirectories: true)
+            }
+            let zDocs = source.appendingPathComponent("z_docs")
+            try FileManager.default.createDirectory(at: zDocs, withIntermediateDirectories: true)
+            try Data("a".utf8).write(to: zDocs.appendingPathComponent("a.txt"))
+            try Data("b".utf8).write(to: zDocs.appendingPathComponent("b.txt"))
+            try Data("c".utf8).write(to: zDocs.appendingPathComponent("c.txt"))
+            let outer = dir.appendingPathComponent("mixed.zip")
+            try run("/usr/bin/zip", ["-r", outer.path, "."], cwd: source)
+
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.listDefaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.open(url: outer)
+            try await state.openTask?.value
+            let list = makeList(.window, for: state)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = list.view
+            list.view.layoutSubtreeIfNeeded()
+
+            let outline = list.outlineView
+            let docs = try #require(state.childItems?.first { $0.name == "z_docs" })
+            outline.expandItem(docs)
+
+            // Hover over a top folder, then scroll so a file inside z_docs is under the pointer.
+            let visible = outline.rows(in: outline.visibleRect)
+            let initialRow = visible.upperBound - 2
+            let initialFolder = try #require(outline.item(atRow: initialRow) as? ArchiveItem)
+            let initialRect = outline.rect(ofRow: initialRow)
+            let windowPoint = outline.convert(NSPoint(x: initialRect.midX, y: initialRect.midY), to: nil)
+
+            let (_, file) = try drag("onFileAfterScroll.txt", in: dir)
+            file.location = windowPoint
+            #expect(hover(list, file, over: initialFolder) == .copy)
+            #expect(state.dropHint == .addInto([initialFolder.name]))
+
+            outline.scrollRowToVisible(outline.numberOfRows - 1)
+            let scrolledRow = outline.row(at: outline.convert(windowPoint, from: nil))
+            let scrolledItem = try #require(outline.item(atRow: scrolledRow) as? ArchiveItem)
+            #expect(!scrolledItem.isFolder, "expected a file inside z_docs, got \(scrolledItem.name)")
+            #expect(state.dropHint == .addInto(["z_docs"]))
+
+            #expect(list.outlineView(outline, acceptDrop: file, item: initialFolder, childIndex: NSOutlineViewDropOnItemIndex))
+            #expect(try await eventually {
+                state.displayedChildren(of: docs).contains { $0.name == "onFileAfterScroll.txt" }
+            })
+            #expect(state.dropHint == nil)
+
+            // Normal scrolling with no drag active must not set a drop hint.
+            outline.scrollRowToVisible(0)
+            #expect(state.dropHint == nil)
+
+            // Dragging out clears drag state so subsequent scrolling does nothing.
+            let (_, exited) = try drag("exited.txt", in: dir)
+            exited.location = windowPoint
+            #expect(hover(list, exited, over: initialFolder) == .copy)
+            outline.draggingExited(exited)
+            #expect(state.dropHint == nil && !list.isDraggingOver)
+            outline.scrollRowToVisible(outline.numberOfRows - 1)
+            #expect(state.dropHint == nil)
+            withExtendedLifetime(window) {}
+        }
+
+        /// #525. Even if a scroll lands on the drop frame before a bounds
+        /// notification fires, `acceptDrop` resolves the target from the drag
+        /// location rather than dropping into the stale folder.
+        @Test func acceptDropDefensivelyResolvesTargetAfterScrollWithoutNotification() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, window) = try await scrollableFolders(in: dir)
+            let outline = list.outlineView
+
+            let visible = outline.rows(in: outline.visibleRect)
+            let initialRow = visible.upperBound - 2
+            let initialFolder = try #require(outline.item(atRow: initialRow) as? ArchiveItem)
+            let initialRect = outline.rect(ofRow: initialRow)
+            let windowPoint = outline.convert(NSPoint(x: initialRect.midX, y: initialRect.midY), to: nil)
+
+            let (_, file) = try drag("defensive.txt", in: dir)
+            file.location = windowPoint
+            #expect(hover(list, file, over: initialFolder) == .copy)
+
+            // Suppress bounds notifications to simulate a final scroll tick on the drop frame.
+            let clipView = try #require(outline.enclosingScrollView?.contentView)
+            clipView.postsBoundsChangedNotifications = false
+            outline.scrollRowToVisible(outline.numberOfRows - 1)
+            clipView.postsBoundsChangedNotifications = true
+
+            let scrolledRow = outline.row(at: outline.convert(windowPoint, from: nil))
+            let scrolledFolder = try #require(outline.item(atRow: scrolledRow) as? ArchiveItem)
+            #expect(scrolledFolder !== initialFolder)
+
+            #expect(list.outlineView(outline, acceptDrop: file, item: initialFolder, childIndex: NSOutlineViewDropOnItemIndex))
+            #expect(try await eventually {
+                state.displayedChildren(of: scrolledFolder).contains { $0.name == "defensive.txt" }
+            })
+            #expect(!state.displayedChildren(of: initialFolder).contains { $0.name == "defensive.txt" })
+            withExtendedLifetime(window) {}
+        }
     }
 }
 
