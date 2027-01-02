@@ -94,6 +94,46 @@ private let strayLatin1Tree = ["Müller", "Müller/Größe.txt", "Übersicht.txt
 private let macRomanTree = [
     "Bücher", "Bücher/Übersicht.txt", "Bücher/Größe.txt", "Prüfung.doc", "Résumé.doc", "Café.txt", "Señor.txt", "plain.txt"]
 
+private let windowsCyrillicSample = [
+    "Документы",
+    "Документы/Отчёт.txt",
+    "Приказ №15.doc",
+    "Новая папка",
+    "Новая папка/Договор.txt",
+    "Счёт на оплату.xlsx",
+]
+
+private struct EncodingSample: Sendable, CustomTestStringConvertible {
+    let encoding: ArchiveNameEncoding
+    let names: [String]
+    var testDescription: String { encoding.rawValue }
+}
+
+private let eastAsianSamples = [
+    EncodingSample(encoding: .gb18030, names: [
+        "新建文件夹", "工作总结.docx", "项目计划书.pdf", "财务报表.xlsx", "合同扫描件.pdf", "会议纪要.doc",
+        "图片/风景照.jpg", "音乐/周杰伦.mp3", "安装说明.txt", "数据备份.sql", "客户名单.xls", "源代码"]),
+    // Chinese that stays in the bytes of everyday Korean from start to end.
+    EncodingSample(encoding: .gb18030, names: [
+        "个人简历模板.doc", "简历模板.doc", "报名表.xls", "年度报告.pdf", "计划表.xls", "价格表.xls",
+        "课程表.xls", "名单表.xls", "个人简历.doc", "报告模板.doc", "年度计划.doc", "报名表格.doc"]),
+    EncodingSample(encoding: .big5, names: [
+        "新增資料夾", "工作報告.docx", "專案計畫書.pdf", "財務報表.xlsx", "合約掃描檔.pdf", "會議記錄.doc",
+        "圖片/風景.jpg", "音樂/周杰倫.mp3", "安裝說明.txt", "資料備份.sql", "客戶名單.xls", "原始碼"]),
+    EncodingSample(encoding: .shiftJIS, names: [
+        "新しいフォルダー", "議事録.docx", "請求書.pdf", "見積書.xlsx", "契約書.pdf", "報告書.doc",
+        "画像/風景.jpg", "音楽/アルバム.mp3", "インストール手順.txt", "データ/バックアップ.sql", "顧客リスト.xls", "ソースコード"]),
+    EncodingSample(encoding: .korean, names: [
+        "새 폴더", "회의록.docx", "청구서.pdf", "견적서.xlsx", "계약서.pdf", "보고서.doc",
+        "이미지/풍경.jpg", "음악/앨범.mp3", "설치방법.txt", "데이터/백업.sql", "고객명단.xls", "소스코드"]),
+]
+
+private let russianSamples = [
+    "Документы.txt", "Отчёт.doc", "Новая папка", "Фотографии/лето.jpg", "Договор.pdf", "Счёт на оплату.xlsx",
+    "Презентация.ppt", "Музыка.mp3", "Инструкция.txt", "ДОГОВОР.PDF", "Прайс-лист.xlsx", "Фото_2023.jpg",
+    "Акт сверки.xls", "Отчёт (1).doc", "Письмо.txt", "Приказ №15.doc", "Счёт №3.xls",
+]
+
 extension AllCoreTests {
     @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct NameEncodingTests {
@@ -373,7 +413,7 @@ extension AllCoreTests {
         /// XADMaster reads a path whole, and one that fails loses its folders, so
         /// an archive nothing can detect would open flat. The tree beats the name.
         @Test func automaticKeepsTheFoldersOnXAD() async throws {
-            let state = try await open("cp1251.zip", with: ArchiveEngineSelectorXad())
+            let state = try await open("cp1251.zip", with: ArchiveEngineSelectorXad(preferredLanguages: ["en-US"]))
             #expect(state.nameEncoding == .dosLatin)
             #expect(tree(of: state).map { $0.split(separator: "/").count }.sorted() == [1, 1, 2, 2])
 
@@ -430,14 +470,17 @@ extension AllCoreTests {
 
         // MARK: Picking one
 
-        /// Nothing detects Windows-1251: the pick is what reads it, and an
-        /// extraction has to go by the pick too.
+        /// Switching to Windows-1251 corrects the names in the listing and on extraction.
         @Test(arguments: engines)
         fileprivate func aPickReadsTheNamesAndExtractsThem(selector: any ArchiveEngineSelectorProtocol) async throws {
             let state = try await open("cp1251.zip", with: selector)
-            let detected = tree(of: state)
-            #expect(detected != cp866Tree)
             #expect(state.chosenNameEncoding == nil)
+
+            state.readNames(as: .dosLatin)
+            try await state.openTask?.value
+            #expect(state.error == nil)
+            #expect(state.nameEncoding == .dosLatin)
+            #expect(tree(of: state) != cp866Tree)
 
             state.readNames(as: .windowsCyrillic)
             try await state.openTask?.value
@@ -830,28 +873,11 @@ extension AllCoreTests {
 
         /// Three names at a time, as few as a small archive has. One name alone
         /// is sometimes too little to go on, and the pick is there for that.
-        @Test(arguments: [
-            (ArchiveNameEncoding.gb18030, [
-                "新建文件夹", "工作总结.docx", "项目计划书.pdf", "财务报表.xlsx", "合同扫描件.pdf", "会议纪要.doc",
-                "图片/风景照.jpg", "音乐/周杰伦.mp3", "安装说明.txt", "数据备份.sql", "客户名单.xls", "源代码"]),
-            // Chinese that stays in the bytes of everyday Korean from start to end.
-            (.gb18030, [
-                "个人简历模板.doc", "简历模板.doc", "报名表.xls", "年度报告.pdf", "计划表.xls", "价格表.xls",
-                "课程表.xls", "名单表.xls", "个人简历.doc", "报告模板.doc", "年度计划.doc", "报名表格.doc"]),
-            (.big5, [
-                "新增資料夾", "工作報告.docx", "專案計畫書.pdf", "財務報表.xlsx", "合約掃描檔.pdf", "會議記錄.doc",
-                "圖片/風景.jpg", "音樂/周杰倫.mp3", "安裝說明.txt", "資料備份.sql", "客戶名單.xls", "原始碼"]),
-            (.shiftJIS, [
-                "新しいフォルダー", "議事録.docx", "請求書.pdf", "見積書.xlsx", "契約書.pdf", "報告書.doc",
-                "画像/風景.jpg", "音楽/アルバム.mp3", "インストール手順.txt", "データ/バックアップ.sql", "顧客リスト.xls", "ソースコード"]),
-            (.korean, [
-                "새 폴더", "회의록.docx", "청구서.pdf", "견적서.xlsx", "계약서.pdf", "보고서.doc",
-                "이미지/풍경.jpg", "음악/앨범.mp3", "설치방법.txt", "데이터/백업.sql", "고객명단.xls", "소스코드"]),
-        ])
-        fileprivate func tellsEastAsianNamesApart(encoding: ArchiveNameEncoding, names: [String]) throws {
-            let names = try bytes(names, in: encoding)
+        @Test(arguments: eastAsianSamples)
+        fileprivate func tellsEastAsianNamesApart(sample: EncodingSample) throws {
+            let names = try bytes(sample.names, in: sample.encoding)
             for start in 0...(names.count - 3) {
-                #expect(ArchiveNameEncoding.detect(in: Array(names[start..<start + 3])) == encoding, "from name \(start)")
+                #expect(ArchiveNameEncoding.detect(in: Array(names[start..<start + 3])) == sample.encoding, "from name \(start)")
             }
         }
 
@@ -867,11 +893,7 @@ extension AllCoreTests {
         }
 
         /// A Russian's zip of one file, the same: any name has to be enough.
-        @Test(arguments: [
-            "Документы.txt", "Отчёт.doc", "Новая папка", "Фотографии/лето.jpg", "Договор.pdf", "Счёт на оплату.xlsx",
-            "Презентация.ppt", "Музыка.mp3", "Инструкция.txt", "ДОГОВОР.PDF", "Прайс-лист.xlsx", "Фото_2023.jpg",
-            "Акт сверки.xls", "Отчёт (1).doc", "Письмо.txt", "Приказ №15.doc", "Счёт №3.xls",
-        ])
+        @Test(arguments: russianSamples)
         fileprivate func takesOneRussianNameForRussian(name: String) throws {
             #expect(ArchiveNameEncoding.detect(in: try bytes([name], in: .dosCyrillic)) == .dosCyrillic)
         }
@@ -906,6 +928,85 @@ extension AllCoreTests {
         fileprivate func macOSKnowsTheEncoding(encoding: ArchiveNameEncoding) {
             #expect(!encoding.localizedName.isEmpty)
             #expect(String(data: Data("name".utf8), encoding: encoding.stringEncoding) == "name")
+        }
+    }
+
+    /// Detector checks that need no archive fixtures and run in every clone.
+    struct PreferredLanguageNameEncodingTests {
+        private func bytes(_ names: [String], in encoding: ArchiveNameEncoding) throws -> [Data] {
+            try names.map { try #require($0.data(using: encoding.stringEncoding)) }
+        }
+
+        /// Windows-1251 is detected automatically when any preferred language uses
+        /// the Cyrillic script, even when it is not first in the list (#529).
+        @Test func detectsWindowsCyrillicWhenPreferredLanguageUsesCyrillic() throws {
+            let names = try bytes(windowsCyrillicSample, in: .windowsCyrillic)
+            #expect(ArchiveNameEncoding.of(names, chosen: nil, preferredLanguages: ["en-US", "ru-RU"]) == .windowsCyrillic)
+            #expect(ArchiveNameEncoding.of(names, chosen: nil, preferredLanguages: ["uk-UA"]) == .windowsCyrillic)
+            #expect(ArchiveNameEncoding.of(names, chosen: nil, preferredLanguages: ["sr-Cyrl"]) == .windowsCyrillic)
+        }
+
+        /// Without a Cyrillic-script preferred language, or when a language carries
+        /// an explicit non-Cyrillic script subtag, Windows-1251 is not guessed.
+        @Test(arguments: [
+            ["en-US"],
+            ["sr-Latn"],
+            ["en-US", "sr-Latn-RS"],
+            ["ru-Latn"],
+            [] as [String],
+        ])
+        func skipsWindowsCyrillicWithoutCyrillicPreferredLanguage(preferredLanguages: [String]) throws {
+            let names = try bytes(windowsCyrillicSample, in: .windowsCyrillic)
+            #expect(ArchiveNameEncoding.of(names, chosen: nil, preferredLanguages: preferredLanguages) != .windowsCyrillic)
+        }
+
+        /// Manual picks, declared (empty) name lists, and UTF-8 names stay on their
+        /// existing paths regardless of preferred languages.
+        @Test func keepsManualDeclaredAndUTF8Paths() throws {
+            let legacy = try bytes(windowsCyrillicSample, in: .windowsCyrillic)
+            #expect(ArchiveNameEncoding.of(legacy, chosen: .dosLatin, preferredLanguages: ["en-US", "ru-RU"]) == .dosLatin)
+            #expect(ArchiveNameEncoding.of([], chosen: nil, preferredLanguages: ["en-US", "ru-RU"]) == nil)
+            let utf8 = windowsCyrillicSample.map { Data($0.utf8) }
+            #expect(ArchiveNameEncoding.of(utf8, chosen: nil, preferredLanguages: ["en-US", "ru-RU"]) == .utf8)
+        }
+
+        /// Every legacy name must satisfy the Cyrillic word-shape check; if even one
+        /// fails, detection falls back to the same result as without the hint.
+        @Test func fallsBackWhenAnyLegacyNameFailsWindowsCyrillicCheck() throws {
+            let mixed = try bytes(windowsCyrillicSample, in: .windowsCyrillic)
+                + bytes(["图片/风景照.jpg"], in: .gb18030)
+            let withoutHint = ArchiveNameEncoding.of(mixed, chosen: nil, preferredLanguages: ["en-US"])
+            let withHint = ArchiveNameEncoding.of(mixed, chosen: nil, preferredLanguages: ["en-US", "ru-RU"])
+            #expect(withHint == withoutHint)
+            #expect(withHint != .windowsCyrillic)
+        }
+
+        /// Existing East Asian samples keep their detected encodings with Russian
+        /// in the preferred languages.
+        @Test(arguments: eastAsianSamples)
+        fileprivate func keepsEastAsianDetectionsWithRussianPreferred(sample: EncodingSample) throws {
+            let names = try bytes(sample.names, in: sample.encoding)
+            for start in 0...(names.count - 3) {
+                #expect(
+                    ArchiveNameEncoding.detect(
+                        in: Array(names[start..<start + 3]),
+                        preferredLanguages: ["en-US", "ru-RU"]
+                    ) == sample.encoding,
+                    "from name \(start)"
+                )
+            }
+        }
+
+        /// Existing CP866 samples still detect as DOS Cyrillic with Russian in the
+        /// preferred languages.
+        @Test(arguments: russianSamples)
+        func keepsCP866DetectionWithRussianPreferred(name: String) throws {
+            #expect(
+                ArchiveNameEncoding.detect(
+                    in: try bytes([name], in: .dosCyrillic),
+                    preferredLanguages: ["en-US", "ru-RU"]
+                ) == .dosCyrillic
+            )
         }
     }
 }

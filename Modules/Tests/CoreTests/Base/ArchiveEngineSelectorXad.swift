@@ -10,7 +10,11 @@ import Foundation
 @testable import Core
 
 struct ArchiveEngineSelectorXad: ArchiveEngineSelectorProtocol {
-    private var engine = ArchiveXadEngine()
+    private let engine: ArchiveXadEngine
+
+    init(preferredLanguages: [String] = Locale.preferredLanguages) {
+        engine = ArchiveXadEngine(preferredLanguages: preferredLanguages)
+    }
     
     func engine(for id: String) -> (any Core.ArchiveEngine)? {
         return engine
