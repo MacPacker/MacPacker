@@ -19,6 +19,7 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
     let appState: AppState
 
     let contentService: ArchiveContentService = ArchiveContentService()
+    let searchFieldSync = ArchiveSearchFieldSync()
 
     var willCloseHandler: (() -> Void)?
     var didBecomeMain: (() -> Void)?

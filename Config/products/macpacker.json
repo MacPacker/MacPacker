@@ -50,6 +50,35 @@
                 "cs": "Aktualizace 7-Zipu na verzi 26.07"
             },
             "issues": ["530"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Search no longer loses letters when typing fast",
+                "zh-Hans": "快速输入时搜索不再丢失字母",
+                "fr": "La recherche ne perd plus de lettres en tapant vite",
+                "de": "Suche verliert beim schnellen Tippen keine Zeichen",
+                "it": "La ricerca non perde più lettere digitando veloce",
+                "ja": "素早く入力しても検索で文字が抜けなくなる",
+                "fa": "جستجو هنگام تایپ سریع دیگر حروف را از دست نمی‌دهد",
+                "pl": "Wyszukiwanie nie gubi już liter przy szybkim pisaniu",
+                "pt-BR": "Busca não perde mais letras ao digitar rápido",
+                "ru": "Поиск больше не теряет буквы при быстром вводе",
+                "uk": "Пошук більше не губить літери при швидкому введенні",
+                "es-MX": "La búsqueda ya no pierde letras al escribir rápido",
+                "ko": "빠르게 입력해도 검색에서 글자가 빠지지 않음",
+                "nl": "Zoeken verliest geen letters meer bij snel typen",
+                "tr": "Hızlı yazarken aramada artık harf kaybolmuyor",
+                "vi": "Tìm kiếm không còn mất chữ khi gõ nhanh",
+                "ar": "البحث لم يعد يفقد الأحرف عند الكتابة السريعة",
+                "ca": "La cerca ja no perd lletres en escriure ràpid",
+                "el": "Η αναζήτηση δεν χάνει πια γράμματα στη γρήγορη πληκτρολόγηση",
+                "nb": "Søket mister ikke lenger bokstaver ved rask skriving",
+                "zh-TW": "快速輸入時搜尋不再遺失字母",
+                "hi": "तेज़ी से टाइप करने पर खोज अब अक्षर नहीं खोती",
+                "cs": "Hledání už neztrácí písmena při rychlém psaní"
+            },
+            "issues": ["527"]
           }
         ]
       },

@@ -107,7 +107,7 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
             field.sendsSearchStringImmediately = true
             field.target = self
             field.action = #selector(search(_:))
-            field.stringValue = archiveState.searchText
+            searchFieldSync.attach(field, stateText: archiveState.searchText)
             field.isEnabled = archiveState.root != nil
             return item
         default:
@@ -132,11 +132,12 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
         window?.toolbar?.validateVisibleItems()
         guard let field = searchItem?.searchField else { return }
         // search filters what the window lists: on the start page, nothing
-        field.isEnabled = archiveState.root != nil
-        // -SearchQuery, and a search the window ends by itself, going into a folder
-        if field.stringValue != archiveState.searchText {
-            field.stringValue = archiveState.searchText
+        let canSearch = archiveState.root != nil
+        if field.isEnabled != canSearch {
+            field.isEnabled = canSearch
         }
+        // -SearchQuery, and a search the window ends by itself, going into a folder
+        searchFieldSync.update(field, stateText: archiveState.searchText)
     }
 
     /// Edit ▸ Find.
@@ -214,6 +215,7 @@ extension ArchiveWindowController: NSToolbarDelegate, NSToolbarItemValidation {
 
     @objc private func search(_ sender: NSSearchField) {
         archiveState.search(sender.stringValue)
+        searchFieldSync.recordFieldInput(stateText: archiveState.searchText)
     }
 
     // MARK: More menu
