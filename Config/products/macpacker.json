@@ -22,6 +22,35 @@
         "version": "1.6.0",
         "items": [
           {
+            "type": "fix",
+            "title": {
+                "en": "Open zip files over 4 GB without Zip64 headers",
+                "zh-Hans": "打开无 Zip64 头的 4 GB 以上 zip 文件",
+                "fr": "Ouvrir les zip de plus de 4 Go sans en-têtes Zip64",
+                "de": "zip-Dateien über 4 GB ohne Zip64-Header öffnen",
+                "it": "Aprire file zip oltre 4 GB senza intestazioni Zip64",
+                "ja": "Zip64 ヘッダーなしの 4 GB 超の zip ファイルを開く",
+                "fa": "باز کردن فایل‌های zip بالای 4 GB بدون سرآیند Zip64",
+                "pl": "Otwieranie plików zip ponad 4 GB bez nagłówków Zip64",
+                "pt-BR": "Abrir arquivos zip acima de 4 GB sem cabeçalhos Zip64",
+                "ru": "Открытие zip-файлов свыше 4 ГБ без заголовков Zip64",
+                "uk": "Відкриття zip-файлів понад 4 ГБ без заголовків Zip64",
+                "es-MX": "Abrir archivos zip de más de 4 GB sin encabezados Zip64",
+                "ko": "Zip64 헤더 없는 4 GB 초과 zip 파일 열기",
+                "nl": "zip-bestanden groter dan 4 GB zonder Zip64-headers openen",
+                "tr": "Zip64 başlığı olmayan 4 GB üstü zip dosyalarını açma",
+                "vi": "Mở tệp zip trên 4 GB không có header Zip64",
+                "ar": "فتح ملفات zip التي تتجاوز 4 غيغابايت بدون ترويسات Zip64",
+                "ca": "Obre fitxers zip de més de 4 GB sense capçaleres Zip64",
+                "el": "Άνοιγμα αρχείων zip άνω των 4 GB χωρίς κεφαλίδες Zip64",
+                "nb": "Åpne zip-filer over 4 GB uten Zip64-headere",
+                "zh-TW": "開啟無 Zip64 標頭的 4 GB 以上 zip 檔案",
+                "hi": "Zip64 हेडर के बिना 4 GB से बड़ी zip फ़ाइलें खोलें",
+                "cs": "Otevírání zip souborů nad 4 GB bez hlaviček Zip64"
+            },
+            "issues": ["505"]
+          },
+          {
             "type": "core",
             "highlight": true,
             "title": {

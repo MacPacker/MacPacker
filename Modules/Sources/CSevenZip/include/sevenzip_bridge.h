@@ -112,6 +112,32 @@ typedef struct {
 /// Returns true on success.
 bool sz_get_entry(SZArchiveRef archive, uint32_t index, SZEntry *entry_out);
 
+/// Callback that reads `length` bytes at `offset` from a random-access source.
+/// Returns true when all `length` bytes were read into `buffer`.
+typedef bool (*sz_read_at_fn)(void *context, uint64_t offset, uint8_t *buffer, uint32_t length);
+
+typedef struct {
+    uint64_t compressed_size;
+    uint64_t uncompressed_size;
+    uint64_t local_header_offset;
+    uint64_t virtual_local_header_offset;
+} SZZipOverflowEntry;
+
+/// Inspects a classic (non-Zip64) zip >4 GiB via `read_at` and recovers true
+/// 64-bit entry sizes and offsets when 32-bit fields wrapped modulo 2^32.
+/// Returns true when at least one entry's compressed size wrapped and the
+/// archive validated cleanly for virtual Zip64 repair.
+/// If `out_entries` is non-NULL, up to `max_entries` entries are written;
+/// if `out_entry_count` is non-NULL, it receives the total entry count.
+bool sz_plan_zip_overflow_repair(
+    uint64_t file_size,
+    sz_read_at_fn read_at,
+    void *context,
+    SZZipOverflowEntry *out_entries,
+    uint32_t max_entries,
+    uint32_t *out_entry_count
+);
+
 // --- Password ---
 
 /// Set the password used for extracting encrypted entries.
